@@ -22,7 +22,22 @@ namespace UMecari.Interop
 
         private readonly object _gate = new object();
         private volatile bool _loaded;
+        // Only failures that cannot change within this process are cached (wrong ABI of a library
+        // that is already loaded, failed type initialization). "Library not found / wrong
+        // format / missing entry point" are retried on the next call, so installing the plugin
+        // and pressing Refresh in the Native Status window works without restarting.
         private Exception? _loadError;
+        // Test hook: replaces the native ABI / build-info probe (null = the real library).
+        private readonly Func<(uint Abi, string BuildInfo)>? _probe;
+
+        /// <summary>A backend for the real native library (most callers use <see cref="Shared"/>).</summary>
+        public NativeBackend() { }
+
+        /// <summary>Tests only: a backend whose library load is simulated by <paramref name="probe"/>.</summary>
+        internal NativeBackend(Func<(uint Abi, string BuildInfo)> probe)
+        {
+            _probe = probe ?? throw new ArgumentNullException(nameof(probe));
+        }
         private uint _abi;
         private string _buildInfo = string.Empty;
 
@@ -50,8 +65,17 @@ namespace UMecari.Interop
                 if (_loadError != null) throw Rethrow(_loadError);
                 try
                 {
-                    NativeMethods.Touch();
-                    uint abi = NativeMethods.mecari_capi_abi_version();
+                    uint abi;
+                    string? buildInfo = null;
+                    if (_probe != null)
+                    {
+                        (abi, buildInfo) = _probe();
+                    }
+                    else
+                    {
+                        NativeMethods.Touch();
+                        abi = NativeMethods.mecari_capi_abi_version();
+                    }
                     if (abi != NativeMethods.ExpectedAbiVersion)
                     {
                         throw new MecariNativeException(
@@ -60,19 +84,26 @@ namespace UMecari.Interop
                             MecariStatusCode.FailedPrecondition);
                     }
                     _abi = abi;
-                    _buildInfo = PtrToUtf8Z(NativeMethods.mecari_build_info()) ?? string.Empty;
+                    _buildInfo = (_probe != null ? buildInfo : PtrToUtf8Z(NativeMethods.mecari_build_info())) ?? string.Empty;
                     _loaded = true;
                 }
                 catch (MecariNativeException e)
                 {
+                    // ABI mismatch: the loaded library stays loaded for the life of the process.
                     _loadError = e;
                     throw;
                 }
-                catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException || e is BadImageFormatException || e is TypeInitializationException)
+                catch (TypeInitializationException e)
                 {
+                    // A failed static constructor is never re-run by the runtime.
                     var wrapped = new MecariNativeException(LoadFailureMessage(e), MecariStatusCode.FailedPrecondition, e);
                     _loadError = wrapped;
                     throw wrapped;
+                }
+                catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException || e is BadImageFormatException)
+                {
+                    // Not cached: the plugin may be installed or replaced later (retried on the next call).
+                    throw new MecariNativeException(LoadFailureMessage(e), MecariStatusCode.FailedPrecondition, e);
                 }
             }
         }

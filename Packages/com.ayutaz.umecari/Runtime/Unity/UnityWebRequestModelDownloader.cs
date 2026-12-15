@@ -28,7 +28,11 @@ namespace UMecari.Unity
         /// <summary>Bodies larger than <c>expectedSize * MaxSizeFactor</c> are aborted. Default 2.</summary>
         public double MaxSizeFactor { get; set; } = 2.0;
 
-        /// <summary>Abort (transient error) when no byte arrives for this many seconds. Default 60.</summary>
+        /// <summary>
+        /// Abort (transient error) when no byte arrives for this many seconds of running app time.
+        /// Default 60. Time during which the app was suspended (backgrounded on mobile, or paused
+        /// while unfocused) is not counted: see <see cref="DownloadStallTimer"/>.
+        /// </summary>
         public float StallTimeoutSeconds { get; set; } = 60f;
 
         /// <summary>Optional request timeout in seconds (0 = none, the default; the stall timeout still applies).</summary>
@@ -58,7 +62,7 @@ namespace UMecari.Unity
 
             var op = request.SendWebRequest();
             ulong lastBytes = 0;
-            float lastChange = UnityEngine.Time.realtimeSinceStartup;
+            var stall = new DownloadStallTimer(UnityEngine.Time.realtimeSinceStartupAsDouble);
             bool tooLarge = false;
 
             while (!op.isDone)
@@ -69,13 +73,15 @@ namespace UMecari.Unity
                     ct.ThrowIfCancellationRequested();
                 }
 
+                double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
                 ulong bytes = request.downloadedBytes;
-                if (bytes != lastBytes)
+                bool progressed = bytes != lastBytes;
+                if (progressed)
                 {
                     lastBytes = bytes;
-                    lastChange = UnityEngine.Time.realtimeSinceStartup;
                     bytesProgress?.Report((long)bytes);
                 }
+                stall.Tick(now, progressed);
 
                 if (limit is long lim && (long)bytes > lim)
                 {
@@ -83,7 +89,7 @@ namespace UMecari.Unity
                     request.Abort();
                     break;
                 }
-                if (StallTimeoutSeconds > 0 && UnityEngine.Time.realtimeSinceStartup - lastChange > StallTimeoutSeconds)
+                if (StallTimeoutSeconds > 0 && stall.StalledSeconds > StallTimeoutSeconds)
                 {
                     request.Abort();
                     throw new MecariDownloadException($"Download of {url} stalled for {StallTimeoutSeconds:0} s", isTransient: true);
@@ -127,6 +133,45 @@ namespace UMecari.Unity
             }
 
             bytesProgress?.Report((long)request.downloadedBytes);
+        }
+    }
+
+    /// <summary>
+    /// Stall clock for a download polled once per frame. Counts the time since the last received
+    /// byte, but ignores gaps between two polls longer than <see cref="SuspendGapSeconds"/>: such a
+    /// gap means no frame ran (the app was backgrounded on iOS/Android, or the player loop paused
+    /// while unfocused), so the request could not make progress either. Without this, returning
+    /// from the background after more than the stall timeout aborted the download at once and it
+    /// restarted from zero.
+    /// </summary>
+    internal struct DownloadStallTimer
+    {
+        /// <summary>A gap between two polls longer than this is treated as a suspension.</summary>
+        internal const double SuspendGapSeconds = 2.0;
+
+        private double _lastPoll;
+        private double _stalled;
+
+        public DownloadStallTimer(double now)
+        {
+            _lastPoll = now;
+            _stalled = 0;
+        }
+
+        /// <summary>Seconds of running time since the last progress.</summary>
+        public double StalledSeconds => _stalled;
+
+        /// <summary>Call once per poll with the current realtime clock and whether bytes arrived.</summary>
+        public void Tick(double now, bool progressed)
+        {
+            double delta = now - _lastPoll;
+            _lastPoll = now;
+            if (progressed)
+            {
+                _stalled = 0;
+                return;
+            }
+            if (delta > 0 && delta <= SuspendGapSeconds) _stalled += delta;
         }
     }
 }

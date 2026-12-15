@@ -1,10 +1,16 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
+
+// Unity test assemblies may use internal helpers of UMecari.Runtime (extraction, stall timer).
+[assembly: InternalsVisibleTo("UMecari.Tests.Runtime")]
+[assembly: InternalsVisibleTo("UMecari.Tests.Editor")]
 
 namespace UMecari.Unity
 {
@@ -71,8 +77,18 @@ namespace UMecari.Unity
         /// Returns a real file-system path for <paramref name="relativePath"/>: the StreamingAssets
         /// file itself where possible, otherwise (Android/WebGL) a copy extracted to
         /// <c>Application.persistentDataPath/uMecari/streaming/&lt;relativePath&gt;</c>. The copy is
-        /// refreshed when the application build changes (<c>Application.buildGUID</c>) and is
-        /// validated against <paramref name="spec"/> when given.
+        /// refreshed when the application build changes (<c>Application.buildGUID</c>).
+        /// <para>
+        /// When <paramref name="spec"/> is given, the returned file is validated against its size and
+        /// SHA256 on every platform (<see cref="MecariModelErrorKind.IntegrityMismatch"/> on
+        /// mismatch). Hashing runs off the main thread, except on WebGL (no threads) where it runs
+        /// synchronously.
+        /// </para>
+        /// <para>
+        /// Concurrent calls for the same file share one extraction (Android/WebGL), so a caller never
+        /// sees a half-written copy. Cancelling <paramref name="cancellationToken"/> stops this call
+        /// from waiting; an extraction already shared with other callers keeps running.
+        /// </para>
         /// </summary>
         public static async Task<string> GetFilePathAsync(string relativePath, MecariModelSpec? spec = null, CancellationToken cancellationToken = default)
         {
@@ -82,40 +98,166 @@ namespace UMecari.Unity
             {
                 if (!File.Exists(location))
                     throw new MecariModelException($"StreamingAssets file not found: {location}", MecariModelErrorKind.NotFound);
+                if (spec != null) await ValidateFileAsync(location, spec, rel, cancellationToken).ConfigureAwait(false);
                 return location;
             }
 
-            return await MecariMainThread.RunAsync(async () =>
+            string path = await ExtractAsync(rel, location, forceRefresh: false, cancellationToken).ConfigureAwait(false);
+            if (spec == null) return path;
+            try
+            {
+                await ValidateFileAsync(path, spec, rel, cancellationToken).ConfigureAwait(false);
+                return path;
+            }
+            catch (MecariModelException e) when (e.Kind == MecariModelErrorKind.IntegrityMismatch)
+            {
+                // The cached copy may be damaged: extract once more from StreamingAssets and re-check.
+                path = await ExtractAsync(rel, location, forceRefresh: true, cancellationToken).ConfigureAwait(false);
+                await ValidateFileAsync(path, spec, rel, cancellationToken).ConfigureAwait(false);
+                return path;
+            }
+        }
+
+        private static async Task<string> ExtractAsync(string rel, string location, bool forceRefresh, CancellationToken ct)
+        {
+            // Boxed so that RunAsync returns the extraction task itself instead of awaiting it:
+            // each caller then waits with its own cancellation token.
+            var box = await MecariMainThread.RunAsync(() =>
             {
                 string dest = Path.Combine(Application.persistentDataPath, MecariUnityBootstrap.CacheFolderName, ExtractFolderName,
                     rel.Replace('/', Path.DirectorySeparatorChar));
-                string buildStamp = dest + ".build";
-                string build = Application.buildGUID ?? "";
-                if (File.Exists(dest) && File.Exists(buildStamp) && File.ReadAllText(buildStamp) == build
-                    && (spec == null || new FileInfo(dest).Length == spec.SizeBytes))
-                {
-                    return dest;
-                }
+                if (forceRefresh && !IsExtracting(dest) && File.Exists(dest + ".build")) File.Delete(dest + ".build");
+                return Tuple.Create(GetOrStartExtraction(location, dest, Application.buildGUID ?? ""));
+            }).ConfigureAwait(false);
+            return await WithCancellation(box.Item1, ct).ConfigureAwait(false);
+        }
 
-                string? dir = Path.GetDirectoryName(dest);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                string partial = dest + ".partial";
-                await FetchToFileOnMainThreadAsync(location, partial, cancellationToken);
-                if (spec != null)
-                {
-                    string hash = await MecariModelManager.ComputeFileSha256Async(partial, cancellationToken);
-                    if (new FileInfo(partial).Length != spec.SizeBytes || hash != spec.Sha256)
-                    {
-                        File.Delete(partial);
-                        throw new MecariModelException(
-                            $"StreamingAssets file {rel} does not match {spec.Name} (size/SHA256)", MecariModelErrorKind.IntegrityMismatch);
-                    }
-                }
-                if (File.Exists(dest)) File.Delete(dest);
-                File.Move(partial, dest);
+        // In-flight extractions by destination path. Accessed on the main thread only.
+        private static readonly Dictionary<string, Task<string>> s_extractions = new Dictionary<string, Task<string>>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Returns the extraction task for <paramref name="dest"/>, starting one unless another is
+        /// already in flight. Main thread only (the in-flight table is not locked).
+        /// </summary>
+        internal static Task<string> GetOrStartExtraction(string location, string dest, string build)
+        {
+            if (!MecariMainThread.IsMainThread)
+                throw new InvalidOperationException("MecariStreamingAssets extraction must be started on the Unity main thread.");
+            if (s_extractions.TryGetValue(dest, out var running) && !running.IsCompleted) return running;
+
+            var task = ExtractOnMainThreadAsync(location, dest, build);
+            if (task.IsCompleted)
+            {
+                s_extractions.Remove(dest);
+                return task;
+            }
+            s_extractions[dest] = task;
+            // Posted to the main thread (UnitySynchronizationContext), like every access to the table.
+            task.ContinueWith(_ =>
+            {
+                if (s_extractions.TryGetValue(dest, out var current) && current == task) s_extractions.Remove(dest);
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.FromCurrentSynchronizationContext());
+            return task;
+        }
+
+        private static bool IsExtracting(string dest) => s_extractions.TryGetValue(dest, out var t) && !t.IsCompleted;
+
+        /// <summary>Number of extractions in flight (tests).</summary>
+        internal static int InFlightExtractionCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var t in s_extractions.Values) if (!t.IsCompleted) n++;
+                return n;
+            }
+        }
+
+        private static async Task<string> ExtractOnMainThreadAsync(string location, string dest, string build)
+        {
+            string buildStamp = dest + ".build";
+            if (File.Exists(dest) && File.Exists(buildStamp) && File.ReadAllText(buildStamp) == build)
+                return dest;
+
+            string? dir = Path.GetDirectoryName(dest);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            DeleteStalePartials(dest);
+
+            // Unique name: a leftover or concurrent writer can never truncate this file.
+            string partial = dest + "." + Guid.NewGuid().ToString("N") + ".partial";
+            try
+            {
+                // Not cancellable: the extraction may be shared by several callers.
+                await FetchToFileOnMainThreadAsync(location, partial, CancellationToken.None);
+                if (File.Exists(buildStamp)) File.Delete(buildStamp);
+                if (File.Exists(dest)) File.Replace(partial, dest, null); // atomic rename over the old copy
+                else File.Move(partial, dest);
                 File.WriteAllText(buildStamp, build);
                 return dest;
-            }).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (File.Exists(partial)) File.Delete(partial);
+            }
+        }
+
+        private static void DeleteStalePartials(string dest)
+        {
+            // Left behind by a crash or by older versions (fixed "<dest>.partial"). Safe: no
+            // extraction for dest is in flight in this process (see GetOrStartExtraction).
+            try
+            {
+                string? dir = Path.GetDirectoryName(dest);
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
+                string legacy = dest + ".partial";
+                if (File.Exists(legacy)) File.Delete(legacy);
+                foreach (var f in Directory.GetFiles(dir, Path.GetFileName(dest) + ".*.partial"))
+                    File.Delete(f);
+            }
+            catch (IOException)
+            {
+                // Best effort.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Best effort.
+            }
+        }
+
+        private static async Task ValidateFileAsync(string path, MecariModelSpec spec, string rel, CancellationToken ct)
+        {
+            long length = new FileInfo(path).Length;
+            if (length != spec.SizeBytes)
+            {
+                throw new MecariModelException(
+                    $"StreamingAssets file {rel} has {length} bytes, expected {spec.SizeBytes} for {spec.Name}", MecariModelErrorKind.IntegrityMismatch);
+            }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // No threads on WebGL (docs/WEBGL.md): hash synchronously.
+            ct.ThrowIfCancellationRequested();
+            string hash;
+            using (var fs = File.OpenRead(path)) hash = MecariModelManager.ComputeSha256(fs);
+            await Task.CompletedTask;
+#else
+            string hash = await MecariModelManager.ComputeFileSha256Async(path, ct).ConfigureAwait(false);
+#endif
+            if (hash != spec.Sha256)
+            {
+                throw new MecariModelException(
+                    $"StreamingAssets file {rel} has SHA256 {hash}, expected {spec.Sha256} for {spec.Name}", MecariModelErrorKind.IntegrityMismatch);
+            }
+        }
+
+        private static async Task<T> WithCancellation<T>(Task<T> task, CancellationToken ct)
+        {
+            if (!ct.CanBeCanceled || task.IsCompleted) return await task.ConfigureAwait(false);
+            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (ct.Register(() => tcs.TrySetResult(true)))
+            {
+                if (await Task.WhenAny(task, tcs.Task).ConfigureAwait(false) != task)
+                    ct.ThrowIfCancellationRequested();
+            }
+            return await task.ConfigureAwait(false);
         }
 
         private static async Task<byte[]> FetchBytesOnMainThreadAsync(string url, CancellationToken ct)

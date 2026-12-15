@@ -57,6 +57,12 @@ namespace UMecari.Editor
         /// <summary>Cached snapshot; computed on first access.</summary>
         public static Snapshot Current => s_snapshot ??= Compute();
 
+        /// <summary>
+        /// Recomputes the snapshot. A failed library load (not found / wrong format / missing
+        /// entry point) is retried, because <see cref="UMecari.Interop.NativeBackend"/> does not
+        /// cache those failures: after installing the plugin, Refresh shows the loaded library.
+        /// An ABI mismatch of an already loaded library stays until the editor restarts.
+        /// </summary>
         public static Snapshot Refresh()
         {
             s_snapshot = Compute();
