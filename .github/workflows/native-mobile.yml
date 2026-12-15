@@ -8,10 +8,14 @@
 #     pages); verified statically (ELF alignment, exports, dependencies). Not
 #     executed in CI: hosted runners have no arm64 Android emulator.
 #
-# Artifacts:
-#   native-ios-arm64        build/native/ios-arm64/      libmecari_capi.a (device) + build_info.json
-#   native-ios-xcframework  build/native/ios/            MecariCapi.xcframework (device + simulator)
-#   native-android-arm64    build/native/android-arm64/  libmecari_capi.so (stripped) + symbols/ + build_info.json
+# Also used as a reusable workflow (workflow_call) by release.yml, which stages
+# android-arm64, ios-arm64 and ios-simulator-arm64 into the UPM package.
+#
+# Artifacts (each with a SHA256SUMS covering every file in it):
+#   native-ios-arm64            build/native/ios-arm64/            libmecari_capi.a (device) + build_info.json
+#   native-ios-simulator-arm64  build/native/ios-simulator-arm64/  libmecari_capi.a (simulator) + build_info.json
+#   native-ios-xcframework      build/native/ios/                  MecariCapi.xcframework (device + simulator)
+#   native-android-arm64        build/native/android-arm64/        libmecari_capi.so (stripped) + symbols/ + build_info.json
 name: Native Mobile
 
 on:
@@ -28,13 +32,21 @@ on:
         type: choice
         options: [all, ios, android]
         default: all
+  workflow_call:
+    inputs:
+      targets:
+        description: "Which targets to build: all, ios or android"
+        type: string
+        default: all
 
 permissions:
   contents: read
 
+# github.workflow is the caller's name under workflow_call, so a release run never shares
+# (or gets cancelled through) the group of a standalone push run; only standalone runs cancel.
 concurrency:
-  group: native-mobile-${{ github.ref }}-${{ inputs.targets || 'all' }}
-  cancel-in-progress: true
+  group: native-mobile-${{ github.workflow }}-${{ github.ref }}-${{ inputs.targets || 'all' }}
+  cancel-in-progress: ${{ github.workflow == 'Native Mobile' }}
 
 env:
   USE_BAZEL_VERSION: 9.x
@@ -107,6 +119,18 @@ jobs:
         timeout-minutes: 20
         run: bash native/mobile/smoke_ios_sim.sh "build/models/$MODEL_FILE"
 
+      - name: SHA256SUMS (every shipped file)
+        run: |
+          # build_mobile.sh writes SHA256SUMS for the library only; cover build_info.json and
+          # the whole xcframework too (release.yml verifies each artifact with sha256sum -c).
+          sums() { # sums <dir> <files...>
+            (cd "$1" && shift && shasum -a 256 "$@" > "$RUNNER_TEMP/SHA256SUMS" && mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS && cat SHA256SUMS)
+          }
+          sums build/native/ios-arm64 libmecari_capi.a build_info.json
+          sums build/native/ios-simulator-arm64 libmecari_capi.a build_info.json
+          # shellcheck disable=SC2046 # file names have no spaces
+          sums build/native/ios $(cd build/native/ios && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | sort)
+
       - name: Upload iOS device archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -115,6 +139,17 @@ jobs:
             build/native/ios-arm64/libmecari_capi.a
             build/native/ios-arm64/build_info.json
             build/native/ios-arm64/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Upload iOS simulator archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-ios-simulator-arm64
+          # Explicit list: the directory also holds the smoke-test executable (capi_smoke_sim).
+          path: |
+            build/native/ios-simulator-arm64/libmecari_capi.a
+            build/native/ios-simulator-arm64/build_info.json
+            build/native/ios-simulator-arm64/SHA256SUMS
           if-no-files-found: error
 
       - name: Upload iOS xcframework
@@ -161,6 +196,13 @@ jobs:
 
       - name: Verify ELF (alignment, exports, dependencies)
         run: bash native/mobile/verify_android.sh build/native/android-arm64
+
+      - name: SHA256SUMS (library, symbols, build_info.json)
+        working-directory: build/native/android-arm64
+        run: |
+          find . -type f ! -name SHA256SUMS | sed 's|^\./||' | sort | xargs sha256sum > "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS
+          cat SHA256SUMS
 
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

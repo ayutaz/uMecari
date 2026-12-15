@@ -1,7 +1,8 @@
-# Release: verify version + licenses, build and verify native libraries (native-build.yml),
-# stage them into the UPM package, `npm pack` the package, install-test the tarball in a
-# fresh Unity project (when a Unity license is available), then create a DRAFT GitHub
-# release with generated notes, the tarball, per-platform native zips and SHA256SUMS.
+# Release: verify version + licenses, build and verify native libraries (native-build.yml for
+# desktop, native-mobile.yml for Android arm64-v8a / iOS device + simulator), stage them into
+# the UPM package, `npm pack` the package, install-test the tarball in a fresh Unity project
+# (EditMode + PlayMode, with the real models; when a Unity license is available), then create
+# a DRAFT GitHub release with generated notes, the tarball, per-platform native zips and SHA256SUMS.
 #
 # Optional (workflow_dispatch input publish_upm_branch, default false): push the staged
 # package (including native binaries) to the `upm` branch and tag `upm/v<version>` so that
@@ -33,7 +34,8 @@ env:
   PKG_DIR: Packages/com.ayutaz.umecari
   PKG_NAME: com.ayutaz.umecari
   # Labels that have a plugin folder in the package (see docs/design/CONTRACT.md).
-  INSTALL_LABELS: macos-universal linux-x86_64 windows-x64
+  # Android ships only the stripped .so; its symbols/ go into the per-label release zip.
+  INSTALL_LABELS: macos-universal linux-x86_64 windows-x64 android-arm64 ios-arm64 ios-simulator-arm64
   UNITY_VERSION: 6000.0.87f1
 
 jobs:
@@ -95,9 +97,16 @@ jobs:
     with:
       platforms: all
 
+  mobile:
+    name: Native libraries (mobile)
+    needs: prepare
+    uses: ./.github/workflows/native-mobile.yml
+    with:
+      targets: all
+
   package:
     name: Package
-    needs: [prepare, native]
+    needs: [prepare, native, mobile]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -123,7 +132,7 @@ jobs:
             echo "== $label"
             (cd "$d" && sha256sum -c SHA256SUMS)
             rm -rf "build/native/$label" && mv "$d" "build/native/$label"
-            (cd "build/native/$label" && zip -q -X "$GITHUB_WORKSPACE/build/release/umecari-native-$label-v$VERSION.zip" ./*)
+            (cd "build/native/$label" && zip -q -r -X "$GITHUB_WORKSPACE/build/release/umecari-native-$label-v$VERSION.zip" ./*)
           done
           for label in $INSTALL_LABELS; do
             [ -d "build/native/$label" ] || { echo "::error::native library for $label missing"; exit 1; }
@@ -131,9 +140,13 @@ jobs:
           done
           plugins="$PKG_DIR/Runtime/Plugins"
           find "$plugins" -type f | sort
-          for f in "Windows/*/mecari_capi.dll" "Linux/*/libmecari_capi.so" "macOS/libmecari_capi.dylib"; do
+          for f in "Windows/*/mecari_capi.dll" "Linux/*/libmecari_capi.so" "macOS/libmecari_capi.dylib" \
+                   "Android/arm64-v8a/libmecari_capi.so" "iOS/libmecari_capi.a" "iOS/Simulator/libmecari_capi.a"; do
             compgen -G "$plugins/$f" >/dev/null || { echo "::error::expected $plugins/$f after install_native.sh"; exit 1; }
           done
+          # Debug symbols (Android symbols/) belong in the release zip only, never in the package.
+          extra="$(find "$plugins" \( -path '*symbols*' -o -name '*.dSYM' -o -name build_info.json -o -name SHA256SUMS \))"
+          [ -z "$extra" ] || { echo "::error::unexpected files in $plugins:"; echo "$extra"; exit 1; }
 
       - name: Check .meta files
         run: |
@@ -158,11 +171,14 @@ jobs:
           tar -tzf "$tgz" | sort > build/tgz-contents.txt
           cat build/tgz-contents.txt
           grep -qE '^package/LICENSE(\.md)?$' build/tgz-contents.txt || { echo "::error::LICENSE missing from $tgz"; exit 1; }
-          for f in package/package.json "package/Runtime/Plugins/Windows/x86_64/mecari_capi.dll" "package/Runtime/Plugins/Linux/x86_64/libmecari_capi.so"; do
+          for f in package/package.json "package/Runtime/Plugins/Windows/x86_64/mecari_capi.dll" "package/Runtime/Plugins/Linux/x86_64/libmecari_capi.so" \
+                   "package/Runtime/Plugins/Android/arm64-v8a/libmecari_capi.so" "package/Runtime/Plugins/iOS/libmecari_capi.a" \
+                   "package/Runtime/Plugins/iOS/Simulator/libmecari_capi.a"; do
             grep -qxF "$f" build/tgz-contents.txt || { echo "::error::$f missing from $tgz"; exit 1; }
           done
           grep -qxF package/Runtime/Plugins/macOS/libmecari_capi.dylib build/tgz-contents.txt || { echo "::error::macOS dylib missing from $tgz"; exit 1; }
           grep -qi '^package/third.party.notices' build/tgz-contents.txt || { echo "::error::third-party notices missing from $tgz"; exit 1; }
+          if grep -q '/symbols/' build/tgz-contents.txt; then echo "::error::debug symbols must not be in $tgz"; exit 1; fi
 
       - name: SHA256SUMS
         run: |
@@ -209,6 +225,12 @@ jobs:
       checks: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
+      # Same models as unity-tests.yml, so the NativeBackendTests run instead of being ignored.
+      MODEL_RELEASE: models-20261212
+      MODEL_FILE: mecari_prons_pitch.bin.xz
+      MODEL_SHA256: 43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3
+      READINGS_MODEL_FILE: mecari_readings.bin.xz
+      READINGS_MODEL_SHA256: 2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca
     steps:
       - name: Checkout (root manifest only)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -235,6 +257,26 @@ jobs:
           printf 'm_EditorVersion: %s\n' "$UNITY_VERSION" > "$proj/ProjectSettings/ProjectVersion.txt"
           cat "$proj/Packages/manifest.json"
 
+      - name: Cache models
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-models-unity-${{ env.MODEL_RELEASE }}-${{ env.MODEL_SHA256 }}-${{ env.READINGS_MODEL_SHA256 }}
+          enableCrossOsArchive: true
+
+      - name: Download models
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build/models
+          for f in "$MODEL_FILE" "$READINGS_MODEL_FILE"; do
+            curl -fsSL --retry 3 -o "build/models/$f" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$f"
+          done
+
+      - name: Verify model checksums
+        run: |
+          printf '%s  %s\n' "$MODEL_SHA256" "build/models/$MODEL_FILE" "$READINGS_MODEL_SHA256" "build/models/$READINGS_MODEL_FILE" | sha256sum -c -
+
       - name: Run package tests from the tarball
         uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
         env:
@@ -245,11 +287,48 @@ jobs:
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
           projectPath: install-test
-          testMode: editmode
+          testMode: all
           coverageEnabled: false
           artifactsPath: install-test-results
           githubToken: ${{ github.token }}
           checkName: Release install test
+          # The workspace is mounted at /github/workspace inside the editor container.
+          customParameters: -umecariTestModelDir /github/workspace/build/models
+
+      - name: Fix file ownership
+        if: ${{ !cancelled() }}
+        run: |
+          [ -d install-test-results ] && sudo chown -R "$(id -u):$(id -g)" install-test-results
+          true
+
+      - name: Require real-inference tests to have run
+        # TestModels.CreateNativeAnalyzerOrIgnore calls Assert.Ignore when the native library
+        # or a model is missing, which the test runner reports as skipped, not failed.
+        # A release must not pass on skipped native tests.
+        run: |
+          python3 -I - install-test-results <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          from pathlib import Path
+          files = sorted(Path(sys.argv[1]).glob("*.xml"))
+          if not files:
+              sys.exit("::error::no test result XML in install-test-results/")
+          native, bad = 0, []
+          for f in files:
+              for tc in ET.parse(f).getroot().iter("test-case"):
+                  name = tc.get("fullname", "")
+                  if ".NativeBackendTests." not in name:
+                      continue
+                  native += 1
+                  if tc.get("result") != "Passed":
+                      msg = tc.findtext("reason/message") or tc.findtext("failure/message") or ""
+                      bad.append(f"{name}: {tc.get('result')} {tc.get('label') or ''} {msg.strip()}")
+          print(f"NativeBackendTests: {native} run, {len(bad)} not passed")
+          for b in bad:
+              print(f"::error::{b}")
+          if native == 0:
+              sys.exit("::error::NativeBackendTests did not run (PlayMode results missing?)")
+          sys.exit(1 if bad else 0)
+          PY
 
       - name: Upload results
         if: ${{ !cancelled() }}
@@ -302,7 +381,10 @@ jobs:
   upm-branch:
     name: Publish upm branch
     needs: [prepare, package, release]
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_upm_branch
+    # Explicit status check: without it the implicit success() also sees the (transitively
+    # needed) install-test job, which is skipped when no Unity license is configured, and this
+    # job would be skipped silently even though `release` succeeded.
+    if: ${{ !cancelled() && needs.release.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.publish_upm_branch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
