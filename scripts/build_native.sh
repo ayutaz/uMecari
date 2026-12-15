@@ -58,8 +58,8 @@ case "$label" in
 esac
 flags=(-c opt)
 case "$label" in
-  macos-arm64)  flags+=(--macos_minimum_os=11.0 --cpu=darwin_arm64 --host_cpu=darwin_arm64) ;;
-  macos-x86_64) flags+=(--macos_minimum_os=11.0 --cpu=darwin_x86_64) ;;
+  macos-arm64)  flags+=(--macos_minimum_os=11.0 --platforms=@@apple_support+//platforms:macos_arm64) ;;
+  macos-x86_64) flags+=(--macos_minimum_os=11.0 --platforms=@@apple_support+//platforms:macos_x86_64) ;;
   windows-arm64) flags+=(--config=windows_arm64) ;;
 esac
 if [ -n "${UMECARI_BAZEL_DISK_CACHE:-}" ]; then flags+=(--disk_cache="$UMECARI_BAZEL_DISK_CACHE"); fi
