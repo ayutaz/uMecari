@@ -522,8 +522,8 @@ namespace UMecari.Tests.Json
             b.Token(0, 1, P("えー", true, null, hasAccent: false));
             b.Token(1, 2, P("びー", false, 1));
             var ph = Parse(b, "ab").AccentPhrases.Single();
-            // uMecari deviation (docs/PHONEMES.md): a nucleus found only after a part without accent information
-            // is not used, the phrase accent is unknown (pymecari: 3).
+            // A nucleus found only after a part without accent information is not used, the phrase accent is
+            // unknown (same rule as pymecari since b481dc9; before that pymecari gave 3).
             Assert.That(ph.AccentType, Is.Null);
             Assert.That(ph.MoraCount, Is.EqualTo(4));
         }

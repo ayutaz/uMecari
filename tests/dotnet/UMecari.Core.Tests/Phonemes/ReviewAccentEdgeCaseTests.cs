@@ -10,9 +10,10 @@ using static UMecari.Core.Tests.Phonemes.PhonemeTestData;
 namespace UMecari.Core.Tests.Phonemes
 {
     /// <summary>
-    /// uMecari deviations from pymecari's phonemes.py for accent-information edge cases (docs/PHONEMES.md,
-    /// "Deviations from pymecari"): phrases without accent information are not heiban, ヵ / ヷ-ヺ are in the default
-    /// kana table, and the marks of a mora without phonemes are kept.
+    /// Accent-information edge cases that uMecari proposed to pymecari and pymecari adopted in b481dc9
+    /// (docs/PHONEMES.md, docs/design/UPSTREAM_PROPOSALS.md): phrases without accent information are not heiban,
+    /// ヵ / ヷ-ヺ are in the default kana table, and the marks of a mora without phonemes are kept. pymecari's own
+    /// versions of these tests are ported in <see cref="PymecariPhonemesTests"/>.
     /// </summary>
     [TestFixture]
     public class ReviewAccentEdgeCaseTests
@@ -34,7 +35,7 @@ namespace UMecari.Core.Tests.Phonemes
             Assert.That(moras.Select(m => m.A1), Is.EqualTo(new[] { -3, -2, -1, 0 })); // heiban formula A2 - MoraCount
             Assert.That(moras.Select(m => m.A2), Is.EqualTo(new[] { 1, 2, 3, 4 }));
             Assert.That(moras.Select(m => m.A3), Is.EqualTo(new[] { 4, 3, 2, 1 }));
-            // No "[" (pymecari: "^ a [ N ch i g a $").
+            // No "[" (pymecari before b481dc9: "^ a [ N ch i g a $").
             Assert.That(Sym(r), Is.EqualTo("^ a N ch i g a $"));
             Assert.That(Sym(r, MecariProsodyStyle.Espnet), Is.EqualTo("^ a N ch i g a $"));
         }

@@ -6,7 +6,7 @@ namespace UMecari.Phonemes
 {
     /// <summary>
     /// OPTIONAL, HEURISTIC vowel devoicing (i/u → I/U). Off by default everywhere.
-    /// Port of pymecari <c>devoice_vowels</c> (<c>src/pymecari/phonemes.py</c>, develop e574794).
+    /// Port of pymecari <c>devoice_vowels</c> (<c>src/pymecari/phonemes.py</c>, develop b481dc9).
     /// </summary>
     /// <remarks>
     /// Mecari does not predict vowel devoicing; this is a simple rule, not OpenJTalk's rule set:

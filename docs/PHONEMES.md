@@ -4,11 +4,11 @@
 sequences used by [piper-plus](https://github.com/ayutaz/piper-plus) (`^`, `$`/`?`, `_`, `#`, `[`, `]`).
 
 **It is a C# port of pymecari `src/pymecari/phonemes.py`** (https://github.com/ayutaz/pymecari, develop
-`e5747941a0ed2618bf24df0b214ec23b592e23f6`; spec in pymecari `docs/PIPER_PLUS.md`). The same input gives the same
-output, except for the accent-information edge cases listed in
-[Deviations from pymecari](#deviations-from-pymecari), and pymecari's `tests/unit/test_phonemes.py` is ported to
-`tests/dotnet/UMecari.Core.Tests/Phonemes/PymecariPhonemesTests.cs` (verbatim except the one `ヵ` assertion
-affected by a deviation).
+`b481dc94e5ef91835de8b8875db15a5dc9c5ccbb`, the commit pinned in `native/upstream/PYMECARI`; spec in pymecari
+`docs/PIPER_PLUS.md`). The same input gives the same output; the only difference left is how a mora of a phrase
+with unknown accent is represented (see [Differences from pymecari](#differences-from-pymecari)). pymecari's
+`tests/unit/test_phonemes.py` is ported to `tests/dotnet/UMecari.Core.Tests/Phonemes/PymecariPhonemesTests.cs`
+(verbatim; `None` read through that mapping).
 
 > uMecari does **not** claim compatibility with OpenJTalk full-context labels. Only the phoneme inventory,
 > the kana table, the definitions of A1/A2/A3 and piper-plus' symbol rules are shared. Word segmentation,
@@ -40,9 +40,9 @@ pronunciations (`とーきょー`, `わ`). `ToPhonemes` works with any model; `T
 
 ## Kana → phonemes
 
-- Table: OpenJTalk `jpcommon_mora_list` (open_jtalk 1.11, `jpcommon_rule_utf_8.h`) as in pymecari, plus
-  `ヵ` → `k a`, `ヷ` → `v a`, `ヸ` → `v i`, `ヹ` → `v e`, `ヺ` → `v o` (uMecari deviation, see below)
-  (`Runtime/Core/Phonemes/MecariKanaTable.cs`). Every kana of `ぁ`-`ゖ` / `ァ`-`ヺ` has phonemes (hiragana `ゕ ゖ ゔ`
+- Table: OpenJTalk `jpcommon_mora_list` (open_jtalk 1.11, `jpcommon_rule_utf_8.h`) plus
+  `ヵ` → `k a`, `ヷ` → `v a`, `ヸ` → `v i`, `ヹ` → `v e`, `ヺ` → `v o`, kana that OpenJTalk lacks but Mecari keeps
+  in prons (pymecari `_KANA_ADDITIONS`, default table since `b481dc9`; `Runtime/Core/Phonemes/MecariKanaTable.cs`). Every kana of `ぁ`-`ゖ` / `ァ`-`ヺ` has phonemes (hiragana `ゕ ゖ ゔ`
   = `ヵ ヶ ヴ`; `ヶ` → `k e` as in OpenJTalk). Inventory: `a i u e o N cl k ky kw g gy gw s sh z j t ty ch ts
   d dy n ny h hy f b by p py m my y r ry w v` (devoiced `A I U E O` only from the heuristic).
 - `extended = true` adds the pyopenjtalk-plus additions (`クァ` → `kw a`, `フュ` → `fy u`, `ヂャ` → `j a`, ...).
@@ -70,12 +70,13 @@ Phrases are built from the pron parts (not from `MecariAnalysisResult.AccentPhra
   yoon the part's mora 1 is the joined mora). The first non-zero, in-range value in the phrase wins; out-of-range
   values are ignored; no value = heiban (0).
   Example: `いき`(0) + `まし`(1) + `た`(0) → nucleus 3 (`ま`).
-- **No accent information** (uMecari deviation): a phrase in which no part has accent information, or in which a
-  regular part with `HasAccent == false` comes before the nucleus was found, has an **unknown** accent
-  (`MecariMoraProsody.HasAccentInfo == false`), not heiban. A nucleus found in an accented part before such a part
-  is kept; a nucleus found only after it is not used. Upstream Mecari returns `has_accent == false` for regular
-  parts of a pitch model, e.g. for a part longer than its accent limit
-  (`Antidisestablishmentarianismantidisestablishmentarianism`). Same rule as `MecariAccentPhrase.AccentType == null`.
+- **No accent information**: a phrase in which no part has accent information, or in which a regular part with
+  `HasAccent == false` and kana moras comes before the nucleus was found, has an **unknown** accent
+  (`MecariMoraProsody.HasAccentInfo == false`; pymecari `MoraProsody.accent_type` / `high` = `None`), not heiban.
+  A nucleus found in an accented part before such a part is kept; a nucleus found only after it is not used.
+  Upstream Mecari returns `has_accent == false` for regular parts of a pitch model, e.g. for a part longer than its
+  accent limit (`Antidisestablishmentarianismantidisestablishmentarianism`). Same rule as
+  `MecariAccentPhrase.AccentType == null`, and the same as pymecari since `b481dc9` (proposed by uMecari).
 
 ## A1 / A2 / A3
 
@@ -92,7 +93,9 @@ Not clipped to ±49. `MecariMoraProsody` also has `Mora` (katakana), `Phonemes`,
 
 When `HasAccentInfo` is false (unknown accent, see above) the phrase is reported as: `AccentType = 0` as a
 **placeholder** (not heiban; check `HasAccentInfo` first), `A1 = A2 - MoraCount` (the heiban formula, so A1/A2/A3
-arrays stay well-formed for consumers such as uPiper), `A2`/`A3` as usual, `High = false` for every mora.
+arrays stay well-formed for consumers such as uPiper; pymecari uses the same placeholder `a1`), `A2`/`A3` as usual,
+`High = false` for every mora. pymecari reports `accent_type = None` and `high = None` instead (see
+[Differences from pymecari](#differences-from-pymecari)).
 
 Example `東京へ行きます` = `^とーきょー え` + `^いき ます!1` (from pymecari's test):
 
@@ -109,9 +112,9 @@ The body applies piper-plus' rules once per phoneme, like one OpenJTalk label pe
 `a2_next` is the same mora's A2 for a non-final phoneme of a mora, else the next mora's A2, or -1 when a pause
 follows or at the end. A pause before a mora becomes `_`.
 
-uMecari deviations: a phrase with `HasAccentInfo == false` gets no `[` / `]` (its `#` / `_` boundaries stay), and a
-mora without phonemes (`ー` at the start or right after a pause) still gets its marks, placed after the previous
-token (e.g. `ーか` with nucleus 1 → `^ ] [ k a $`).
+As in pymecari (since `b481dc9`): a phrase with `HasAccentInfo == false` gets no `[` / `]` (its `#` / `_`
+boundaries stay), and a mora without phonemes (`ー` at the start or right after a pause) still gets its marks,
+placed after the previous token (e.g. `ーか` with nucleus 1 → `^ ] [ k a $`).
 
 | Style | Rule |
 |---|---|
@@ -188,20 +191,35 @@ phonemes and A1/A2/A3, then `ApplyNVariants` and PUA like uPiper's `DotNetG2PPho
 | Inline `[ ] #` | yes | yes | uPiper: no (A1/A2/A3 arrays) |
 | `ProsodyA3` meaning | backward position | backward position | uPiper XML doc says "total morae", implementation is backward |
 
-## Deviations from pymecari
+## Differences from pymecari
 
-uMecari follows pymecari `phonemes.py` (e5747941) except for these edge cases, which pymecari gets wrong. None of
-them occurs in the parity corpus (`tests/dotnet/UMecari.Core.Tests/Parity`, 1443 pymecari-generated cases), which
-still passes unchanged. Each one is proposed to pymecari in `docs/design/UPSTREAM_PROPOSALS.md`. Tests:
-`tests/dotnet/UMecari.Core.Tests/Phonemes/ReviewAccentEdgeCaseTests.cs`,
+uMecari gives the same results as pymecari `phonemes.py` / `_convert.py` at `b481dc9`. This is checked field by
+field by `tests/dotnet/UMecari.Core.Tests/Parity` on 1584 pymecari-generated cases (pymecari's 4 unit-test
+results, the 391 golden sentences × 4 models, and 16 accent-information edge cases analyzed with the real
+`prons_pitch` / `readings_pitch` models, 314 of whose moras have unknown accent); see
+`tests/dotnet/UMecari.Core.Tests/Parity/Data/README.md`.
+
+The only difference left is the **representation** of a mora whose phrase has unknown accent. The values are the
+same; C# keeps non-nullable fields plus a flag:
+
+| pymecari `MoraProsody` | uMecari `MecariMoraProsody` |
+|---|---|
+| `accent_type` (`int`, `0` = heiban) | `AccentType` with `HasAccentInfo == true` |
+| `accent_type is None` (unknown) | `HasAccentInfo == false`; `AccentType == 0` is a placeholder, not heiban |
+| `high` (`bool`) | `High` with `HasAccentInfo == true` |
+| `high is None` (unknown) | `HasAccentInfo == false`; `High == false` is a placeholder |
+| `a1` / `a2` / `a3`, `mora_count`, `phrase_index`, `pause_before` | `A1` / `A2` / `A3`, `MoraCount`, `PhraseIndex`, `PauseBefore` (same values, including the heiban-formula placeholder `a1` of an unknown phrase) |
+
+That is, `accent_type = HasAccentInfo ? AccentType : None` and `high = HasAccentInfo ? High : None`. Accent
+phrases need no mapping: `MecariAccentPhrase.AccentType == null` is pymecari `AccentPhrase.accent_type is None`
+(`MecariAccentPhrase.GetPitchPattern()` is empty then; pymecari has no per-phrase pitch pattern).
+
+Until pymecari `b481dc9` (uMecari's previous pins `e5747941` / `09bec65`), pymecari treated phrases without accent
+information as heiban (or used a nucleus found after the unknown part), had no `ヵ` / `ヷ`-`ヺ` in the default table
+and dropped the marks of a mora without phonemes. uMecari proposed the current behaviour
+(`docs/design/UPSTREAM_PROPOSALS.md`) and pymecari adopted it, so these are no longer differences. uMecari's own
+tests of these cases: `tests/dotnet/UMecari.Core.Tests/Phonemes/ReviewAccentEdgeCaseTests.cs`,
 `tests/dotnet/UMecari.Core.Tests/Json/ReviewAccentPhraseTests.cs`.
-
-| Case | pymecari | uMecari |
-|---|---|---|
-| Phrase whose parts all have `has_accent == false` in a pitch result (e.g. a word over upstream's accent limit) | heiban: `AccentType 0`, `High` = L H H …, `[` emitted | unknown: `HasAccentInfo false`, `AccentType 0` placeholder, all `High` false, no `[` / `]` |
-| Phrase mixing accented parts and a `has_accent == false` part, no nucleus before it (`これは<long word>です`) | `MecariAccentPhrase.AccentType` 0 (or the later nucleus) | `AccentType` null; prosody as above. A nucleus found before the unknown part is kept |
-| `ヵ`, `ヷ` `ヸ` `ヹ` `ヺ` (and hiragana `ゕ`) in the default table | no phonemes (only in `extended`) | `k a`, `v a`, `v i`, `v e`, `v o` |
-| Marks of a mora without phonemes (`ー` at the start / after a pause) | dropped (a nucleus `]` there is lost) | kept, placed after the previous token |
 
 `MecariJsonParser` also falls back to the model info (`MecariModelInfo.HasPitchAccent`, from
 `mecari_engine_info_json`) when the analysis JSON has no `has_pitch_accent` field, as pymecari's `_convert.py`

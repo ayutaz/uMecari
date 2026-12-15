@@ -8,8 +8,8 @@ using static UMecari.Tests.Json.AbiJsonBuilder;
 namespace UMecari.Tests.Json
 {
     /// <summary>
-    /// Accent phrases with parts that have no accent information (uMecari rule, docs/PHONEMES.md
-    /// "Deviations from pymecari") and the <c>has_pitch_accent</c> fallback to the model info.
+    /// Accent phrases with parts that have no accent information (uMecari's rule, adopted by pymecari in b481dc9;
+    /// docs/PHONEMES.md) and the <c>has_pitch_accent</c> fallback to the model info.
     /// </summary>
     [TestFixture]
     public sealed class ReviewAccentPhraseTests
@@ -37,7 +37,7 @@ namespace UMecari.Tests.Json
             Assert.That(r.Tokens[2].PronParts[0].HasAccent, Is.False);
             Assert.That(r.Tokens[2].PronParts[0].AccentType, Is.Null);
             Assert.That(r.AccentPhrases.Count, Is.EqualTo(1));
-            Assert.That(r.AccentPhrases[0].AccentType, Is.Null); // pymecari: 0
+            Assert.That(r.AccentPhrases[0].AccentType, Is.Null); // pymecari before b481dc9: 0
             Assert.That(r.AccentPhrases[0].GetPitchPattern(), Is.Empty);
             Assert.That(r.AccentPhrases[0].MoraCount, Is.EqualTo(8));
         }
@@ -63,7 +63,7 @@ namespace UMecari.Tests.Json
             b.Token(1, 2, Unknown("あい"));
             b.Token(2, 3, P("です", false, 1));
             var r = Parse(b, text);
-            Assert.That(r.AccentPhrases.Single().AccentType, Is.Null); // pymecari: 5
+            Assert.That(r.AccentPhrases.Single().AccentType, Is.Null); // pymecari before b481dc9: 5
         }
 
         [Test]

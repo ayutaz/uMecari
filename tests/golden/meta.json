@@ -1,7 +1,7 @@
 {
   "build_info": {
     "abi_version": 1,
-    "pymecari_native_version": "0.0.0+unknown",
+    "pymecari_native_version": "0.1.dev1+gb481dc9",
     "upstream_commit": "8c688b865ea15adec1c7d8a7454d5dee6aa8ea95",
     "compiler": "clang 17.0.0",
     "cxx_stdlib": "libc++ 200100",

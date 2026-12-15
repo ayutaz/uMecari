@@ -245,7 +245,7 @@ phrase and belong to none.
 | `string Text` | Surface text of the phrase (original text, whole tokens). |
 | `string Pronunciation` | Prons of the parts in the phrase concatenated. |
 | `IReadOnlyList<string> Moras`, `int MoraCount` | Kana moras of the phrase (what accent types count; non-kana units are dropped). |
-| `int? AccentType` | Phrase-level nucleus: 1-based mora index after which the pitch falls. **`0` = heiban (flat). `null` = unknown — never read `null` as `0`.** `null` when no part of the phrase has accent information (models without pitch accent), and also, in a pitch-accent result, when a part without accent information comes before any nucleus of the phrase (uMecari rule; pymecari reports 0 there — see [PHONEMES.md](PHONEMES.md#deviations-from-pymecari)). |
+| `int? AccentType` | Phrase-level nucleus: 1-based mora index after which the pitch falls. **`0` = heiban (flat). `null` = unknown — never read `null` as `0`.** `null` when no part of the phrase has accent information (models without pitch accent), and also, in a pitch-accent result, when a part without accent information comes before any nucleus of the phrase (same rule as pymecari since `b481dc9`, proposed by uMecari — see [PHONEMES.md](PHONEMES.md#differences-from-pymecari)). |
 | `int Start`, `int End` | UTF-16 offsets in the original text. |
 | `IReadOnlyList<int> TokenIndices` | Contiguous token range from the first to the last token contributing a part. A token whose parts belong to two phrases is in both, so neighbouring `Start`/`End` ranges can overlap. |
 | `IReadOnlyList<MecariPartRef> Parts` | Parts of the phrase. |
@@ -586,12 +586,12 @@ Kana → phonemes and piper-plus style prosody symbols, a C# port of pymecari's
 `src/pymecari/phonemes.py`. See [PHONEMES.md](PHONEMES.md) for semantics, symbol inventory and
 compatibility notes. Thread: any (static, stateless).
 
-✅ Parity with pymecari's Python conversion (macOS arm64, pymecari-built library, 2026-12-15): 1443
-cases (pymecari unit data 4 + golden 359 × 4 models) identical in tokens, offsets, pron parts, accent
-phrases, nucleus, pitch, phonemes, prosody symbols and mora prosody. Documented uMecari deviations
-from pymecari ([PHONEMES.md](PHONEMES.md#deviations-from-pymecari)): unknown accent → `null` /
-`HasAccentInfo == false` (never heiban) and no `[` `]` for such phrases; ヵ ヷ ヸ ヹ ヺ in the kana table;
-marks of 0-phoneme moras kept.
+✅ Parity with pymecari's Python conversion (macOS arm64, library built from pymecari `b481dc9`,
+2026-12-15): 1584 cases (pymecari unit data 4 + golden 391 × 4 models + 16 accent-information edge cases
+analyzed with the real pitch models) identical in tokens, offsets, pron parts, accent phrases, nucleus,
+pitch, phonemes, prosody symbols and mora prosody. The only difference is representational
+([PHONEMES.md](PHONEMES.md#differences-from-pymecari)): pymecari's `MoraProsody.accent_type` / `high` of
+`None` (unknown accent) is `HasAccentInfo == false` with placeholders `AccentType = 0` / `High = false`.
 <!-- TODO(verify): comparison against piper-plus / dot-net-g2p output. -->
 
 Use a **prons** model, ideally `PronsPitch`. Readings models give ruby readings (は stays は,

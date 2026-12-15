@@ -7,7 +7,7 @@ namespace UMecari.Phonemes
 {
     /// <summary>
     /// Kana tables and mora splitting. Port of pymecari <c>src/pymecari/phonemes.py</c>
-    /// (https://github.com/ayutaz/pymecari, develop e574794): <c>_OJT_MORA_TABLE</c>,
+    /// (https://github.com/ayutaz/pymecari, develop b481dc9): <c>_OJT_MORA_TABLE</c>, <c>_KANA_ADDITIONS</c>,
     /// <c>_EXTENDED_MORA_TABLE</c>, <c>split_moras</c>, <c>_mora_to_phonemes</c>.
     /// </summary>
     internal static class MecariKanaTable
@@ -17,7 +17,7 @@ namespace UMecari.Phonemes
 
         /// <summary>
         /// OpenJTalk <c>jpcommon_mora_list</c> (open_jtalk 1.11, jpcommon_rule_utf_8.h) plus ヵ and ヷ-ヺ
-        /// (uMecari addition; pymecari only has them in the extended table).
+        /// (pymecari <c>_DEFAULT_TABLE</c> = <c>_OJT_MORA_TABLE</c> + <c>_KANA_ADDITIONS</c>).
         /// </summary>
         public static readonly Dictionary<string, string[]> OpenJTalk = BuildOpenJTalk();
 
@@ -181,7 +181,7 @@ namespace UMecari.Phonemes
             // ヴ
             A("ヴ", "v", "u"); A("ヴァ", "v", "a"); A("ヴィ", "v", "i"); A("ヴェ", "v", "e"); A("ヴォ", "v", "o");
             A("ヴャ", "by", "a"); A("ヴュ", "by", "u"); A("ヴョ", "by", "o");
-            // uMecari deviation from pymecari / OpenJTalk: kana that are not in jpcommon_mora_list but are kana for
+            // pymecari _KANA_ADDITIONS (not OpenJTalk): kana that are not in jpcommon_mora_list but are kana for
             // Mecari (IsKana covers ァ..ヺ) and do reach the pron (e.g. ヷヸヹヺ are passed through unchanged).
             // Without these entries the mora silently produced no phoneme. Hiragana ゕ ゖ ゔ map to ヵ ヶ ヴ.
             A("ヵ", "k", "a");

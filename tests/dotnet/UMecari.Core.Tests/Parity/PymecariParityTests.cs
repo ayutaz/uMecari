@@ -15,10 +15,12 @@ namespace UMecari.Tests.Parity
 {
     /// <summary>
     /// Field-by-field parity of uMecari's C# conversion of the native analysis JSON with pymecari's Python
-    /// conversion (pymecari @ e5747941, Apache-2.0). The expected values in <c>Parity/Data/*expected*.json</c> were
+    /// conversion (pymecari @ b481dc94, Apache-2.0). The expected values in <c>Parity/Data/*expected*.json</c> were
     /// produced by running pymecari's own <c>_convert.build_result</c> (with the real native mora splitter) and
-    /// <c>pymecari.phonemes</c> over the same raw JSON: pymecari's unit-test <c>native_outputs.json</c> and the four
-    /// <c>tests/golden/&lt;model&gt;.jsonl</c> files (359 sentences each). See <c>Parity/Data/README.md</c>.
+    /// <c>pymecari.phonemes</c> over the same raw JSON: pymecari's unit-test <c>native_outputs.json</c>, the four
+    /// <c>tests/golden/&lt;model&gt;.jsonl</c> files (391 sentences each) and the accent-information edge cases in
+    /// <c>edge_native_outputs.json</c> (8 sentences × 2 pitch models, analyzed with the real library). See
+    /// <c>Parity/Data/README.md</c>.
     /// </summary>
     /// <remarks>
     /// Compared: result text / normalized text / trailing whitespace / pronunciation / has_pitch_accent; every token
@@ -27,7 +29,9 @@ namespace UMecari.Tests.Parity
     /// offsets, token indices, pitch pattern); flat phonemes (default / N variants / devoice / extended); prosody
     /// symbols (default / no N variants / devoice / extended / ESPnet style); per-mora A1/A2/A3 prosody; the
     /// question marker. Offsets: pymecari uses code point offsets, the expected files hold them converted to
-    /// UTF-16 (uMecari's documented unit).
+    /// UTF-16 (uMecari's documented unit). pymecari reports a mora of a phrase with unknown accent as
+    /// <c>accent_type = None, high = None</c>; uMecari as <see cref="MecariMoraProsody.HasAccentInfo"/> false with
+    /// the placeholders <c>AccentType = 0</c> and <c>High = false</c> (docs/PHONEMES.md), and both are checked.
     /// </remarks>
     [TestFixture]
     public sealed class PymecariParityTests
@@ -94,9 +98,9 @@ namespace UMecari.Tests.Parity
             }
         }
 
-        private static string NativeOutputsRaw(string model, string text)
+        private static string NativeOutputsRaw(string rawFile, string model, string text)
         {
-            var doc = Doc("native_outputs.json");
+            var doc = Doc(rawFile);
             return doc.RootElement.GetProperty(model).GetProperty("results").GetProperty(text).GetRawText();
         }
 
@@ -112,6 +116,8 @@ namespace UMecari.Tests.Parity
 
         public static IEnumerable<TestCaseData> NativeOutputsCases() => CasesOf("parity_expected_native_outputs.json", "native_outputs");
 
+        public static IEnumerable<TestCaseData> EdgeCases() => CasesOf("parity_expected_edge.json", "edge");
+
         public static IEnumerable<TestCaseData> GoldenCases()
         {
             foreach (var m in GoldenModels)
@@ -125,7 +131,8 @@ namespace UMecari.Tests.Parity
             string text = e.GetProperty("text").GetString()!;
             string json = file.StartsWith("golden_expected_", StringComparison.Ordinal)
                 ? Golden(root.GetProperty("model").GetString()!, e.GetProperty("id").GetString()!).Json
-                : NativeOutputsRaw(e.GetProperty("model").GetString()!, text);
+                : NativeOutputsRaw(file == "parity_expected_edge.json" ? "edge_native_outputs.json" : "native_outputs.json",
+                    e.GetProperty("model").GetString()!, text);
             return (text, json, e);
         }
 
@@ -136,6 +143,24 @@ namespace UMecari.Tests.Parity
 
         [TestCaseSource(nameof(GoldenCases))]
         public void Golden(string file, int index) => RunCase(file, index, TableSplit);
+
+        [TestCaseSource(nameof(EdgeCases))]
+        public void Edge(string file, int index) => RunCase(file, index, TableSplit);
+
+        /// <summary>The edge cases really contain phrases with unknown accent (pymecari <c>MoraProsody.accent_type</c>
+        /// None), so the null comparison of <see cref="Compare"/> is exercised.</summary>
+        [Test]
+        public void EdgeCases_ContainUnknownAccent()
+        {
+            int unknown = 0;
+            foreach (var c in Doc("parity_expected_edge.json").RootElement.GetProperty("cases").EnumerateArray())
+            {
+                if (!c.TryGetProperty("mora_prosody", out var mp)) continue;
+                foreach (var m in mp.EnumerateArray())
+                    if (m[6].ValueKind == JsonValueKind.Null && m[8].ValueKind == JsonValueKind.Null) unknown++;
+            }
+            Assert.That(unknown, Is.GreaterThan(0));
+        }
 
         /// <summary>uMecari's managed mora splitter agrees with the native splitter on every pron in the data.</summary>
         [Test]
@@ -187,7 +212,7 @@ namespace UMecari.Tests.Parity
 
             var failures = new List<string>();
             int n = 0;
-            foreach (var c in NativeOutputsCases().Concat(GoldenCases()))
+            foreach (var c in NativeOutputsCases().Concat(GoldenCases()).Concat(EdgeCases()))
             {
                 string file = (string)c.Arguments[0]!;
                 int index = (int)c.Arguments[1]!;
@@ -196,7 +221,7 @@ namespace UMecari.Tests.Parity
                 foreach (var f in Compare(r, exp)) failures.Add($"{c.TestName}: {f}");
                 n++;
             }
-            Assert.That(n, Is.EqualTo(4 + 4 * 359));
+            Assert.That(n, Is.EqualTo(4 + 4 * 391 + 16));
             Assert.That(failures, Is.Empty, string.Join("\n", failures.Take(30)));
         }
 
@@ -320,9 +345,15 @@ namespace UMecari.Tests.Parity
                     Eq(p + ".a1", x[3].GetInt32(), m.A1);
                     Eq(p + ".a2", x[4].GetInt32(), m.A2);
                     Eq(p + ".a3", x[5].GetInt32(), m.A3);
-                    Eq(p + ".accent_type", x[6].GetInt32(), m.AccentType);
+                    // pymecari None (unknown accent) = uMecari HasAccentInfo false + placeholders 0 / false.
+                    Eq(p + ".accent_type", NInt(x[6]), m.HasAccentInfo ? m.AccentType : (int?)null);
                     Eq(p + ".mora_count", x[7].GetInt32(), m.MoraCount);
-                    Eq(p + ".high", x[8].GetBoolean(), m.High);
+                    Eq(p + ".high", NBool(x[8]), m.HasAccentInfo ? m.High : (bool?)null);
+                    if (!m.HasAccentInfo)
+                    {
+                        Eq(p + ".accent_type placeholder", 0, m.AccentType);
+                        Eq(p + ".high placeholder", false, m.High);
+                    }
                     Eq(p + ".pause_before", x[9].GetBoolean(), m.PauseBefore);
                 }
             }
@@ -339,6 +370,7 @@ namespace UMecari.Tests.Parity
 
         private static string Str(JsonElement e, string name) => e.GetProperty(name).GetString()!;
         private static int? NInt(JsonElement e) => e.ValueKind == JsonValueKind.Null ? (int?)null : e.GetInt32();
+        private static bool? NBool(JsonElement e) => e.ValueKind == JsonValueKind.Null ? (bool?)null : e.GetBoolean();
         private static IEnumerable<string> Strs(JsonElement e) => e.EnumerateArray().Select(v => v.GetString()!);
 
         private static IEnumerable<string> Split(JsonElement e, string name)

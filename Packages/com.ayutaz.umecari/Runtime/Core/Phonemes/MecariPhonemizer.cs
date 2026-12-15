@@ -6,7 +6,7 @@ namespace UMecari.Phonemes
 {
     /// <summary>
     /// Kana → phoneme conversion and piper-plus style prosody symbols for Mecari results.
-    /// C# port of pymecari <c>src/pymecari/phonemes.py</c> (https://github.com/ayutaz/pymecari, develop e574794);
+    /// C# port of pymecari <c>src/pymecari/phonemes.py</c> (https://github.com/ayutaz/pymecari, develop b481dc9);
     /// the same inputs give the same outputs.
     /// </summary>
     /// <remarks>

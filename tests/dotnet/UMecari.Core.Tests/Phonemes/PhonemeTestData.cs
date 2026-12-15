@@ -6,7 +6,7 @@ using UMecari;
 namespace UMecari.Core.Tests.Phonemes
 {
     /// <summary>
-    /// One pron part, mirroring the <c>Part</c> fake of pymecari <c>tests/unit/test_phonemes.py</c> (develop e574794):
+    /// One pron part, mirroring the <c>Part</c> fake of pymecari <c>tests/unit/test_phonemes.py</c> (develop b481dc9):
     /// defaults phrase_start=False, accent_type=0, has_accent=True, is_special=False.
     /// </summary>
     internal readonly struct Part

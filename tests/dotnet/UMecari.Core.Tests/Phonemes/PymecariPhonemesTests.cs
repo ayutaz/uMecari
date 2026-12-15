@@ -9,10 +9,13 @@ namespace UMecari.Core.Tests.Phonemes
 {
     /// <summary>
     /// Verbatim port of pymecari <c>tests/unit/test_phonemes.py</c>
-    /// (https://github.com/ayutaz/pymecari, develop e5747941a0ed2618bf24df0b214ec23b592e23f6).
+    /// (https://github.com/ayutaz/pymecari, develop b481dc94e5ef91835de8b8875db15a5dc9c5ccbb).
     /// Test names keep the Python names. Expected prosody strings marked "pyopenjtalk" there were produced by
     /// running piper-plus' algorithm on pyopenjtalk-plus 0.4.1 labels for the same sentence, with the same accent
     /// phrases and nuclei. Python <c>ValueError</c> corresponds to <see cref="MecariException"/>.
+    /// pymecari's <c>MoraProsody.accent_type</c> / <c>high</c> of <c>None</c> (unknown accent) are read through
+    /// <see cref="Acc"/> / <see cref="High"/> (uMecari: <see cref="MecariMoraProsody.HasAccentInfo"/> false,
+    /// docs/PHONEMES.md).
     /// </summary>
     [TestFixture]
     public class PymecariPhonemesTests
@@ -39,6 +42,17 @@ namespace UMecari.Core.Tests.Phonemes
 
         private static string[] K(string kana, bool extended = false) =>
             MecariPhonemizer.KanaToPhonemes(kana, extended).ToArray();
+
+        /// <summary>pymecari <c>MoraProsody.accent_type</c>: null when the accent is unknown.</summary>
+        private static int? Acc(MecariMoraProsody m) => m.HasAccentInfo ? m.AccentType : (int?)null;
+
+        /// <summary>pymecari <c>MoraProsody.high</c>: null when the accent is unknown.</summary>
+        private static bool? High(MecariMoraProsody m) => m.HasAccentInfo ? m.High : (bool?)null;
+
+        /// <summary>A regular part without accent information (e.g. over the accent limit); pymecari <c>unknown</c>.</summary>
+        private static Part Unknown(string pron) => NoAccent(pron);
+
+        private static readonly MecariProsodyOptions EspnetStyle = new MecariProsodyOptions { Style = MecariProsodyStyle.Espnet };
 
         // ------------------------------------------------------------------ kana
 
@@ -74,21 +88,37 @@ namespace UMecari.Core.Tests.Phonemes
             Assert.That(K("クァルテット", extended: true), Is.EqualTo(Sp("kw a r u t e cl t o")));
             Assert.That(K("フュージョン", extended: true), Is.EqualTo(Sp("fy u u j o N")));
             Assert.That(K("ぢゃ", extended: true), Is.EqualTo(new[] { "j", "a" }));
-            // uMecari deviation (docs/PHONEMES.md): pymecari gives [] here; uMecari's default table has ヵ.
-            Assert.That(K("ヵ"), Is.EqualTo(new[] { "k", "a" }));
             Assert.That(K("ヵ", extended: true), Is.EqualTo(new[] { "k", "a" }));
         }
 
-        [Test]
-        public void test_every_basic_katakana_is_covered()
+        // Kana that OpenJTalk's table lacks but Mecari keeps in prons
+        // ("ヷヸヹヺヵ" -> pron "ヷヸヹヺか"); in the default table too.
+        [TestCase("ヵ", "k a")]
+        [TestCase("ゕ", "k a")] // hiragana ゕ = katakana ヵ
+        [TestCase("ヷ", "v a")]
+        [TestCase("ヸ", "v i")]
+        [TestCase("ヹ", "v e")]
+        [TestCase("ヺ", "v o")]
+        [TestCase("ヷヸヹヺか", "v a v i v e v o k a")]
+        public void test_kana_outside_openjtalk_table(string kana, string expected)
         {
-            // ァ (U+30A1) .. ヶ (U+30F6): every code point except the ones OpenJTalk
-            // does not define (ヵ, ヮ is defined) must produce phonemes.
+            Assert.That(K(kana), Is.EqualTo(Sp(expected)));
+            Assert.That(K(kana, extended: true), Is.EqualTo(Sp(expected)));
+        }
+
+        [Test]
+        public void test_every_kana_is_covered()
+        {
+            // Every kana Mecari counts as a mora (ぁ U+3041 .. ゖ U+3096, ァ U+30A1 ..
+            // ヺ U+30FA) produces phonemes with the default table.
             var missing = new List<string>();
-            for (int c = 0x30A1; c < 0x30F7; c++)
+            foreach (var (lo, hi) in new[] { (0x3041, 0x3097), (0x30A1, 0x30FB) })
             {
-                string s = ((char)c).ToString();
-                if (K(s).Length == 0 && s != "ヵ") missing.Add(s);
+                for (int c = lo; c < hi; c++)
+                {
+                    string s = ((char)c).ToString();
+                    if (K(s).Length == 0) missing.Add(s);
+                }
             }
             Assert.That(missing, Is.Empty);
         }
@@ -354,6 +384,85 @@ namespace UMecari.Core.Tests.Phonemes
             var moras = MecariProsody.ComputeMoras(r);
             Assert.That(moras.Select(m => m.AccentType).Distinct(), Is.EqualTo(new[] { 3 }));
             Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ i [ k i m a ] sh i t a $")));
+        }
+
+        // ------------------------------------------------------------------ accent information
+
+        [Test]
+        public void test_phrase_without_accent_information_is_unknown()
+        {
+            // No part of the phrase has accent information (upstream: a word longer
+            // than the accent limit): unknown, not heiban, and no "[" / "]".
+            var r = Res("x", Unknown("あいう"));
+            var moras = MecariProsody.ComputeMoras(r);
+            Assert.That(moras.Select(Acc), Is.EqualTo(new int?[] { null, null, null }));
+            Assert.That(moras.Select(High), Is.EqualTo(new bool?[] { null, null, null }));
+            // A1 uses the heiban formula as a placeholder; A2/A3 as usual.
+            Assert.That(moras.Select(m => (m.A1, m.A2, m.A3)), Is.EqualTo(new[] { (-2, 1, 3), (-1, 2, 2), (0, 3, 1) }));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ a i u $")));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r, EspnetStyle), Is.EqualTo(Sp("^ a i u $")));
+            // Known phrases around it keep their marks; "#" / "_" boundaries stay.
+            r = Res("x", Start("はな"), Sil(), Unknown("あいう"), Sil(), Start("はな", 1));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ h a [ n a _ a i u _ h a ] [ n a $")));
+            r = Res("x", Unknown("か"), Start("はな"));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ k # a # h a [ n a $")));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r, EspnetStyle), Is.EqualTo(Sp("^ k a # h a [ n a $")));
+        }
+
+        [Test]
+        public void test_unknown_part_before_nucleus_makes_phrase_unknown()
+        {
+            // これは<long word>です: one phrase; the unknown part could hold the fall.
+            var r = Res("x", Start("これ"), Cont("わ"), Unknown("あんち"), Cont("です"));
+            var moras = MecariProsody.ComputeMoras(r);
+            Assert.That(moras.Select(m => m.PhraseIndex).Distinct(), Is.EqualTo(new[] { 0 }));
+            Assert.That(moras.Select(Acc).Distinct(), Is.EqualTo(new int?[] { null }));
+            Assert.That(moras.Select(High).Distinct(), Is.EqualTo(new bool?[] { null }));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ k o r e w a a N_n ch i d e s u $")));
+            // A nucleus found only after the unknown part is not used.
+            r = Res("x", Start("これ"), Unknown("あんち"), Cont("です", 1));
+            Assert.That(MecariProsody.ComputeMoras(r).Select(Acc).Distinct(), Is.EqualTo(new int?[] { null }));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Has.No.Member("]"));
+            // A nucleus found before the unknown part is kept.
+            r = Res("x", Start("これ", 1), Unknown("あんち"), Cont("です"));
+            moras = MecariProsody.ComputeMoras(r);
+            Assert.That(moras.Select(Acc).Distinct(), Is.EqualTo(new int?[] { 1 }));
+            Assert.That(High(moras[0]), Is.True);
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ k o ] [ r e a N_n ch i d e s u $")));
+        }
+
+        [Test]
+        public void test_unknown_part_without_kana_does_not_hide_the_accent()
+        {
+            // A part with no kana mora has no pitch to hide (and adds no mora).
+            var r = Res("x", Start("これ"), Unknown("abc"), Cont("です", 1));
+            Assert.That(MecariProsody.ComputeMoras(r).Select(Acc).Distinct(), Is.EqualTo(new int?[] { 3 }));
+        }
+
+        [Test]
+        public void test_kana_outside_openjtalk_table_in_prosody()
+        {
+            // Real prons_pitch output for "ヷヸヹヺヵ": one part "ヷヸヹヺか", nucleus 3.
+            var r = Res("ヷヸヹヺヵ", Start("ヷヸヹヺか", 3));
+            Assert.That(MecariPhonemizer.ToPhonemes(r), Is.EqualTo(Sp("v a v i v e v o k a")));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ v a [ v i v e ] v o k a $")));
+        }
+
+        [Test]
+        public void test_marks_of_phoneme_less_mora_are_kept()
+        {
+            // "ー" at the start of the utterance has no phonemes; its marks (here the
+            // nucleus "]" and the rise "[") go right after the previous token.
+            var r = Res("x", Start("ーか", 1));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ ] [ k a $")));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r, EspnetStyle), Is.EqualTo(Sp("^ ] k a $")));
+            // Right after a pause: placed after "_".
+            r = Res("x", Start("か"), Sil(), Start("ーい", 1));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ k # a _ ] [ i $")));
+            r = Res("x", Start("か"), Sil(), Start("ーい"));
+            Assert.That(MecariPhonemizer.ToProsodySymbols(r), Is.EqualTo(Sp("^ k # a _ [ i $")));
+            // The phonemes themselves are unchanged (nothing for that "ー").
+            Assert.That(MecariPhonemizer.ToPhonemes(r), Is.EqualTo(Sp("k a pau i")));
         }
     }
 }

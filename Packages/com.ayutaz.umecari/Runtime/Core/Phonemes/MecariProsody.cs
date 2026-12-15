@@ -73,9 +73,9 @@ namespace UMecari.Phonemes
         /// <summary>0-based index of the accent phrase in the result.</summary>
         public int PhraseIndex { get; }
 
-        /// <summary><c>A2 - AccentType</c>, or <c>A2 - MoraCount</c> for heiban and for a phrase without accent
-        /// information (<see cref="HasAccentInfo"/> false). 0 = nucleus (or the last mora of a flat / unknown phrase).
-        /// Not clipped to ±49.</summary>
+        /// <summary><c>A2 - AccentType</c>, or <c>A2 - MoraCount</c> for heiban and, as a placeholder, for a phrase
+        /// without accent information (<see cref="HasAccentInfo"/> false). 0 = nucleus (or the last mora of a flat /
+        /// unknown phrase). Not clipped to ±49. Same value as pymecari <c>MoraProsody.a1</c>.</summary>
         public int A1 { get; }
 
         /// <summary>1-based mora position in the accent phrase (forward).</summary>
@@ -87,7 +87,7 @@ namespace UMecari.Phonemes
         /// <summary>
         /// Phrase-level nucleus mora (1-based), 0 = heiban <b>only when <see cref="HasAccentInfo"/> is true</b>.
         /// When <see cref="HasAccentInfo"/> is false the accent is unknown and this is 0 as a placeholder: do not read
-        /// it as heiban.
+        /// it as heiban. pymecari <c>MoraProsody.accent_type</c> = <c>HasAccentInfo ? AccentType : None</c>.
         /// </summary>
         public int AccentType { get; }
 
@@ -97,7 +97,8 @@ namespace UMecari.Phonemes
         /// (<c>has_accent == false</c> parts). Then <see cref="AccentType"/> is 0 (placeholder), <see cref="A1"/> is
         /// computed as for heiban, <see cref="High"/> is false for every mora, and
         /// <see cref="MecariPhonemizer.ToProsodySymbols(MecariAnalysisResult)"/> emits no <c>[</c> / <c>]</c> for the
-        /// phrase (only <c>#</c> / <c>_</c> boundaries). uMecari extension; pymecari treats such phrases as heiban.
+        /// phrase (only <c>#</c> / <c>_</c> boundaries). Same rule as pymecari (b481dc9), which reports these moras
+        /// with <c>accent_type</c> and <c>high</c> of <c>None</c> instead of a separate flag.
         /// </summary>
         public bool HasAccentInfo { get; }
 
@@ -105,7 +106,8 @@ namespace UMecari.Phonemes
         public int MoraCount { get; }
 
         /// <summary>Tokyo-style pitch: the first mora is high only for accent 1; later moras are high up to the
-        /// nucleus (all of them for heiban). False for every mora when <see cref="HasAccentInfo"/> is false.</summary>
+        /// nucleus (all of them for heiban). False for every mora when <see cref="HasAccentInfo"/> is false
+        /// (pymecari <c>MoraProsody.high</c> = <c>HasAccentInfo ? High : None</c>).</summary>
         public bool High { get; }
 
         /// <summary>A pause (Mecari <c>sil*</c> / <c>*</c> pron) precedes this mora.</summary>
@@ -116,7 +118,7 @@ namespace UMecari.Phonemes
 
     /// <summary>
     /// Accent phrases and A1/A2/A3 computed from Mecari's pron parts. Port of pymecari
-    /// <c>src/pymecari/phonemes.py</c> (develop e574794) <c>_build_phrases</c>, <c>mora_prosody</c> and
+    /// <c>src/pymecari/phonemes.py</c> (develop b481dc9) <c>_build_phrases</c>, <c>mora_prosody</c> and
     /// <c>_symbols_for_mora_stream</c>.
     /// </summary>
     /// <remarks>
@@ -125,10 +127,9 @@ namespace UMecari.Phonemes
     /// <see cref="MecariPronPart.HasAccent"/>) begins a new phrase; a pause also ends the phrase. The phrase nucleus is
     /// the number of moras of the phrase before the part plus the part's accent type; the first non-zero, in-range
     /// value in the phrase wins. Phrases are built from the pron parts directly (not from
-    /// <see cref="MecariAnalysisResult.AccentPhrases"/>) so that the result matches pymecari exactly, except for the
-    /// documented uMecari deviations (docs/PHONEMES.md, "Deviations from pymecari"): a phrase without accent
-    /// information is not treated as heiban (<see cref="MecariMoraProsody.HasAccentInfo"/>), and the marks of a mora
-    /// without phonemes are kept.
+    /// <see cref="MecariAnalysisResult.AccentPhrases"/>) so that the result matches pymecari exactly. A phrase without
+    /// accent information is not treated as heiban (<see cref="MecariMoraProsody.HasAccentInfo"/>; pymecari: None),
+    /// and the marks of a mora without phonemes are kept (docs/PHONEMES.md).
     /// </remarks>
     public static class MecariProsody
     {
@@ -143,8 +144,8 @@ namespace UMecari.Phonemes
             public bool UnknownBeforeNucleus;
 
             /// <summary>
-            /// uMecari rule (same as <see cref="Json.MecariJsonParser.BuildAccentPhrases"/>): known when some part has
-            /// accent information and no part without it precedes the nucleus.
+            /// pymecari <c>_Phrase.accent_known</c> (same rule as <see cref="Json.MecariJsonParser.BuildAccentPhrases"/>):
+            /// known when some part has accent information and no part without it precedes the nucleus.
             /// </summary>
             public bool HasAccentInfo => AnyAccent && !UnknownBeforeNucleus;
         }
@@ -228,7 +229,7 @@ namespace UMecari.Phonemes
                 int a2NextMora = hasNext ? seq[k + 1].A2 : -1;
                 if (m.Phonemes.Count == 0)
                 {
-                    // uMecari deviation from pymecari: a mora without phonemes (ー at the start or after a pause)
+                    // A mora without phonemes (ー at the start or after a pause)
                     // still ends where its marks belong, so they are attached after the previous token instead of
                     // being dropped (e.g. the "]" of a nucleus on that mora).
                     AddMarks(tokens, m, a2NextMora, true, style);
@@ -249,7 +250,7 @@ namespace UMecari.Phonemes
 
         private static void AddMarks(List<string> tokens, MecariMoraProsody m, int a2Next, bool lastInMora, MecariProsodyStyle style)
         {
-            // uMecari deviation from pymecari: no pitch marks ("[" / "]") for a phrase without accent information;
+            // No pitch marks ("[" / "]") for a phrase without accent information;
             // the phrase boundary "#" is still emitted.
             bool pitch = m.HasAccentInfo;
             if (style == MecariProsodyStyle.PiperPlus) PiperPlusMarks(tokens, m.A1, m.A2, m.A3, a2Next, pitch);
@@ -324,7 +325,7 @@ namespace UMecari.Phonemes
 
                     if (!part.HasAccent)
                     {
-                        // uMecari deviation from pymecari: a part without accent information (e.g. a word longer
+                        // A part without accent information (e.g. a word longer
                         // than upstream's accent limit) makes the phrase accent unknown unless the nucleus was
                         // already found before it.
                         if (cur.Accent == 0) cur.UnknownBeforeNucleus = true;

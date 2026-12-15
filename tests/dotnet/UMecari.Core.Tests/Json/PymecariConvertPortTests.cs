@@ -12,7 +12,7 @@ using UMecari.Json;
 namespace UMecari.Tests.Json
 {
     /// <summary>
-    /// Port of pymecari <c>tests/unit/test_convert.py</c> (develop @ e5747941, Apache-2.0,
+    /// Port of pymecari <c>tests/unit/test_convert.py</c> (develop @ b481dc94, Apache-2.0,
     /// pymecari authors). Each test names its Python original. Data files are copied verbatim
     /// into <c>Json/Data/pymecari/</c>. The Python byte-to-char mapper tests map onto
     /// <see cref="UMecari.Text.Utf8Offsets"/> (UTF-16 instead of code points).
@@ -318,12 +318,53 @@ namespace UMecari.Tests.Json
         [Test]
         public void HeibanVsNoInformation()
         {
-            var x = Tokens(T("東京", Part("とーきょー", start: true, acc: 0)), T("x", Part("えっくす", acc: null)));
-            // uMecari deviation (docs/PHONEMES.md, "Deviations from pymecari"): a part without accent information
-            // before any nucleus makes the phrase unknown (pymecari: 0).
-            AssertSummary(Summary(x), ("とーきょーえっくす", null, new[] { 0, 1 }));
+            var x = Tokens(T("東京", Part("とーきょー", start: true, acc: 0)));
+            AssertSummary(Summary(x), ("とーきょー", 0, new[] { 0 }));
             var y = Tokens(T("x", Part("えっくす", acc: null)));
             AssertSummary(Summary(y), ("えっくす", null, new[] { 0 }));
+        }
+
+        /// <summary>test_part_without_accent_before_nucleus_makes_phrase_unknown.</summary>
+        [Test]
+        public void PartWithoutAccentBeforeNucleus_MakesPhraseUnknown()
+        {
+            // これは<word over the accent limit>です (one phrase in prons_pitch): the
+            // part without accent information could hold the fall -> null, not 0.
+            var x = Tokens(
+                T("これ", Part("これ", start: true, acc: 0)),
+                T("は", Part("わ", acc: 0)),
+                T("Anti", Part("あんち", acc: null)),
+                T("です", Part("です", acc: 0)));
+            AssertSummary(Summary(x), ("これわあんちです", null, new[] { 0, 1, 2, 3 }));
+            // A nucleus found only after that part is not used either.
+            var y = Tokens(
+                T("東京", Part("とーきょー", start: true, acc: 0)),
+                T("x", Part("えっくす", acc: null)),
+                T("か", Part("かー", acc: 1)));
+            AssertSummary(Summary(y), ("とーきょーえっくすかー", null, new[] { 0, 1, 2 }));
+        }
+
+        /// <summary>test_nucleus_before_part_without_accent_is_kept.</summary>
+        [Test]
+        public void NucleusBeforePartWithoutAccent_IsKept()
+        {
+            var x = Tokens(
+                T("これ", Part("これ", start: true, acc: 1)),
+                T("Anti", Part("あんち", acc: null)),
+                T("です", Part("です", acc: 0)));
+            AssertSummary(Summary(x), ("これあんちです", 1, new[] { 0, 1, 2 }));
+        }
+
+        /// <summary>test_part_without_accent_and_without_kana_keeps_the_accent.</summary>
+        [Test]
+        public void PartWithoutAccentAndWithoutKana_KeepsTheAccent()
+        {
+            // No kana mora -> nothing whose pitch is unknown.
+            var x = Tokens(
+                T("これ", Part("これ", start: true, acc: 0)),
+                T("abc", Part("abc", acc: null)),
+                T("です", Part("です", acc: 1)));
+            AssertSummary(Summary(x), ("これabcです", 3, new[] { 0, 1, 2 }));
         }
 
         /// <summary>test_pause_closes_phrase_and_empty_pron_is_ignored.</summary>

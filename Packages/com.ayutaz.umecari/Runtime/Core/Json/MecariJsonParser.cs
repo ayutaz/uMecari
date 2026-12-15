@@ -180,7 +180,7 @@ namespace UMecari.Json
         /// </summary>
         /// <remarks>
         /// Ported 1:1 from pymecari <c>src/pymecari/_convert.py</c> (<c>build_accent_phrases</c>,
-        /// pymecari develop @ e5747941; semantics documented in pymecari docs/API.md and
+        /// pymecari develop @ b481dc94; semantics documented in pymecari docs/API.md and
         /// docs/design/accent_semantics.md, commit 5749f58), which derives them from upstream Mecari:
         /// <list type="number">
         /// <item>A part with accent information (<c>has_accent</c>) and <c>phrase_start</c> opens a
@@ -196,12 +196,12 @@ namespace UMecari.Json
         /// (いきま＼した).</item>
         /// <item>No nucleus → 0 (heiban) when some part of the phrase has accent information,
         /// otherwise null (unknown; never 0).</item>
-        /// <item>uMecari deviation from pymecari (docs/PHONEMES.md): a regular part WITHOUT accent information
-        /// inside a phrase of a pitch-accent result (upstream gives <c>has_accent == false</c> e.g. for a part
-        /// longer than its accent limit) makes the phrase null (unknown), unless the nucleus was already found
-        /// in a part with accent information before it. A nucleus found only after such a part is not used
-        /// (the unknown part could have held the first down-step). pymecari reports 0 (heiban) or the later
-        /// nucleus.</item>
+        /// <item>A regular part WITHOUT accent information that has kana moras, inside a phrase of a
+        /// pitch-accent result (upstream gives <c>has_accent == false</c> e.g. for a part longer than its accent
+        /// limit), makes the phrase null (unknown), unless the nucleus was already found in a part with accent
+        /// information before it. A nucleus found only after such a part is not used (the unknown part could
+        /// have held the first down-step). uMecari's proposal, adopted by pymecari in b481dc9 (before that,
+        /// pymecari reported 0 or the later nucleus).</item>
         /// <item><see cref="MecariAccentPhrase.Moras"/> keeps kana moras only (what accent_type counts;
         /// upstream <c>IsKana</c>: first character is kana or "ー"); <see cref="MecariAccentPhrase.Pronunciation"/>
         /// is the concatenation of the parts' prons.</item>
