@@ -1,0 +1,60 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+!tests/**/*.csproj
+!benchmarks/**/*.csproj
+*.sln
+!tests/**/*.sln
+*.slnx
+*.unityproj
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vs/
+.vscode/
+.idea/
+.DS_Store
+crashlytics-buildid.txt
+sysinfo.txt
+*.apk
+*.aab
+*.unitypackage
+/Assets/StreamingAssets/uMecari/*.bin*
+/Assets/Plugins/Editor/JetBrains*
+
+# dotnet
+bin/
+obj/
+TestResults/
+*.trx
+
+# native / bazel
+/build/
+bazel-*
+/native/out/
+
+# models (never commit)
+*.bin.xz
+mecari_*.bin
+
+# secrets
+.env
+.env.*
+*.ulf
+*.alf
+Unity_v*.alf
