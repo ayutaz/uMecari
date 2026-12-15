@@ -23,7 +23,16 @@ ws="$root/build/pymecari-ws"
 out="$root/build/native/$label"
 py="${PYTHON:-$(command -v python3 || command -v python)}"
 export USE_BAZEL_VERSION="${USE_BAZEL_VERSION:-9.x}"
-export BAZEL="${BAZEL:-$(command -v bazelisk || command -v bazel)}"
+user_bazel="${BAZEL:-}"
+bazel_sh="${user_bazel:-$(command -v bazelisk || command -v bazel || echo bazelisk)}"
+if command -v cygpath >/dev/null 2>&1; then
+  # Git Bash: `command -v bazelisk` yields an MSYS path to npm's sh shim
+  # (/c/npm/prefix/bazelisk) that Python's CreateProcess cannot start. Leave BAZEL
+  # unset so build_native.py resolves bazelisk.CMD/.exe itself (shutil.which).
+  if [ -n "$user_bazel" ]; then BAZEL="$(cygpath -w "$user_bazel")"; export BAZEL; else unset BAZEL; fi
+else
+  export BAZEL="$bazel_sh"
+fi
 
 if [ "$(git -C "$src" rev-parse HEAD 2>/dev/null || true)" != "$commit" ]; then
   rm -rf "$src"; mkdir -p "$src"
@@ -74,7 +83,7 @@ cat > "$out/build_info.json" <<JSON
   "pymecari_commit": "$commit",
   "upstream_commit": "$up_commit",
   "umecari_commit": "$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)",
-  "bazel": "$("$BAZEL" --version 2>/dev/null | head -1)",
+  "bazel": "$("$bazel_sh" --version 2>/dev/null | head -1)",
   "compiler": "$compiler",
   "build_seconds": $((t1-t0)),
   "sha256": "$(cut -d' ' -f1 "$out/SHA256SUMS" | tr -d '\\')"
