@@ -18,14 +18,10 @@ case "$lib" in
     nm -gU "$lib" | awk '{print $3}' | sed 's/^_//' | sort > "$tmp/umecari_exports.txt"
     otool -L "$lib"; otool -l "$lib" | grep -A4 LC_BUILD_VERSION | head -6 ;;
   *.so)
-    # Skip version-definition entries (type A) and the loader's _init/_fini. lld also exports the
-    # start/stop symbols of protobuf's pb_defaults section; tolerated with a warning until pymecari
-    # links with -z start-stop-visibility=hidden (docs/design/UPSTREAM_PROPOSALS.md).
-    nm -D --defined-only "$lib" | awk '$2 != "A" {print $3}' | sed 's/@.*//' | sort -u > "$tmp/umecari_all.txt"
-    if grep -qE '^__(start|stop)_pb_defaults$' "$tmp/umecari_all.txt"; then
-      echo "WARNING: exports __start_pb_defaults / __stop_pb_defaults (linker section symbols; proposed upstream fix)"
-    fi
-    grep -vE '^(_init|_fini|__start_pb_defaults|__stop_pb_defaults)$' "$tmp/umecari_all.txt" > "$tmp/umecari_exports.txt" || true
+    # Skip version-definition entries (type A) and the loader's _init/_fini (same rule as the
+    # Native Build verify job; any other extra export, e.g. lld's __start_pb_defaults, fails).
+    nm -D --defined-only "$lib" | awk '$2 != "A" {print $3}' | sed 's/@.*//' | sort -u \
+      | grep -vE '^(_init|_fini)$' > "$tmp/umecari_exports.txt" || true
     ldd "$lib" || true
     echo "max GLIBC: $(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
     echo "max GLIBCXX: $(objdump -T "$lib" | grep -o 'GLIBCXX_[0-9.]*' | sort -Vu | tail -1)" ;;

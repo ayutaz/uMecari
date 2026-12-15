@@ -399,13 +399,9 @@ jobs:
             linux-*)
               # Defined dynamic symbols; skip version-definition entries (type A).
               nm -D --defined-only "$LIB" | awk '$2 != "A" {print $3}' | sed 's/@.*//' | sort -u > actual.txt
-              # lld exports the start/stop symbols of protobuf's pb_defaults section (linker-generated,
-              # not part of the C ABI). Tolerated with a warning until pymecari links with
-              # -z start-stop-visibility=hidden (docs/design/UPSTREAM_PROPOSALS.md).
-              if grep -qE '^__(start|stop)_pb_defaults$' actual.txt; then
-                echo "::warning::$LABEL: exports __start_pb_defaults / __stop_pb_defaults (linker section symbols; proposed upstream fix)"
-              fi
-              allowed_extra='^(_init|_fini|__start_pb_defaults|__stop_pb_defaults)$' ;;
+              # pymecari >= b481dc9 links with -z start-stop-visibility=hidden, so lld's
+              # __start_/__stop_pb_defaults section symbols are no longer exported: fail if they are.
+              allowed_extra='^(_init|_fini)$' ;;
             macos-*)
               nm -gU "$LIB" | awk '{print $3}' | sed 's/^_//' | sort -u > actual.txt
               allowed_extra='^$' ;;
