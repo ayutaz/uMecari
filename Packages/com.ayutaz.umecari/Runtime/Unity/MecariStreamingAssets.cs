@@ -62,13 +62,13 @@ namespace UMecari.Unity
         public static async Task<byte[]> LoadBytesAsync(string relativePath, MecariModelSpec? spec = null, CancellationToken cancellationToken = default)
         {
             string rel = NormalizeRelative(relativePath);
-            string location = await MecariMainThread.RunAsync(() => GetPath(rel)).ConfigureAwait(false);
+            string location = await MecariMainThread.RunAsync(() => GetPath(rel)).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
             if (!RequiresWebRequest && !location.Contains("://"))
             {
-                return await MecariModelSource.LoadBytesAsync(location, spec, cancellationToken).ConfigureAwait(false);
+                return await MecariModelSource.LoadBytesAsync(location, spec, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
             }
 
-            byte[] bytes = await MecariMainThread.RunAsync(() => FetchBytesOnMainThreadAsync(location, cancellationToken)).ConfigureAwait(false);
+            byte[] bytes = await MecariMainThread.RunAsync(() => FetchBytesOnMainThreadAsync(location, cancellationToken)).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
             if (spec != null) MecariModelSource.Validate(bytes, spec);
             return bytes;
         }
@@ -93,27 +93,27 @@ namespace UMecari.Unity
         public static async Task<string> GetFilePathAsync(string relativePath, MecariModelSpec? spec = null, CancellationToken cancellationToken = default)
         {
             string rel = NormalizeRelative(relativePath);
-            string location = await MecariMainThread.RunAsync(() => GetPath(rel)).ConfigureAwait(false);
+            string location = await MecariMainThread.RunAsync(() => GetPath(rel)).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
             if (!RequiresWebRequest && !location.Contains("://"))
             {
                 if (!File.Exists(location))
                     throw new MecariModelException($"StreamingAssets file not found: {location}", MecariModelErrorKind.NotFound);
-                if (spec != null) await ValidateFileAsync(location, spec, rel, cancellationToken).ConfigureAwait(false);
+                if (spec != null) await ValidateFileAsync(location, spec, rel, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
                 return location;
             }
 
-            string path = await ExtractAsync(rel, location, forceRefresh: false, cancellationToken).ConfigureAwait(false);
+            string path = await ExtractAsync(rel, location, forceRefresh: false, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
             if (spec == null) return path;
             try
             {
-                await ValidateFileAsync(path, spec, rel, cancellationToken).ConfigureAwait(false);
+                await ValidateFileAsync(path, spec, rel, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
                 return path;
             }
             catch (MecariModelException e) when (e.Kind == MecariModelErrorKind.IntegrityMismatch)
             {
                 // The cached copy may be damaged: extract once more from StreamingAssets and re-check.
-                path = await ExtractAsync(rel, location, forceRefresh: true, cancellationToken).ConfigureAwait(false);
-                await ValidateFileAsync(path, spec, rel, cancellationToken).ConfigureAwait(false);
+                path = await ExtractAsync(rel, location, forceRefresh: true, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
+                await ValidateFileAsync(path, spec, rel, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
                 return path;
             }
         }
@@ -128,8 +128,8 @@ namespace UMecari.Unity
                     rel.Replace('/', Path.DirectorySeparatorChar));
                 if (forceRefresh && !IsExtracting(dest) && File.Exists(dest + ".build")) File.Delete(dest + ".build");
                 return Tuple.Create(GetOrStartExtraction(location, dest, Application.buildGUID ?? ""));
-            }).ConfigureAwait(false);
-            return await WithCancellation(box.Item1, ct).ConfigureAwait(false);
+            }).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
+            return await WithCancellation(box.Item1, ct).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
         }
 
         // In-flight extractions by destination path. Accessed on the main thread only.
@@ -239,7 +239,7 @@ namespace UMecari.Unity
             using (var fs = File.OpenRead(path)) hash = MecariModelManager.ComputeSha256(fs);
             await Task.CompletedTask;
 #else
-            string hash = await MecariModelManager.ComputeFileSha256Async(path, ct).ConfigureAwait(false);
+            string hash = await MecariModelManager.ComputeFileSha256Async(path, ct).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
 #endif
             if (hash != spec.Sha256)
             {
@@ -250,14 +250,14 @@ namespace UMecari.Unity
 
         private static async Task<T> WithCancellation<T>(Task<T> task, CancellationToken ct)
         {
-            if (!ct.CanBeCanceled || task.IsCompleted) return await task.ConfigureAwait(false);
+            if (!ct.CanBeCanceled || task.IsCompleted) return await task.ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
             var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             using (ct.Register(() => tcs.TrySetResult(true)))
             {
-                if (await Task.WhenAny(task, tcs.Task).ConfigureAwait(false) != task)
+                if (await Task.WhenAny(task, tcs.Task).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext) != task)
                     ct.ThrowIfCancellationRequested();
             }
-            return await task.ConfigureAwait(false);
+            return await task.ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
         }
 
         private static async Task<byte[]> FetchBytesOnMainThreadAsync(string url, CancellationToken ct)

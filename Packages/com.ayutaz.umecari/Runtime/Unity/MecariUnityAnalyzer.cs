@@ -19,13 +19,13 @@ namespace UMecari.Unity
         {
             if (!MecariStreamingAssets.RequiresWebRequest)
             {
-                string path = await MecariStreamingAssets.GetFilePathAsync(relativePath, null, cancellationToken).ConfigureAwait(false);
-                return await MecariAnalyzer.CreateFromFileAsync(path, settings, cancellationToken).ConfigureAwait(false);
+                string path = await MecariStreamingAssets.GetFilePathAsync(relativePath, null, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
+                return await MecariAnalyzer.CreateFromFileAsync(path, settings, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
             }
 
-            byte[] bytes = await MecariStreamingAssets.LoadBytesAsync(relativePath, null, cancellationToken).ConfigureAwait(false);
+            byte[] bytes = await MecariStreamingAssets.LoadBytesAsync(relativePath, null, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
             string? name = MecariModelCatalog.TryGetByFileName(relativePath, out var spec) ? spec.Name : null;
-            return await CreateFromBytesAsync(bytes, settings, name, cancellationToken).ConfigureAwait(false);
+            return await CreateFromBytesAsync(bytes, settings, name, cancellationToken).ConfigureAwait(MecariMainThread.ContinueOnCapturedContext);
         }
 
         /// <summary>

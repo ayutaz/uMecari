@@ -21,6 +21,20 @@ namespace UMecari.Unity
         private static SynchronizationContext? s_context;
         private static int s_threadId = -1;
 
+        /// <summary>
+        /// Argument for <c>ConfigureAwait</c> in the Unity glue. <c>false</c> on threaded platforms.
+        /// In WebGL players it is <c>true</c>: when a task completes asynchronously on the main thread
+        /// (UnityWebRequest), the BCL does not inline a <c>ConfigureAwait(false)</c> continuation under
+        /// a non-default <see cref="SynchronizationContext"/> and queues it to the ThreadPool instead,
+        /// which never runs on WebGL (no threads), so the await never resumes. Continuing on the
+        /// captured UnitySynchronizationContext resumes on the next player-loop tick.
+        /// </summary>
+#if UNITY_WEBGL && !UNITY_EDITOR
+        internal const bool ContinueOnCapturedContext = true;
+#else
+        internal const bool ContinueOnCapturedContext = false;
+#endif
+
         /// <summary>True once the main-thread context has been captured.</summary>
         public static bool IsInitialized => s_context != null;
 
