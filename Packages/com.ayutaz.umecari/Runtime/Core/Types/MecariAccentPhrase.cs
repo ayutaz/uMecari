@@ -55,8 +55,15 @@ namespace UMecari
 
         /// <summary>
         /// Phrase-level accent nucleus: 1-based mora index after which the pitch falls;
-        /// 0 = heiban (flat); null = unknown.
+        /// 0 = heiban (flat); null = unknown (never read null as 0).
         /// </summary>
+        /// <remarks>
+        /// null when no part of the phrase has accent information (models without pitch accent), and also, in a
+        /// pitch-accent result, when the phrase contains a part without accent information (upstream returns
+        /// <c>has_accent == false</c>, e.g. for a word longer than its accent limit) before any nucleus was found.
+        /// A nucleus found in a part with accent information before such a part is kept. This is a uMecari rule;
+        /// pymecari reports 0 for such phrases (see docs/PHONEMES.md).
+        /// </remarks>
         public int? AccentType { get; }
 
         /// <summary>UTF-16 offsets of the phrase in the original text.</summary>

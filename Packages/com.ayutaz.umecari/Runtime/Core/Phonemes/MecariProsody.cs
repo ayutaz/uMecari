@@ -56,11 +56,12 @@ namespace UMecari.Phonemes
     public sealed class MecariMoraProsody
     {
         internal MecariMoraProsody(string mora, IReadOnlyList<string> phonemes, int phraseIndex,
-            int a1, int a2, int a3, int accentType, int moraCount, bool high, bool pauseBefore)
+            int a1, int a2, int a3, int accentType, int moraCount, bool high, bool pauseBefore, bool hasAccentInfo)
         {
             Mora = mora; Phonemes = phonemes; PhraseIndex = phraseIndex;
             A1 = a1; A2 = a2; A3 = a3;
             AccentType = accentType; MoraCount = moraCount; High = high; PauseBefore = pauseBefore;
+            HasAccentInfo = hasAccentInfo;
         }
 
         /// <summary>The mora in katakana, as split by Mecari (e.g. "キョ").</summary>
@@ -72,8 +73,9 @@ namespace UMecari.Phonemes
         /// <summary>0-based index of the accent phrase in the result.</summary>
         public int PhraseIndex { get; }
 
-        /// <summary><c>A2 - AccentType</c>, or <c>A2 - MoraCount</c> for heiban. 0 = nucleus (or the last mora of a
-        /// flat phrase). Not clipped to ±49.</summary>
+        /// <summary><c>A2 - AccentType</c>, or <c>A2 - MoraCount</c> for heiban and for a phrase without accent
+        /// information (<see cref="HasAccentInfo"/> false). 0 = nucleus (or the last mora of a flat / unknown phrase).
+        /// Not clipped to ±49.</summary>
         public int A1 { get; }
 
         /// <summary>1-based mora position in the accent phrase (forward).</summary>
@@ -82,14 +84,28 @@ namespace UMecari.Phonemes
         /// <summary>1-based mora position in the accent phrase (backward; 1 = last mora).</summary>
         public int A3 { get; }
 
-        /// <summary>Phrase-level nucleus mora (1-based), 0 = heiban.</summary>
+        /// <summary>
+        /// Phrase-level nucleus mora (1-based), 0 = heiban <b>only when <see cref="HasAccentInfo"/> is true</b>.
+        /// When <see cref="HasAccentInfo"/> is false the accent is unknown and this is 0 as a placeholder: do not read
+        /// it as heiban.
+        /// </summary>
         public int AccentType { get; }
+
+        /// <summary>
+        /// False when Mecari gave no accent information for this mora's accent phrase (the counterpart of
+        /// <see cref="MecariAccentPhrase.AccentType"/> == null), e.g. a word longer than upstream's accent limit
+        /// (<c>has_accent == false</c> parts). Then <see cref="AccentType"/> is 0 (placeholder), <see cref="A1"/> is
+        /// computed as for heiban, <see cref="High"/> is false for every mora, and
+        /// <see cref="MecariPhonemizer.ToProsodySymbols(MecariAnalysisResult)"/> emits no <c>[</c> / <c>]</c> for the
+        /// phrase (only <c>#</c> / <c>_</c> boundaries). uMecari extension; pymecari treats such phrases as heiban.
+        /// </summary>
+        public bool HasAccentInfo { get; }
 
         /// <summary>Number of moras in the phrase.</summary>
         public int MoraCount { get; }
 
         /// <summary>Tokyo-style pitch: the first mora is high only for accent 1; later moras are high up to the
-        /// nucleus (all of them for heiban).</summary>
+        /// nucleus (all of them for heiban). False for every mora when <see cref="HasAccentInfo"/> is false.</summary>
         public bool High { get; }
 
         /// <summary>A pause (Mecari <c>sil*</c> / <c>*</c> pron) precedes this mora.</summary>
@@ -109,7 +125,10 @@ namespace UMecari.Phonemes
     /// <see cref="MecariPronPart.HasAccent"/>) begins a new phrase; a pause also ends the phrase. The phrase nucleus is
     /// the number of moras of the phrase before the part plus the part's accent type; the first non-zero, in-range
     /// value in the phrase wins. Phrases are built from the pron parts directly (not from
-    /// <see cref="MecariAnalysisResult.AccentPhrases"/>) so that the result matches pymecari exactly.
+    /// <see cref="MecariAnalysisResult.AccentPhrases"/>) so that the result matches pymecari exactly, except for the
+    /// documented uMecari deviations (docs/PHONEMES.md, "Deviations from pymecari"): a phrase without accent
+    /// information is not treated as heiban (<see cref="MecariMoraProsody.HasAccentInfo"/>), and the marks of a mora
+    /// without phonemes are kept.
     /// </remarks>
     public static class MecariProsody
     {
@@ -118,6 +137,16 @@ namespace UMecari.Phonemes
             public readonly List<string> Moras = new List<string>();
             public int Accent;
             public bool PauseBefore;
+            /// <summary>Some part of the phrase has accent information.</summary>
+            public bool AnyAccent;
+            /// <summary>A regular part without accent information was added before any nucleus was found.</summary>
+            public bool UnknownBeforeNucleus;
+
+            /// <summary>
+            /// uMecari rule (same as <see cref="Json.MecariJsonParser.BuildAccentPhrases"/>): known when some part has
+            /// accent information and no part without it precedes the nucleus.
+            /// </summary>
+            public bool HasAccentInfo => AnyAccent && !UnknownBeforeNucleus;
         }
 
         /// <summary>sil, sil-s, sil-m, sil-l; "*" (unknown) is also read as a pause by the upstream TTS pipeline.</summary>
@@ -142,15 +171,16 @@ namespace UMecari.Phonemes
             {
                 var phrase = phrases[p];
                 int count = phrase.Moras.Count;
-                int acc = phrase.Accent;
+                bool known = phrase.HasAccentInfo;
+                int acc = known ? phrase.Accent : 0;
                 for (int i = 1; i <= count; i++)
                 {
                     string mora = phrase.Moras[i - 1];
                     var phs = MecariKanaTable.MoraToPhonemes(mora, i == 1 && phrase.PauseBefore ? null : prev, table);
                     if (phs.Length > 0) prev = phs[phs.Length - 1];
-                    bool high = i == 1 ? acc == 1 : (acc == 0 || i <= acc);
+                    bool high = known && (i == 1 ? acc == 1 : (acc == 0 || i <= acc));
                     output.Add(new MecariMoraProsody(mora, phs, p, i - (acc != 0 ? acc : count), i, count - i + 1,
-                        acc, count, high, phrase.PauseBefore && i == 1));
+                        acc, count, high, phrase.PauseBefore && i == 1, known));
                 }
             }
             return output;
@@ -196,6 +226,14 @@ namespace UMecari.Phonemes
                 bool hasNext = k + 1 < seq.Count && !seq[k + 1].PauseBefore;
                 // -1 stands for a following pau / sil label (A:xx).
                 int a2NextMora = hasNext ? seq[k + 1].A2 : -1;
+                if (m.Phonemes.Count == 0)
+                {
+                    // uMecari deviation from pymecari: a mora without phonemes (ー at the start or after a pause)
+                    // still ends where its marks belong, so they are attached after the previous token instead of
+                    // being dropped (e.g. the "]" of a nucleus on that mora).
+                    AddMarks(tokens, m, a2NextMora, true, style);
+                    continue;
+                }
                 for (int j = 0; j < m.Phonemes.Count; j++)
                 {
                     tokens.Add(m.Phonemes[j]);
@@ -203,25 +241,33 @@ namespace UMecari.Phonemes
                     // unless this is the mora's last one.
                     bool last = j + 1 == m.Phonemes.Count;
                     int a2Next = last ? a2NextMora : m.A2;
-                    if (style == MecariProsodyStyle.PiperPlus) PiperPlusMarks(tokens, m.A1, m.A2, m.A3, a2Next);
-                    else EspnetMarks(tokens, m.A1, m.A2, m.A3, a2Next, last);
+                    AddMarks(tokens, m, a2Next, last, style);
                 }
             }
             return tokens;
         }
 
-        private static void PiperPlusMarks(List<string> tokens, int a1, int a2, int a3, int a2Next)
+        private static void AddMarks(List<string> tokens, MecariMoraProsody m, int a2Next, bool lastInMora, MecariProsodyStyle style)
         {
-            if (a1 == 0 && a2Next == a2 + 1) tokens.Add("]");
-            if (a2 == a3 && a2Next == 1) tokens.Add("#");
-            if (a2 == 1 && a2Next == a2 + 1) tokens.Add("[");
+            // uMecari deviation from pymecari: no pitch marks ("[" / "]") for a phrase without accent information;
+            // the phrase boundary "#" is still emitted.
+            bool pitch = m.HasAccentInfo;
+            if (style == MecariProsodyStyle.PiperPlus) PiperPlusMarks(tokens, m.A1, m.A2, m.A3, a2Next, pitch);
+            else EspnetMarks(tokens, m.A1, m.A2, m.A3, a2Next, lastInMora, pitch);
         }
 
-        private static void EspnetMarks(List<string> tokens, int a1, int a2, int a3, int a2Next, bool lastInMora)
+        private static void PiperPlusMarks(List<string> tokens, int a1, int a2, int a3, int a2Next, bool pitch)
+        {
+            if (pitch && a1 == 0 && a2Next == a2 + 1) tokens.Add("]");
+            if (a2 == a3 && a2Next == 1) tokens.Add("#");
+            if (pitch && a2 == 1 && a2Next == a2 + 1) tokens.Add("[");
+        }
+
+        private static void EspnetMarks(List<string> tokens, int a1, int a2, int a3, int a2Next, bool lastInMora, bool pitch)
         {
             if (a3 == 1 && a2Next == 1 && lastInMora) tokens.Add("#");
-            else if (a1 == 0 && a2Next == a2 + 1) tokens.Add("]");
-            else if (a2 == 1 && a2Next == a2 + 1) tokens.Add("[");
+            else if (pitch && a1 == 0 && a2Next == a2 + 1) tokens.Add("]");
+            else if (pitch && a2 == 1 && a2Next == a2 + 1) tokens.Add("[");
         }
 
         private static List<Phrase> BuildPhrases(MecariAnalysisResult result)
@@ -276,8 +322,17 @@ namespace UMecari.Phonemes
                         firstIndex = baseCount + 1;
                     }
 
+                    if (!part.HasAccent)
+                    {
+                        // uMecari deviation from pymecari: a part without accent information (e.g. a word longer
+                        // than upstream's accent limit) makes the phrase accent unknown unless the nucleus was
+                        // already found before it.
+                        if (cur.Accent == 0) cur.UnknownBeforeNucleus = true;
+                        continue;
+                    }
+                    cur.AnyAccent = true;
                     int accentType = part.AccentType ?? 0;
-                    if (part.HasAccent && accentType > 0 && accentType <= local.Count && cur.Accent == 0)
+                    if (accentType > 0 && accentType <= local.Count && cur.Accent == 0 && !cur.UnknownBeforeNucleus)
                     {
                         cur.Accent = firstIndex + accentType - 1;
                     }

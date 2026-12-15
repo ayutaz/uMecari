@@ -72,6 +72,8 @@ namespace UMecari.Json
         /// (the exact string whose UTF-8 encoding was analyzed).
         /// </summary>
         /// <param name="splitMoras">Mora splitter (official <c>SplitIntoMorasForRuby</c>); called once per distinct pron.</param>
+        /// <param name="model">Model of the engine (from <c>mecari_engine_info_json</c>). Its
+        /// <see cref="MecariModelInfo.HasPitchAccent"/> is used when the JSON has no <c>has_pitch_accent</c> field.</param>
         /// <exception cref="MecariAnalysisException">Malformed JSON or offsets inconsistent with the input.</exception>
         public static MecariAnalysisResult ParseAnalysis(string json, string originalText, Func<string, IReadOnlyList<string>> splitMoras, MecariModelInfo? model = null, bool keepRawJson = false)
         {
@@ -81,7 +83,7 @@ namespace UMecari.Json
 
             string? normalizedText = null;
             bool hasNormChanges = false;
-            bool hasPitch = false;
+            bool? hasPitchField = null;
             List<RawToken>? rawTokens = null;
             try
             {
@@ -91,7 +93,7 @@ namespace UMecari.Json
                 {
                     if (r.ValueEquals("normalized_text")) { r.Read(); normalizedText = r.GetString(); }
                     else if (r.ValueEquals("has_normalization_changes")) { r.Read(); hasNormChanges = r.GetBoolean(); }
-                    else if (r.ValueEquals("has_pitch_accent")) { r.Read(); hasPitch = r.GetBoolean(); }
+                    else if (r.ValueEquals("has_pitch_accent")) { r.Read(); hasPitchField = r.GetBoolean(); }
                     else if (r.ValueEquals("tokens")) { rawTokens = ReadTokens(r); }
                     else r.Skip(); // includes trailing_whitespace: recomputed from offsets
                 }
@@ -104,6 +106,9 @@ namespace UMecari.Json
             }
             if (normalizedText == null) throw Inconsistent("missing \"normalized_text\"");
             if (rawTokens == null) throw Inconsistent("missing \"tokens\"");
+            // Missing field = the model's value (engine info), as pymecari _convert.py:
+            // raw.get("has_pitch_accent", model.has_pitch_accent). false when no model info is given.
+            bool hasPitch = hasPitchField ?? model?.HasPitchAccent ?? false;
 
             var orig = Utf8Offsets.Build(originalText);
             var norm = Utf8Offsets.Build(normalizedText);
@@ -191,6 +196,12 @@ namespace UMecari.Json
         /// (いきま＼した).</item>
         /// <item>No nucleus → 0 (heiban) when some part of the phrase has accent information,
         /// otherwise null (unknown; never 0).</item>
+        /// <item>uMecari deviation from pymecari (docs/PHONEMES.md): a regular part WITHOUT accent information
+        /// inside a phrase of a pitch-accent result (upstream gives <c>has_accent == false</c> e.g. for a part
+        /// longer than its accent limit) makes the phrase null (unknown), unless the nucleus was already found
+        /// in a part with accent information before it. A nucleus found only after such a part is not used
+        /// (the unknown part could have held the first down-step). pymecari reports 0 (heiban) or the later
+        /// nucleus.</item>
         /// <item><see cref="MecariAccentPhrase.Moras"/> keeps kana moras only (what accent_type counts;
         /// upstream <c>IsKana</c>: first character is kana or "ー"); <see cref="MecariAccentPhrase.Pronunciation"/>
         /// is the concatenation of the parts' prons.</item>
@@ -251,6 +262,7 @@ namespace UMecari.Json
             private readonly List<string> _moras = new List<string>();
             private readonly List<MecariPartRef> _parts = new List<MecariPartRef>();
             private bool _anyAccent;
+            private bool _unknownBeforeNucleus;
             private int? _nucleus;
             private int _first = -1, _last = -1;
 
@@ -265,7 +277,11 @@ namespace UMecari.Json
                 {
                     _anyAccent = true;
                     int local = p.AccentType ?? 0;
-                    if (local > 0 && _nucleus == null) _nucleus = _moras.Count + Math.Min(local, kanaMoras);
+                    if (local > 0 && _nucleus == null && !_unknownBeforeNucleus) _nucleus = _moras.Count + Math.Min(local, kanaMoras);
+                }
+                else if (_nucleus == null || _nucleus.Value <= 0)
+                {
+                    _unknownBeforeNucleus = true;
                 }
                 if (_first < 0) _first = tokenIndex;
                 _last = tokenIndex;
@@ -280,7 +296,7 @@ namespace UMecari.Json
             public MecariAccentPhrase Build(int index, string text, IReadOnlyList<MecariToken> tokens)
             {
                 int? accent;
-                if (!_anyAccent) accent = null;
+                if (!_anyAccent || _unknownBeforeNucleus) accent = null;
                 else if (_nucleus == null || _nucleus.Value <= 0) accent = 0;
                 else accent = _nucleus;
                 int start = tokens[_first].Start;

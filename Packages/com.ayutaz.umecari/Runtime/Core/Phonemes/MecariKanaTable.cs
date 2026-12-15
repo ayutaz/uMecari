@@ -15,10 +15,13 @@ namespace UMecari.Phonemes
         public const char LongVowelMark = 'ー';
         public const string Pause = "pau";
 
-        /// <summary>OpenJTalk <c>jpcommon_mora_list</c> (open_jtalk 1.11, jpcommon_rule_utf_8.h).</summary>
+        /// <summary>
+        /// OpenJTalk <c>jpcommon_mora_list</c> (open_jtalk 1.11, jpcommon_rule_utf_8.h) plus ヵ and ヷ-ヺ
+        /// (uMecari addition; pymecari only has them in the extended table).
+        /// </summary>
         public static readonly Dictionary<string, string[]> OpenJTalk = BuildOpenJTalk();
 
-        /// <summary><see cref="OpenJTalk"/> plus the pyopenjtalk-plus additions and ヵ, ヷ-ヺ.</summary>
+        /// <summary><see cref="OpenJTalk"/> plus the pyopenjtalk-plus additions.</summary>
         public static readonly Dictionary<string, string[]> Extended = BuildExtended();
 
         private const string Yoon = "ぁぃぅぇぉゎゃゅょァィゥェォヮャュョ";
@@ -178,6 +181,11 @@ namespace UMecari.Phonemes
             // ヴ
             A("ヴ", "v", "u"); A("ヴァ", "v", "a"); A("ヴィ", "v", "i"); A("ヴェ", "v", "e"); A("ヴォ", "v", "o");
             A("ヴャ", "by", "a"); A("ヴュ", "by", "u"); A("ヴョ", "by", "o");
+            // uMecari deviation from pymecari / OpenJTalk: kana that are not in jpcommon_mora_list but are kana for
+            // Mecari (IsKana covers ァ..ヺ) and do reach the pron (e.g. ヷヸヹヺ are passed through unchanged).
+            // Without these entries the mora silently produced no phoneme. Hiragana ゕ ゖ ゔ map to ヵ ヶ ヴ.
+            A("ヵ", "k", "a");
+            A("ヷ", "v", "a"); A("ヸ", "v", "i"); A("ヹ", "v", "e"); A("ヺ", "v", "o");
             return t;
         }
 
@@ -190,9 +198,6 @@ namespace UMecari.Phonemes
             A("グァ", "gw", "a"); A("グィ", "gw", "i"); A("グゥ", "gw", "u"); A("グェ", "gw", "e"); A("グォ", "gw", "o");
             A("デェ", "dy", "e"); A("シィ", "s", "i"); A("フュ", "fy", "u");
             A("ヂャ", "j", "a"); A("ヂュ", "j", "u"); A("ヂョ", "j", "o");
-            // Kana OpenJTalk does not know at all.
-            A("ヵ", "k", "a");
-            A("ヷ", "v", "a"); A("ヸ", "v", "i"); A("ヹ", "v", "e"); A("ヺ", "v", "o");
             return t;
         }
     }

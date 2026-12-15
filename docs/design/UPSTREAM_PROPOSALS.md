@@ -18,3 +18,17 @@ Other requests for pymecari (no patch staged):
   overlay package in `native/mobile/BUILD.bazel` and `native/webgl/build_webgl.sh`).
 - Fill `pymecari_native_version` in `mecari_build_info` (currently `0.0.0+unknown` when built
   outside the wheel build).
+- `phonemes.py` (`_build_phrases`, `mora_prosody`, `_symbols_for_mora_stream`): a phrase without accent
+  information (all parts `has_accent == false` in a pitch result, e.g. a word longer than upstream's accent
+  limit such as `Antidisestablishmentarianismantidisestablishmentarianism`) is treated as heiban (A1 = A2 -
+  mora count, L H H … and a `[` rise). Mark such phrases as unknown and emit no `[` / `]` for them. uMecari:
+  `MecariMoraProsody.HasAccentInfo` (docs/PHONEMES.md, "Deviations from pymecari").
+- `_convert.py` `build_accent_phrases` and `phonemes.py`: a phrase that mixes accented parts with a
+  `has_accent == false` part (`これはAntidisestablishmentarianismantidisestablishmentarianismです`, one phrase
+  with prons_pitch) is reported as heiban (0), or with a nucleus found only after the unknown part. Report
+  `accent_type = None` unless the nucleus was found in an accented part before the unknown part.
+- `phonemes.py` `_OJT_MORA_TABLE`: `ヵ`, `ヷ`, `ヸ`, `ヹ`, `ヺ` (and hiragana `ゕ`) produce no phonemes with the
+  default table although they are kana for Mecari and reach the pron (`ヷヸヹヺヵ` → pron `ヷヸヹヺか`). Map them
+  to `k a`, `v a`, `v i`, `v e`, `v o` in the default table too.
+- `phonemes.py` `_symbols_for_mora_stream`: the marks of a mora without phonemes (`ー` at the start or right
+  after a pause) are dropped, so a nucleus `]` on that mora is lost. Attach them after the previous token.

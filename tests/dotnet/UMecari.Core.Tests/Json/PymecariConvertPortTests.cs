@@ -319,7 +319,9 @@ namespace UMecari.Tests.Json
         public void HeibanVsNoInformation()
         {
             var x = Tokens(T("東京", Part("とーきょー", start: true, acc: 0)), T("x", Part("えっくす", acc: null)));
-            AssertSummary(Summary(x), ("とーきょーえっくす", 0, new[] { 0, 1 }));
+            // uMecari deviation (docs/PHONEMES.md, "Deviations from pymecari"): a part without accent information
+            // before any nucleus makes the phrase unknown (pymecari: 0).
+            AssertSummary(Summary(x), ("とーきょーえっくす", null, new[] { 0, 1 }));
             var y = Tokens(T("x", Part("えっくす", acc: null)));
             AssertSummary(Summary(y), ("えっくす", null, new[] { 0 }));
         }

@@ -74,7 +74,8 @@ namespace UMecari.Core.Tests.Phonemes
             Assert.That(K("クァルテット", extended: true), Is.EqualTo(Sp("kw a r u t e cl t o")));
             Assert.That(K("フュージョン", extended: true), Is.EqualTo(Sp("fy u u j o N")));
             Assert.That(K("ぢゃ", extended: true), Is.EqualTo(new[] { "j", "a" }));
-            Assert.That(K("ヵ"), Is.Empty);
+            // uMecari deviation (docs/PHONEMES.md): pymecari gives [] here; uMecari's default table has ヵ.
+            Assert.That(K("ヵ"), Is.EqualTo(new[] { "k", "a" }));
             Assert.That(K("ヵ", extended: true), Is.EqualTo(new[] { "k", "a" }));
         }
 
