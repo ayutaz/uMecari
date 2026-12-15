@@ -157,6 +157,13 @@ b.write_text(s, encoding="utf-8")
 PY
 
 flags=(-c opt --platforms=@emsdk//:platform_wasm --experimental_cc_static_library ${override[@]+"${override[@]}"})
+# Unity's WebGL player links its own ICU (73, TextRenderingModule). ICU renames every C function
+# (u_*_78) and its C++ namespace (icu_78), but not the global C++ struct UCaseMap, whose
+# constructor/destructor (_ZN8UCaseMapC1/C2/D1/D2) then clash at the Unity link:
+#   wasm-ld: error: duplicate symbol: UCaseMap::UCaseMap(char const*, unsigned int, UErrorCode*)
+# Renaming the struct for every translation unit keeps our ICU private. Only the C++ symbol
+# name changes; the C API (ucasemap_*_78) and behaviour are untouched.
+flags+=("--copt=-DUCaseMap=UMecariUCaseMap")
 case "$eh" in
   portable) flags+=("--per_file_copt=external/.*marisa.*@-fignore-exceptions") ;;
   wasm)     flags+=("--per_file_copt=external/.*marisa.*@-fwasm-exceptions") ;;
