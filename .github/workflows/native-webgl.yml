@@ -182,6 +182,43 @@ jobs:
             echo "gzip -9: $(gzip -9c "$a" | wc -c) bytes"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The ICU check below wants the emsdk's llvm-nm; a cached archive skips the emsdk setup.
+      - name: Restore emsdk (llvm-nm for a cached archive)
+        if: steps.cache.outputs.cache-hit == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/emsdk
+          key: emsdk-${{ runner.os }}-${{ runner.arch }}-${{ matrix.emscripten }}
+
+      - name: Check ICU UCaseMap symbols (clash with Unity's ICU)
+        run: |
+          # Unity's WebGL runtime links its own ICU (73). pymecari's ICU renames its C API and C++
+          # namespace but not the global C++ struct UCaseMap, so an archive that defines
+          # UCaseMap::UCaseMap / ~UCaseMap fails the Unity link with "duplicate symbol".
+          # build_webgl.sh compiles with -DUCaseMap=UMecariUCaseMap; fail if that ever regresses.
+          set -euo pipefail
+          a="$OUT/libmecari_capi_webgl.a"
+          nm_tool=""
+          for c in build/emsdk/upstream/bin/llvm-nm "$(command -v llvm-nm || true)" /usr/lib/llvm-*/bin/llvm-nm; do
+            if [ -n "$c" ] && [ -x "$c" ]; then nm_tool="$c"; break; fi
+          done
+          [ -n "$nm_tool" ] || { echo "::error::no llvm-nm (emsdk or system) to inspect $a"; exit 1; }
+          echo "llvm-nm: $nm_tool ($("$nm_tool" --version | grep -m1 -i version))"
+          err="$(mktemp)"
+          syms="$("$nm_tool" --defined-only "$a" 2>"$err")" || { cat "$err"; echo "::error::llvm-nm failed on $a"; exit 1; }
+          grep -v ': no symbols$' "$err" >&2 || true
+          # Guard against an empty or unreadable listing passing the check.
+          awk '$NF == "mecari_engine_create" {found = 1} END {exit !found}' <<<"$syms" \
+            || { echo "::error::llvm-nm did not list mecari_engine_create in $a; cannot check UCaseMap"; exit 1; }
+          clash="$(awk '$NF ~ /^_ZN8UCaseMap/ {print $NF}' <<<"$syms" | sort -u)"
+          if [ -n "$clash" ]; then
+            echo "::error::$a defines ICU's global UCaseMap (clashes with Unity's ICU at the WebGL link; expected -DUCaseMap=UMecariUCaseMap):"
+            echo "$clash"
+            exit 1
+          fi
+          echo "OK: no _ZN8UCaseMap* symbol defined in $a"
+          awk '$NF ~ /UMecariUCaseMap/ {print $NF}' <<<"$syms" | sort -u | head -5
+
       - name: Save WebGL build
         if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

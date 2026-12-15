@@ -111,6 +111,36 @@ jobs:
           path: TestResults/
           retention-days: 14
 
+  # .NET trim / Native AOT / single-file analyzers over Runtime/Core, warnings as errors
+  # (tests/ci/CoreAot). A license-free proxy for IL2CPP / stripping hazards (reflection,
+  # dynamic code, Assembly.Location); it is not IL2CPP or UnityLinker and ignores link.xml.
+  # Here rather than in unity-compile.yml: it is a net8.0 SDK analysis of Core only, with the
+  # same SDK and path filter as the tests.
+  aot-analyzers:
+    name: AOT analyzers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-ci-aot-${{ runner.os }}-${{ hashFiles('tests/ci/CoreAot/*.csproj') }}
+          restore-keys: nuget-ci-aot-${{ runner.os }}-
+
+      - name: Trim / AOT / single-file analyzers (warnings are errors)
+        run: bash scripts/ci/unity_compile_core.sh --aot
+
   native-lib:
     name: Native library
     uses: ./.github/workflows/native-build.yml

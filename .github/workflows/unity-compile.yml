@@ -1,0 +1,78 @@
+# License-free Unity checks on GitHub-hosted runners: no Unity Editor, no Unity license, no Unity
+# DLLs, no secrets (safe for pull requests from forks).
+#
+#   core      Runtime/Core (UMecari.Core) compiled the way Unity compiles it: netstandard2.1
+#             (.NET Standard 2.1 API level), C# 9, nullable, warnings as errors, once per Unity
+#             define set (Editor, Linux / Windows / macOS standalone, Android / iOS / WebGL IL2CPP
+#             players). Catches net8-only APIs and C# > 9 that tests/dotnet (net8.0) accepts, and
+#             code that only breaks under one platform's #if branch.
+#   package   scripts/ci/check_unity_package.py: .meta for every file, unique GUIDs (package +
+#             Assets + native plugin .meta templates as installed), PluginImporter platform / CPU
+#             table, asmdef references, package.json samples, CLAUDE.md source rules.
+#
+# NOT covered here (needs the Unity Editor / a license, see unity-tests.yml / unity-build.yml):
+# Runtime/Unity, Editor, Tests and Samples compilation, IL2CPP / UnityLinker, player builds.
+# The trim / AOT analyzer run over Core is in dotnet-tests.yml (job "AOT analyzers").
+name: Unity Compile
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+jobs:
+  core:
+    name: Core (netstandard2.1, Unity defines)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-ci-unity-${{ runner.os }}-${{ hashFiles('tests/ci/UnityCore/*.csproj') }}
+          restore-keys: nuget-ci-unity-${{ runner.os }}-
+
+      - name: Compile Runtime/Core per Unity define set
+        run: bash scripts/ci/unity_compile_core.sh
+
+  package:
+    name: Package layout and source rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the package
+        run: python3 -I scripts/ci/check_unity_package.py --package-dir Packages/com.ayutaz.umecari --repo-root .
+
+      # Keeps the checker honest: every rule must still fail on a deliberately broken copy.
+      - name: Self-test of the checker
+        run: python3 -I scripts/ci/check_unity_package.py --self-test
