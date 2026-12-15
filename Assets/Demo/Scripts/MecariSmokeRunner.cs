@@ -16,6 +16,8 @@ namespace UMecari.Demo
     /// Command line (standalone player or editor batchmode):
     ///   -umecariSmoke -umecariModel &lt;model.bin.xz&gt; [-umecariText &lt;text&gt;] -umecariOut &lt;result.json&gt;
     ///   -umecariSmoke &lt;model.bin.xz&gt; &lt;result.json&gt;            (positional short form)
+    /// Environment (used on iOS, where the player sees no command line arguments):
+    ///   UMECARI_SMOKE_MODEL=&lt;model.bin.xz&gt; [UMECARI_SMOKE_OUT=&lt;result.json&gt;] [UMECARI_SMOKE_TEXT=&lt;text&gt;]
     ///
     /// The runner analyzes the text with the REAL backend selected by uMecari (never the mock),
     /// writes a JSON report and quits with exit code 0 (success) or 1 (failure).
@@ -46,7 +48,10 @@ namespace UMecari.Demo
             IsRunning = true;
             _ = RunWebGLAsync();
 #else
-            var options = ParseCommandLine(Environment.GetCommandLineArgs());
+            // iOS players get an empty Environment.GetCommandLineArgs() (IL2CPP does not see the
+            // process argv), so environment variables are accepted as well, e.g.
+            // `SIMCTL_CHILD_UMECARI_SMOKE_MODEL=... xcrun simctl launch <device> <bundle id>`.
+            var options = ParseCommandLine(Environment.GetCommandLineArgs()) ?? ParseEnvironment();
             if (options == null) return;
             IsRunning = true;
             _ = RunAndQuitAsync(options);
@@ -74,6 +79,25 @@ namespace UMecari.Demo
                 o.ModelPath = args[smoke + 1];
             if (o.OutFile == null && smoke + 2 < args.Length && !args[smoke + 2].StartsWith("-", StringComparison.Ordinal))
                 o.OutFile = args[smoke + 2];
+            return o;
+        }
+
+        /// <summary>
+        /// Environment form: UMECARI_SMOKE_MODEL=&lt;model.bin.xz&gt; [UMECARI_SMOKE_OUT=&lt;result.json&gt;]
+        /// [UMECARI_SMOKE_TEXT=&lt;text&gt;]. A relative UMECARI_SMOKE_OUT is resolved against
+        /// Application.persistentDataPath.
+        /// </summary>
+        private static Options? ParseEnvironment()
+        {
+            string? model = Environment.GetEnvironmentVariable("UMECARI_SMOKE_MODEL");
+            if (string.IsNullOrEmpty(model)) return null;
+
+            var o = new Options { ModelPath = model };
+            string? outFile = Environment.GetEnvironmentVariable("UMECARI_SMOKE_OUT");
+            if (!string.IsNullOrEmpty(outFile))
+                o.OutFile = Path.IsPathRooted(outFile) ? outFile : Path.Combine(Application.persistentDataPath, outFile);
+            string? text = Environment.GetEnvironmentVariable("UMECARI_SMOKE_TEXT");
+            if (!string.IsNullOrEmpty(text)) o.Text = text!;
             return o;
         }
 
