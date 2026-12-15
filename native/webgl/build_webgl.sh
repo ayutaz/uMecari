@@ -141,7 +141,18 @@ old = ('    module_name = "subako_nlp",\n'
        '    commit = "28bdd875011570306442d9a08feae1bf45266dcf",\n')
 if old not in s:
     sys.exit("subako_nlp git_override changed upstream; update native/webgl/build_webgl.sh")
-s = s.replace(old, old + '    patch_strip = 1,\n    patches = ["//ci:subako_nlp_clang17.patch"],\n')
+start = s.index(old)
+end = s.index("\n)\n", start)
+block = s[start:end]
+if "patches = [" in block:
+    # pymecari >= b481dc9 already patches subako_nlp (patches/0005, EntryDecoder evaluation order);
+    # add ours to its list. The two patches touch different files.
+    if "patch_strip = 1," not in block:
+        sys.exit("subako_nlp git_override has patches without patch_strip = 1; update native/webgl/build_webgl.sh")
+    block = block.replace("patches = [", 'patches = ["//ci:subako_nlp_clang17.patch", ', 1)
+    s = s[:start] + block + s[end:]
+else:
+    s = s.replace(old, old + '    patch_strip = 1,\n    patches = ["//ci:subako_nlp_clang17.patch"],\n')
 s += ('\n# uMecari WebGL: emscripten pinned to the Unity WebGL toolchain version.\n'
       'emscripten_deps = use_extension("@emsdk//:emscripten_deps.bzl", "emscripten_deps")\n'
       f'emscripten_deps.config(version = "{ver}")\n')

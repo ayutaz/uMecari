@@ -164,7 +164,7 @@ cat > "$out/build_info.json" <<JSON
   "pymecari_repo": "$repo",
   "pymecari_commit": "$commit",
   "upstream_commit": "$up_commit",
-  "mobile_patches": [$(cd "$here/patches" && ls *.patch 2>/dev/null | sed 's/.*/"&"/' | paste -sd, -)],
+  "mobile_patches": [$( (cd "$here/patches" 2>/dev/null && ls ./*.patch 2>/dev/null) | sed 's|^\./||; s/.*/"&"/' | paste -sd, -)],
   "umecari_commit": "$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)",
   "bazel": "$("$bazel" --version 2>/dev/null | head -1)",
   "compiler": "$compiler",
