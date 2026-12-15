@@ -22,8 +22,11 @@ export LC_ALL=C
 fail=0
 
 echo "== header"
-"$readelf" -h "$so" | grep -E 'Class|Machine|Type'
-"$readelf" -h "$so" | grep -q 'AArch64' || { echo "FAIL: not AArch64"; fail=1; }
+hdr="$("$readelf" -h "$so")"
+echo "$hdr" | grep -E 'Class|Machine|Type'
+# Match on a captured string: `readelf | grep -q` can fail under pipefail
+# (grep exits early, readelf gets SIGPIPE).
+case "$hdr" in *AArch64*) ;; *) echo "FAIL: not AArch64"; fail=1 ;; esac
 
 echo "== program headers (LOAD alignment)"
 "$readelf" -lW "$so" | grep -E '^ *LOAD'

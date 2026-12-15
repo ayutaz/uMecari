@@ -30,7 +30,7 @@ Packages/com.ayutaz.umecari/
   Tests/{Editor,Runtime}/  Unity Test Framework
   Samples~/            Package Manager samples
 native/
-  upstream/PYMECARI    pinned pymecari commit (e5747941...) + the google/mecari commit it pins (8c688b8...)
+  upstream/PYMECARI    pinned pymecari commit (09bec65a...) + the google/mecari commit it pins (8c688b8...)
   include/mecari_capi/mecari_capi.h   C ABI v1 (copy of pymecari's header at the pinned commit)
   capi/exported_symbols.txt           the 12 ABI v1 functions (smoke check)
   mobile/              Android / iOS build helpers

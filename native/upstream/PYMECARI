@@ -1,6 +1,6 @@
 # The native library is built from pymecari's C ABI implementation (same ABI as
 # pymecari's Python wheels) at this pinned commit. Bump deliberately.
 repo=https://github.com/ayutaz/pymecari.git
-commit=e5747941a0ed2618bf24df0b214ec23b592e23f6
+commit=09bec65a6b73a39609e460d12e3820363944f5b5
 # pymecari pins upstream google/mecari (third_party/mecari submodule) at:
 upstream_commit=8c688b865ea15adec1c7d8a7454d5dee6aa8ea95

@@ -1,18 +1,18 @@
 diff --git a/MODULE.bazel b/MODULE.bazel
-index b06ec8b..c2c2e68 100644
+index 31f9ccd..23a4ce0 100644
 --- a/MODULE.bazel
 +++ b/MODULE.bazel
-@@ -96,6 +96,8 @@ git_override(
-         "//ci:gloop_emscripten.patch",
-         "//ci:gloop_sysinfo_wasm.patch",
+@@ -98,6 +98,8 @@ git_override(
          "//ci:gloop_portable.patch",
+         "//ci:gloop_windows.patch",
+         "//ci:gloop_linux_old_headers.patch",
 +        # uMecari mobile: Android (Bionic) support.
 +        "//ci:gloop_android.patch",
      ],
      remote = "https://github.com/abseil/gloop",
  )
 diff --git a/ci/BUILD b/ci/BUILD
-index 309d31e..d86355f 100644
+index c3473f7..5d93da7 100644
 --- a/ci/BUILD
 +++ b/ci/BUILD
 @@ -18,6 +18,7 @@ package(
@@ -21,8 +21,8 @@ index 309d31e..d86355f 100644
  exports_files([
 +    "gloop_android.patch",
      "gloop_emscripten.patch",
+     "gloop_linux_old_headers.patch",
      "gloop_portable.patch",
-     "gloop_sysinfo_wasm.patch",
 diff --git a/ci/gloop_android.patch b/ci/gloop_android.patch
 new file mode 100644
 index 0000000..af5da84
