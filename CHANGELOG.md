@@ -104,7 +104,8 @@ unless stated otherwise. Full list: [README — Status](README.md#status).
 - The official Mecari CLI does not build on macOS (gloop fibers).
 - `mecari_build_info` reports `pymecari_native_version: 0.0.0+unknown` (pymecari limitation).
 - Not built yet: Linux x86_64, Windows x64, Windows arm64; Linux aarch64 not rebuilt on `09bec65`.
-- CI: the Unity workflows fail on purpose until the Unity license secrets are configured (not configured yet);
+- CI: the Unity Editor workflows are manual-only (they need the Unity license secrets, not configured); push / PR
+  run license-free checks only;
   Native Build, Compatibility and Native Mobile have not completed on GitHub yet.
 - Not verified yet: IL2CPP players other than WebGL on Unity 6000.0.x, standalone IL2CPP (macOS / Windows / Linux),
   Windows / Linux Editor and players, physical iOS / Android devices, 16 KB-page Android devices,

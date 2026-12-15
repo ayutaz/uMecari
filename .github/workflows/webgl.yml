@@ -9,32 +9,29 @@
 #    the archive into the player's WebAssembly module).
 # 3. The page is loaded in headless Chromium; the smoke runner (Assets/Demo) analyzes a sentence
 #    and the job asserts the report: ok, backend "webgl" and isRealInference true.
-# Deploys to GitHub Pages only on main / manual runs, and only after the smoke test passed.
+# Deploys to GitHub Pages only for manual runs on main with deploy=true, and only after the
+# smoke test passed.
 # Unity 6000.5+ (Emscripten 4.x) is not covered here: only the em3 archive is built.
+#
+# MANUAL ONLY (workflow_dispatch), on GitHub-hosted runners only (no self-hosted runner).
+# Why: the Unity Editor does not start without an activated Unity license on any runner, and
+# the license secrets (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL) are not
+# configured yet. Without them a run FAILS in the License job with "Unity license missing"; it
+# never ends green with skipped Unity jobs. The license-free part (the WebGL archive + node
+# smoke) runs on push / PR in native-webgl.yml. See docs/CI_SETUP.md.
+#
+# To run on pushes once the secrets exist, add under `on:`
+#   push:
+#     branches: [main, develop]
+#     paths: ["Assets/**", "Packages/**", "ProjectSettings/**", "native/webgl/**",
+#             "native/upstream/PYMECARI", ".github/workflows/native-webgl.yml",
+#             ".github/workflows/webgl.yml"]
+# and extend the deploy job's `if:` with `github.event_name == 'push' ||` if main pushes should
+# deploy to Pages. Do not add `pull_request`: fork / Dependabot PRs never receive secrets, so
+# their runs would always fail in the License job.
 name: WebGL
 
 on:
-  push:
-    branches: [main, develop]
-    paths:
-      - "Assets/**"
-      - "Packages/**"
-      - "ProjectSettings/**"
-      - "native/webgl/**"
-      - "native/upstream/PYMECARI"
-      - ".github/workflows/native-webgl.yml"
-      - ".github/workflows/webgl.yml"
-  pull_request:
-    branches: [main, develop]
-    paths:
-      - "Assets/**"
-      - "Packages/com.ayutaz.umecari/Runtime/Unity/**"
-      - "Packages/com.ayutaz.umecari/Runtime/Plugins/WebGL/**"
-      - "ProjectSettings/**"
-      - "native/webgl/**"
-      - "native/upstream/PYMECARI"
-      - ".github/workflows/native-webgl.yml"
-      - ".github/workflows/webgl.yml"
   workflow_dispatch:
     inputs:
       deploy:
@@ -54,8 +51,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   UNITY_VERSION: ${{ inputs.unityVersion || '6000.0.87f1' }}
@@ -76,8 +73,7 @@ jobs:
     secrets: inherit
 
   # Built only when the Unity jobs can run (same gate as native-lib in unity-build.yml).
-  # No secrets are passed to it. On fork / Dependabot PRs the license check only leaves a
-  # notice and this job, the build and the smoke test show as skipped (not passed).
+  # No secrets are passed to it. Without the license secrets the License job fails the run.
   native-webgl:
     name: Native WebGL archive
     needs: license
@@ -357,7 +353,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: smoke
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy))
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.deploy
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

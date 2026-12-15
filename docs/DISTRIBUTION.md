@@ -102,17 +102,28 @@ GitHub's 100 MB file limit; the release workflow refuses files over 95 MB).
     (`umecari-native-<label>-vX.Y.Z.zip`; Android debug symbols go only into the zip, never into
     the package) and checks the `.tgz` content (every plugin, `LICENSE`, third-party notices, no
     debug symbols),
+  - verifies the tarball without a Unity license (`verify-package`, always runs): extracts the
+    `.tgz` into an empty directory, checks the package layout with
+    `scripts/ci/check_unity_package.py`, and runs the .NET test suite with
+    `UMECARI_REQUIRE_NATIVE=1` against `package/Runtime/Plugins/Linux/x86_64/libmecari_capi.so`
+    **taken from the extracted tarball**, with the real models (same models and checksums as
+    `dotnet-tests.yml`). The draft release is not created unless this job passed,
   - install-tests the tarball in a fresh Unity project (Unity `6000.0.87f1`, `testMode: all`, i.e.
     EditMode **and** PlayMode, with the real `prons_pitch` and `readings` models) when a Unity
     license is configured. The job **fails** if no `NativeBackendTests` ran or any of them was not
     `Passed` (a missing library or model makes those tests report *skipped*, which must not pass a
-    release). Without a license the install test is skipped and the draft release run summary
-    carries a warning,
+    release). Without a license the install test does **not run**; the run summary and a marked
+    block at the top of the draft release body then say **"Unity install test NOT run (no
+    license)"**, and the manual checks in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) are required
+    before the draft is published,
   - creates a **draft** GitHub Release with the `.tgz`, per-platform
-    `umecari-native-<label>-vX.Y.Z.zip` files and `SHA256SUMS`,
+    `umecari-native-<label>-vX.Y.Z.zip` files and `SHA256SUMS`; the body starts with the status of
+    the release checks above, followed by the generated notes,
   - optionally (`workflow_dispatch` input `publish_upm_branch`) commits the staged package to the
     `upm` branch and tags `upm/vX.Y.Z`.
-- A maintainer reviews and publishes the draft release.
+- A maintainer reviews the draft, does the manual checks in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
+  (always for players, devices and WebGL; for the Unity install test too when the draft says it did
+  not run), and publishes the draft release.
 - `.unitypackage` is not produced. OpenUPM is ⏳ after the first stable release.
 
 Release preconditions checked by the workflow: `package.json` name/version equal the tag,
@@ -121,7 +132,8 @@ files for every asset in the package (immutable packages ignore assets without `
 
 Status: the workflow exists but has **not run on GitHub yet** (⏳). Nothing has been published: there
 is no GitHub release, no `v*` tag, no `upm` branch and no `upm/v*` tag yet. The Unity license secrets
-it needs for the install test are not configured yet ([CI_SETUP.md](CI_SETUP.md)).
+it needs for the install test are not configured yet ([CI_SETUP.md](CI_SETUP.md)), so a release run
+today would draft the release with "Unity install test NOT run (no license)".
 <!-- TODO(verify): release.yml dry run (workflow_dispatch) result and run URL -->
 
 ### Local release dry run (✅ 2026-12-15, nothing published)

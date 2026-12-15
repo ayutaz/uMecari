@@ -5,20 +5,22 @@
 #   untrusted  'true' for pull requests from forks and Dependabot (no repository secrets).
 #
 # Behaviour when the license is missing:
-#   - untrusted PR            -> notice only; this job succeeds and callers skip their Unity
-#                                jobs (they show as "skipped", never as a green Unity run).
-#   - everything else         -> this job FAILS with an explicit error, unless the caller
-#                                passes `required: false` (e.g. optional install tests).
+#   - required: true (default) -> this job FAILS with an explicit error, so the caller's run is
+#                                 red and never green with skipped Unity jobs. This includes
+#                                 fork / Dependabot PRs (GitHub never gives them secrets).
+#   - required: false          -> warning only; the caller skips its optional Unity jobs and must
+#                                 report them as NOT run itself (release.yml: install test).
 #
-# Secrets are never exposed to untrusted code: callers only use `pull_request`
-# (never `pull_request_target`), where GitHub withholds secrets from forks.
+# The Unity workflows that call this (unity-tests, unity-build, unity-il2cpp, webgl) are
+# manual-only (workflow_dispatch) until the secrets are configured; see docs/CI_SETUP.md.
+# Secrets are never exposed to untrusted code: no caller uses `pull_request_target`.
 name: Unity License Check
 
 on:
   workflow_call:
     inputs:
       required:
-        description: Fail when the license secrets are missing (trusted events only).
+        description: Fail when the license secrets are missing.
         type: boolean
         default: true
     secrets:
@@ -79,16 +81,17 @@ jobs:
           fi
           msg="Unity license secrets are not available (need UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL; see docs/CI_SETUP.md)."
           if [ "$untrusted" = true ]; then
-            echo "::notice title=Unity jobs skipped::$msg Fork/Dependabot pull request: Unity jobs are SKIPPED, not passed."
-            echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
-            echo "> Unity jobs were **skipped** (fork or Dependabot PR without secrets). They did not run." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            msg="$msg This is a fork or Dependabot pull request: GitHub does not pass secrets to it."
           fi
           if [ "$REQUIRED" != true ]; then
-            echo "::warning title=Unity jobs skipped::$msg"
+            echo "::warning title=Unity jobs NOT run::$msg"
             echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
-            echo "> Unity license missing: optional Unity jobs were **skipped**." >> "$GITHUB_STEP_SUMMARY"
+            echo "> Unity license missing: optional Unity jobs did **NOT run** (skipped, not passed)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "::error title=Unity license missing::$msg"
+          echo "::error title=Unity license missing::$msg The Unity Editor cannot start without an activated license, so this run fails instead of skipping the Unity jobs."
+          {
+            echo "> [!CAUTION]"
+            echo "> **Unity license missing: the Unity jobs did NOT run.** Configure the secrets (docs/CI_SETUP.md) and re-run."
+          } >> "$GITHUB_STEP_SUMMARY"
           exit 1

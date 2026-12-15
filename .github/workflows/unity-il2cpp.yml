@@ -2,27 +2,23 @@
 # headless run of the Linux IL2CPP player (P/Invoke + JSON parsing under IL2CPP/stripping).
 # IL2CPP needs a host matching the target: Linux in the linux-il2cpp container,
 # Windows in the windows-il2cpp container on windows-2022, macOS on a macOS runner.
+#
+# MANUAL ONLY (workflow_dispatch), on GitHub-hosted runners only (no self-hosted runner).
+# Why: the Unity Editor does not start without an activated Unity license on any runner, and
+# the license secrets (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL) are not
+# configured yet. Without them a run FAILS in the License job with "Unity license missing"; it
+# never ends green with skipped Unity jobs. See docs/CI_SETUP.md.
+#
+# To run on pushes once the secrets exist, add under `on:`
+#   push:
+#     branches: [main, develop]
+#     paths: ["Assets/**", "Packages/**", "ProjectSettings/**", "native/**", "scripts/**",
+#             ".github/workflows/unity-il2cpp.yml"]
+# Do not add `pull_request`: fork / Dependabot PRs never receive secrets, so their runs would
+# always fail in the License job.
 name: Unity IL2CPP
 
 on:
-  push:
-    branches: [main, develop]
-    paths:
-      - "Assets/**"
-      - "Packages/**"
-      - "ProjectSettings/**"
-      - "native/**"
-      - "scripts/**"
-      - ".github/workflows/unity-il2cpp.yml"
-  pull_request:
-    branches: [main, develop]
-    paths:
-      - "Assets/**"
-      - "Packages/**"
-      - "ProjectSettings/**"
-      - "native/**"
-      - "scripts/**"
-      - ".github/workflows/unity-il2cpp.yml"
   workflow_dispatch:
     inputs:
       unityVersion:
@@ -34,8 +30,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   UNITY_VERSION: ${{ inputs.unityVersion || '6000.0.87f1' }}
@@ -57,7 +53,7 @@ jobs:
     if: needs.license.outputs.available == 'true'
     uses: ./.github/workflows/native-build.yml
     with:
-      platforms: ${{ github.event_name == 'pull_request' && 'linux-x86_64' || 'linux-x86_64,windows-x64,macos-arm64,macos-x86_64' }}
+      platforms: linux-x86_64,windows-x64,macos-arm64,macos-x86_64
 
   build:
     name: IL2CPP ${{ matrix.targetPlatform }}
@@ -68,7 +64,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"targetPlatform":"StandaloneLinux64","runner":"ubuntu-24.04"}]' || '[{"targetPlatform":"StandaloneLinux64","runner":"ubuntu-24.04"},{"targetPlatform":"StandaloneWindows64","runner":"windows-2022"},{"targetPlatform":"StandaloneOSX","runner":"macos-15"}]') }}
+        include:
+          - { targetPlatform: StandaloneLinux64, runner: ubuntu-24.04 }
+          - { targetPlatform: StandaloneWindows64, runner: windows-2022 }
+          - { targetPlatform: StandaloneOSX, runner: macos-15 }
     defaults:
       run:
         shell: bash

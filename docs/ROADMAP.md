@@ -135,8 +135,9 @@ Design: approach A — pymecari's C ABI + all dependencies compiled into one was
   `native/webgl/patches/`) are applied on top of the pinned pymecari workspace and listed as
   proposals for pymecari in [design/UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md). Delete each
   one when pymecari ships an equivalent.
-- **CI never run for Unity**: the Unity license secrets are not configured, so `unity-tests.yml`,
-  `unity-build.yml`, `unity-il2cpp.yml` and `webgl.yml` fail on purpose at the license check.
+- **CI never run for Unity**: `unity-tests.yml`, `unity-build.yml`, `unity-il2cpp.yml` and `webgl.yml`
+  are manual-only (the Unity Editor needs an activated license on any runner); push / PR run the
+  license-free checks and the Unity-side checks follow docs/RELEASE_CHECKLIST.md before a release.
 - **Native CI**: `native-build.yml` (Linux / Windows builds, `macos-universal`), `compatibility.yml`,
   `native-mobile.yml` and `native-webgl.yml` have not completed on GitHub yet. Linux x86_64 and
   Windows builds are unverified; Linux aarch64 was verified locally only at the previous pin.

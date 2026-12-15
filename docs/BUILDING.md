@@ -435,9 +435,9 @@ Results:
 - ✅ Local: Unity WebGL players (6000.3.19f1 and 6000.0.87f1) in headless Chrome 159 on macOS — backend
   `webgl`, `isRealInference = true`, same output ([WEBGL.md](WEBGL.md)).
 - 🚧 Not run on 6000.0.87f1: IL2CPP players (iOS / Android / desktop), devices.
-- 🚧 No Unity workflow has run on CI: they fail on purpose until the maintainers configure the
-  Unity license secrets (`UNITY_EMAIL`, `UNITY_PASSWORD` and `UNITY_LICENSE` or `UNITY_SERIAL`;
-  [CI_SETUP.md](CI_SETUP.md)).
+- 🚧 No Unity workflow has run on CI: they are manual-only and need the Unity license secrets
+  ([CI_SETUP.md](CI_SETUP.md)); the Unity-side checks are run locally before a release
+  ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)).
 
 <!-- TODO(verify): Unity EditMode/PlayMode CI results (run URLs) -->
 
@@ -455,8 +455,8 @@ IL2CPP (🚧 overall):
 - 🚧 Not run: macOS standalone IL2CPP (module not installed on the dev Mac), Windows / Linux players
   (Mono or IL2CPP), physical iOS / Android devices, a 16 KB-page Android device.
 
-Player builds (Mono and IL2CPP) are also defined in `unity-build.yml` and `unity-il2cpp.yml`; neither
-workflow has run on CI yet.
+Player builds (Mono and IL2CPP) are also defined in `unity-build.yml` and `unity-il2cpp.yml` (manual-only,
+need the Unity license secrets); neither workflow has run on CI yet.
 <!-- TODO(verify): IL2CPP desktop players (macOS / Windows / Linux); physical devices; unity-il2cpp.yml CI results -->
 
 ---

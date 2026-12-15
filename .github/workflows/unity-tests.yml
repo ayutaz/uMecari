@@ -1,30 +1,30 @@
-# Unity EditMode + PlayMode tests (GameCI unity-test-runner) with code coverage.
-# Unity 6000.0 LTS on every run; latest 6000.3 additionally on main / manual runs.
-# Requires the Unity license secrets (docs/CI_SETUP.md). Without them the
-# license job fails, except on fork / Dependabot PRs where the Unity jobs are skipped.
+# Unity EditMode + PlayMode tests (GameCI unity-test-runner) with code coverage,
+# Unity 6000.0 LTS (6000.0.87f1) and 6000.3 (6000.3.30f1), real models.
+#
+# MANUAL ONLY (workflow_dispatch), on GitHub-hosted runners only (no self-hosted runner).
+# Why: the Unity Editor does not start without an activated Unity license on any runner, and
+# the license secrets (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL) are not
+# configured yet. Without them a run FAILS in the License job with "Unity license missing"; it
+# never ends green with skipped Unity jobs. The license-free checks that run on every push / PR
+# are .NET Tests, Unity Compile and Native Build. See docs/CI_SETUP.md.
+#
+# To run on pushes once the secrets exist, add under `on:`
+#   push:
+#     branches: [main, develop]
+#     paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"]
+# Do not add `pull_request`: fork / Dependabot PRs never receive secrets, so their runs would
+# always fail in the License job. Run this workflow manually for such PRs from a branch here.
 name: Unity Tests
 
 on:
-  push:
-    branches: [main, develop]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".github/ISSUE_TEMPLATE/**"
-  pull_request:
-    branches: [main, develop]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".github/ISSUE_TEMPLATE/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   MODEL_RELEASE: models-20261212
@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        unityVersion: ${{ fromJSON((github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["6000.0.87f1","6000.3.30f1"]' || '["6000.0.87f1"]') }}
+        unityVersion: ["6000.0.87f1", "6000.3.30f1"]
         testMode: [editmode, playmode]
     steps:
       - name: Checkout
@@ -132,6 +132,36 @@ jobs:
             [ -d "$d" ] && sudo chown -R "$(id -u):$(id -g)" "$d"
           done
           true
+
+      - name: Require real-inference tests to have run
+        # TestModels.CreateNativeAnalyzerOrIgnore calls Assert.Ignore when the native library or
+        # a model is missing; the runner reports that as skipped, not failed. Skipped native
+        # tests must not pass this job.
+        if: matrix.testMode == 'playmode'
+        run: |
+          python3 -I - test-results <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          from pathlib import Path
+          files = sorted(Path(sys.argv[1]).glob("*.xml"))
+          if not files:
+              sys.exit("::error::no test result XML in test-results/")
+          native, bad = 0, []
+          for f in files:
+              for tc in ET.parse(f).getroot().iter("test-case"):
+                  name = tc.get("fullname", "")
+                  if ".NativeBackendTests." not in name:
+                      continue
+                  native += 1
+                  if tc.get("result") != "Passed":
+                      msg = tc.findtext("reason/message") or tc.findtext("failure/message") or ""
+                      bad.append(f"{name}: {tc.get('result')} {tc.get('label') or ''} {msg.strip()}")
+          print(f"NativeBackendTests: {native} run, {len(bad)} not passed")
+          for b in bad:
+              print(f"::error::{b}")
+          if native == 0:
+              sys.exit("::error::NativeBackendTests did not run")
+          sys.exit(1 if bad else 0)
+          PY
 
       - name: Coverage report
         if: ${{ !cancelled() && hashFiles('CodeCoverage/**/TestCoverageResults_*.xml') != '' }}

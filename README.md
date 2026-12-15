@@ -161,8 +161,11 @@ WebGL: [docs/WEBGL.md](docs/WEBGL.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### CI
 
-The Unity workflows **fail on purpose** until the maintainers configure the Unity license secrets (`UNITY_EMAIL`, `UNITY_PASSWORD` and `UNITY_LICENSE` or
-`UNITY_SERIAL`); they are not configured yet. *Native Build*, *Compatibility* and *Native Mobile* have not
+Every push and pull request runs license-free checks only (.NET tests with the real native library,
+Unity Compile, native builds). The Unity Editor workflows (tests, player builds, IL2CPP, WebGL) are
+**manual-only**: the Unity Editor cannot start on any runner without an activated license, so they run
+when started by hand with the license secrets set, and fail (never pass silently) without them. The
+Unity-side checks are run locally before each release ([docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)). *Native Build*, *Compatibility* and *Native Mobile* have not
 completed on GitHub yet. See [docs/CI_SETUP.md](docs/CI_SETUP.md).
 <!-- TODO(verify): link green CI runs once available. -->
 

@@ -1,27 +1,30 @@
-# Unity player builds (Mono) for every target with GameCI unity-builder, plus a headless
-# run of the Linux player that analyzes a sentence with the real model.
+# Unity player builds with GameCI unity-builder (desktop: Mono; Android arm64-v8a and iOS:
+# IL2CPP, forced by BuildScript), plus a headless run of the Linux player that analyzes a
+# sentence with the real model.
 #
 # "Built" and "Ran" are reported separately in the run summary: only StandaloneLinux64 is
 # executed on CI; the other targets are build-only (iOS = Xcode project export only).
+# Every target gets its native plugin staged first (desktop from native-build.yml, Android
+# arm64-v8a and iOS device + simulator from native-mobile.yml), and the build fails if the
+# plugin for its target is missing, so "built" never means "built without the library".
+# WebGL is NOT built here: webgl.yml builds the WebGL archive, stages it with
+# install_webgl.sh (Emscripten version check), builds the player and runs it in Chromium.
+#
+# MANUAL ONLY (workflow_dispatch), on GitHub-hosted runners only (no self-hosted runner).
+# Why: the Unity Editor does not start without an activated Unity license on any runner, and
+# the license secrets (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL) are not
+# configured yet. Without them a run FAILS in the License job with "Unity license missing"; it
+# never ends green with skipped Unity jobs. See docs/CI_SETUP.md.
+#
+# To run on pushes once the secrets exist, add under `on:`
+#   push:
+#     branches: [main, develop]
+#     paths-ignore: ["**.md", "docs/**", "tests/dotnet/**", "benchmarks/**", ".github/ISSUE_TEMPLATE/**"]
+# Do not add `pull_request`: fork / Dependabot PRs never receive secrets, so their runs would
+# always fail in the License job.
 name: Unity Build
 
 on:
-  push:
-    branches: [main, develop]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "tests/dotnet/**"
-      - "benchmarks/**"
-      - ".github/ISSUE_TEMPLATE/**"
-  pull_request:
-    branches: [main, develop]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "tests/dotnet/**"
-      - "benchmarks/**"
-      - ".github/ISSUE_TEMPLATE/**"
   workflow_dispatch:
     inputs:
       unityVersion:
@@ -33,8 +36,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   UNITY_VERSION: ${{ inputs.unityVersion || '6000.0.87f1' }}
@@ -56,19 +59,27 @@ jobs:
     if: needs.license.outputs.available == 'true'
     uses: ./.github/workflows/native-build.yml
     with:
-      # PRs only build/run the Linux player.
-      platforms: ${{ github.event_name == 'pull_request' && 'linux-x86_64' || 'linux-x86_64,windows-x64,macos-arm64,macos-x86_64' }}
+      platforms: linux-x86_64,windows-x64,macos-arm64,macos-x86_64
+
+  native-mobile:
+    name: Native libraries (mobile)
+    needs: license
+    if: needs.license.outputs.available == 'true'
+    uses: ./.github/workflows/native-mobile.yml
+    with:
+      targets: all
 
   build:
     name: Build ${{ matrix.targetPlatform }}
-    needs: [license, native-lib]
+    needs: [license, native-lib, native-mobile]
     if: needs.license.outputs.available == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        targetPlatform: ${{ fromJSON(github.event_name == 'pull_request' && '["StandaloneLinux64"]' || '["StandaloneLinux64","StandaloneWindows64","StandaloneOSX","Android","WebGL","iOS"]') }}
+        # No WebGL here: webgl.yml stages the WebGL archive, builds and runs the player.
+        targetPlatform: [StandaloneLinux64, StandaloneWindows64, StandaloneOSX, Android, iOS]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,9 +106,11 @@ jobs:
 
       - name: Install native libraries into the package
         run: |
+          set -euo pipefail
           mkdir -p build/native
           for d in build/native-artifacts/native-*; do
             label="${d##*/native-}"
+            (cd "$d" && sha256sum -c --quiet SHA256SUMS)
             rm -rf "build/native/$label" && mv "$d" "build/native/$label"
           done
           for d in build/native/*; do
@@ -105,12 +118,32 @@ jobs:
             case "$label" in
               # Prefer the universal macOS library when both slices were built.
               macos-arm64|macos-x86_64) [ -d build/native/macos-universal ] && continue ;;
-              # No plugin folder for these in the package.
-              linux-aarch64|windows-arm64) continue ;;
+              # No plugin folder for these in the package (the xcframework is for Xcode users;
+              # Unity gets the two iOS static archives).
+              linux-aarch64|windows-arm64|ios-xcframework) continue ;;
             esac
             bash scripts/install_native.sh "$label" "$d"
           done
           find Packages/com.ayutaz.umecari/Runtime/Plugins -type f ! -name '*.meta' | sort
+
+      - name: Check the native plugin for this target is staged
+        env:
+          TARGET: ${{ matrix.targetPlatform }}
+        run: |
+          set -euo pipefail
+          plugins=Packages/com.ayutaz.umecari/Runtime/Plugins
+          case "$TARGET" in
+            StandaloneLinux64) need="Linux/x86_64/libmecari_capi.so" ;;
+            StandaloneWindows64) need="Windows/x86_64/mecari_capi.dll" ;;
+            StandaloneOSX) need="macOS/libmecari_capi.dylib" ;;
+            Android) need="Android/arm64-v8a/libmecari_capi.so" ;;
+            iOS) need="iOS/libmecari_capi.a iOS/Simulator/libmecari_capi.a" ;;
+            *) echo "::error::no native plugin rule for $TARGET"; exit 1 ;;
+          esac
+          for f in $need; do
+            test -s "$plugins/$f" || { echo "::error::$plugins/$f missing: a $TARGET build without the native library would not be a real build"; exit 1; }
+            echo "ok: $plugins/$f"
+          done
 
       - name: Cache Unity Library
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -266,7 +299,7 @@ jobs:
             echo
             echo "| Target | Built | Ran on CI |"
             echo "|---|---|---|"
-            for t in StandaloneLinux64 StandaloneWindows64 StandaloneOSX Android WebGL iOS; do
+            for t in StandaloneLinux64 StandaloneWindows64 StandaloneOSX Android iOS; do
               if grep -qx "unity-build-$t" <<<"$artifacts"; then built=yes; else built=no; fi
               case "$t" in
                 StandaloneLinux64) ran="$([ "$SMOKE_RESULT" = success ] && echo 'yes: headless analyze PASS' || echo "no ($SMOKE_RESULT)")" ;;
@@ -275,6 +308,7 @@ jobs:
               esac
               echo "| $t | $built | $ran |"
             done
+            echo "| WebGL | not built here | see the WebGL workflow (webgl.yml) |"
             echo
             echo "Build matrix result: $BUILD_RESULT. Smoke result: $SMOKE_RESULT."
           } >> "$GITHUB_STEP_SUMMARY"

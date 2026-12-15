@@ -1,8 +1,15 @@
 # Release: verify version + licenses, build and verify native libraries (native-build.yml for
 # desktop, native-mobile.yml for Android arm64-v8a / iOS device + simulator), stage them into
-# the UPM package, `npm pack` the package, install-test the tarball in a fresh Unity project
-# (EditMode + PlayMode, with the real models; when a Unity license is available), then create
-# a DRAFT GitHub release with generated notes, the tarball, per-platform native zips and SHA256SUMS.
+# the UPM package, `npm pack` the package, then:
+#   - verify-package (license-free, always runs): extract the tarball, check its layout with
+#     scripts/ci/check_unity_package.py and run the .NET tests (UMECARI_REQUIRE_NATIVE=1) against
+#     the linux-x86_64 library taken from the extracted package, with the real models;
+#   - install-test (optional, needs the Unity license secrets): install the tarball in a fresh
+#     Unity project and run EditMode + PlayMode with the real models. Without the secrets it does
+#     NOT run, and the run summary and the draft release body both say so explicitly
+#     ("Unity install test NOT run (no license)"; see docs/RELEASE_CHECKLIST.md);
+# and create a DRAFT GitHub release with generated notes, the tarball, per-platform native zips
+# and SHA256SUMS.
 #
 # Optional (workflow_dispatch input publish_upm_branch, default false): push the staged
 # package (including native binaries) to the `upm` branch and tag `upm/v<version>` so that
@@ -37,6 +44,10 @@ env:
   # Android ships only the stripped .so; its symbols/ go into the per-label release zip.
   INSTALL_LABELS: macos-universal linux-x86_64 windows-x64 android-arm64 ios-arm64 ios-simulator-arm64
   UNITY_VERSION: 6000.0.87f1
+  MODEL_RELEASE: models-20261212
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
 
 jobs:
   prepare:
@@ -205,13 +216,122 @@ jobs:
           include-hidden-files: false
           retention-days: 7
 
+  verify-package:
+    name: Verify package (license-free)
+    needs: [prepare, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PROJECT: tests/dotnet/UMecari.Core.Tests/UMecari.Core.Tests.csproj
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: build/release
+
+      - name: Extract the tarball
+        run: |
+          set -euo pipefail
+          (cd build/release && sha256sum -c SHA256SUMS)
+          # A fresh, empty directory outside the checkout: the package is data, not code to run.
+          dest="$RUNNER_TEMP/extracted"
+          rm -rf "$dest" && mkdir -p "$dest"
+          tar -xzf "build/release/$PKG_NAME-$VERSION.tgz" -C "$dest"
+          test -f "$dest/package/package.json" || { echo "::error::package/package.json missing in the tarball"; exit 1; }
+          echo "EXTRACTED=$dest" >> "$GITHUB_ENV"
+
+      - name: Check the package layout
+        run: python3 -I scripts/ci/check_unity_package.py --package-dir "$EXTRACTED/package" --repo-root "$GITHUB_WORKSPACE"
+
+      - name: Locate the packaged linux-x86_64 library
+        run: |
+          set -euo pipefail
+          lib="$EXTRACTED/package/Runtime/Plugins/Linux/x86_64/libmecari_capi.so"
+          test -s "$lib" || { echo "::error::$lib missing from the tarball"; exit 1; }
+          sha256sum "$lib"
+          echo "UMECARI_NATIVE_LIB=$lib" >> "$GITHUB_ENV"
+
+      - name: Cache models
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-models-dotnet-${{ env.MODEL_RELEASE }}-v1
+          enableCrossOsArchive: true
+
+      - name: Download and verify models
+        run: |
+          # Same models and checksums as dotnet-tests.yml: all four analysis models, so the
+          # optional per-model tests run instead of being ignored (prons_pitch is the one
+          # UMECARI_REQUIRE_NATIVE insists on).
+          mkdir -p build/models
+          cat > build/models.sha256 <<'EOF'
+          2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca  mecari_readings.bin.xz
+          dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8  mecari_readings_pitch.bin.xz
+          c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5  mecari_prons.bin.xz
+          43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3  mecari_prons_pitch.bin.xz
+          EOF
+          sed -i 's/^ *//' build/models.sha256
+          while read -r _ f; do
+            [ -f "build/models/$f" ] || curl -fsSL --retry 3 -o "build/models/$f" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$f"
+          done < build/models.sha256
+          (cd build/models && sha256sum -c ../models.sha256)
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('tests/dotnet/**/*.csproj', 'benchmarks/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: .NET tests against the packaged library
+        env:
+          UMECARI_TEST_MODEL_DIR: ${{ github.workspace }}/build/models
+          # Native tests must fail (not be ignored) when the library or model is missing.
+          UMECARI_REQUIRE_NATIVE: "1"
+        run: >-
+          dotnet test "$PROJECT" -c Release -p:WarningsAsErrors=nullable
+          --logger "trx;LogFileName=results.trx"
+          --logger "console;verbosity=normal"
+          --results-directory TestResults/release-package
+
+      - name: Summary
+        run: |
+          {
+            echo "### Package verification (license-free): passed"
+            echo "- \`check_unity_package.py\` on the extracted \`$PKG_NAME-$VERSION.tgz\`"
+            echo "- .NET tests (\`UMECARI_REQUIRE_NATIVE=1\`, real models) against \`package/Runtime/Plugins/Linux/x86_64/libmecari_capi.so\` from the tarball"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-package-test-results
+          path: TestResults/
+          if-no-files-found: ignore
+          retention-days: 14
+
   license:
     name: License
     needs: prepare
     uses: ./.github/workflows/unity-license-check.yml
     secrets: inherit
     with:
-      # Install test is optional: skip (with a warning) when no license is configured.
+      # Install test is optional: without a license it does not run, and the release job writes
+      # "Unity install test NOT run (no license)" into the run summary and the draft release body.
       required: false
 
   install-test:
@@ -341,8 +461,14 @@ jobs:
 
   release:
     name: Draft GitHub release
-    needs: [prepare, package, install-test]
-    if: ${{ !cancelled() && needs.package.result == 'success' && (needs.install-test.result == 'success' || needs.install-test.result == 'skipped') }}
+    needs: [prepare, package, verify-package, license, install-test]
+    # install-test may only be skipped because no license is configured (then the draft says
+    # so); any other reason (failure, license check error) blocks the release.
+    if: >-
+      ${{ !cancelled() && needs.package.result == 'success' && needs.verify-package.result == 'success'
+      && needs.license.result == 'success'
+      && (needs.install-test.result == 'success'
+          || (needs.install-test.result == 'skipped' && needs.license.outputs.available != 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -354,29 +480,65 @@ jobs:
           name: release-assets
           path: build/release
 
+      - name: Write release check status
+        env:
+          INSTALL_TEST: ${{ needs.install-test.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          checks="$RUNNER_TEMP/release-checks.md"
+          {
+            echo "<!-- umecari-release-checks:start -->"
+            echo "### Release checks ([workflow run]($RUN_URL))"
+            echo
+            echo "- Package verification (license-free): **passed** (package layout of the tarball; .NET tests against its linux-x86_64 library with the real models)."
+            if [ "$INSTALL_TEST" = success ]; then
+              echo "- Unity install test (Unity $UNITY_VERSION, fresh project + tarball, EditMode + PlayMode, real models): **passed**."
+            else
+              echo
+              echo "> [!WARNING]"
+              echo "> **Unity install test NOT run (no license).** No Unity Editor ran on this release in CI."
+              echo "> Run the manual checks in docs/RELEASE_CHECKLIST.md before publishing this draft."
+            fi
+            echo "<!-- umecari-release-checks:end -->"
+            echo
+          } > "$checks"
+          cat "$checks" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$INSTALL_TEST" != success ]; then
+            echo "::warning title=Unity install test NOT run (no license)::The draft release body is marked accordingly; see docs/RELEASE_CHECKLIST.md."
+          fi
+          echo "CHECKS_FILE=$checks" >> "$GITHUB_ENV"
+
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
           SHA: ${{ github.sha }}
-          INSTALL_TEST: ${{ needs.install-test.result }}
         run: |
+          set -euo pipefail
           (cd build/release && sha256sum -c SHA256SUMS)
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             if [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)" != true ]; then
               echo "::error::release $TAG is already published; refusing to modify it"; exit 1
             fi
             gh release upload "$TAG" build/release/* --repo "$REPO" --clobber
+            # Replace the status block of an earlier run, keep the rest of the body.
+            gh release view "$TAG" --repo "$REPO" --json body --jq .body > "$RUNNER_TEMP/old-body.md"
+            python3 -I - "$CHECKS_FILE" "$RUNNER_TEMP/old-body.md" "$RUNNER_TEMP/new-body.md" <<'PY'
+          import re, sys
+          checks = open(sys.argv[1], encoding="utf-8").read()
+          old = open(sys.argv[2], encoding="utf-8").read()
+          old = re.sub(r"<!-- umecari-release-checks:start -->.*?<!-- umecari-release-checks:end -->\n*", "", old, flags=re.S)
+          open(sys.argv[3], "w", encoding="utf-8").write(checks + old)
+          PY
+            gh release edit "$TAG" --repo "$REPO" --notes-file "$RUNNER_TEMP/new-body.md"
           else
+            # The notes file is put in front of the generated notes.
             gh release create "$TAG" build/release/* --repo "$REPO" --draft --generate-notes \
-              --target "$SHA" --title "uMecari $TAG"
+              --notes-file "$CHECKS_FILE" --target "$SHA" --title "uMecari $TAG"
           fi
-          {
-            echo "Draft release **$TAG** created/updated (not published)."
-            [ "$INSTALL_TEST" = skipped ] && echo "> [!WARNING]" && echo "> Unity install test was **skipped** (no license)."
-            true
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Draft release **$TAG** created/updated (not published)." >> "$GITHUB_STEP_SUMMARY"
 
   upm-branch:
     name: Publish upm branch

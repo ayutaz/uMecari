@@ -160,8 +160,11 @@ WebGL は [docs/WEBGL.md](docs/WEBGL.md)、今後の予定は [docs/ROADMAP.md](
 
 ### CI
 
-Unity のワークフローは、メンテナが Unity のライセンス用シークレット（`UNITY_EMAIL`、`UNITY_PASSWORD`、
-および `UNITY_LICENSE` か `UNITY_SERIAL`）を設定するまで、**わざと失敗する**ようにしています。まだ設定していません。
+push と pull request で動くのは、ライセンスの要らない検査だけです（実ネイティブライブラリでの .NET テスト、
+Unity Compile、ネイティブビルド）。Unity エディタを使うワークフロー（テスト、プレイヤービルド、IL2CPP、WebGL）は
+**手動実行専用**です。Unity エディタはどのランナーでもライセンスの有効化なしには起動できないため、ライセンス用の
+シークレットを設定したうえで手動で動かします。シークレットが無いと失敗します（黙って成功にはなりません）。
+Unity 側の確認は、リリースのたびにローカルで行います（[docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)）。
 *Native Build*、*Compatibility*、*Native Mobile* も、GitHub 上ではまだ完了していません。[docs/CI_SETUP.md](docs/CI_SETUP.md) を見てください。
 <!-- TODO(verify): CI が成功したら、その実行へのリンクを載せる。 -->
 
