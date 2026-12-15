@@ -106,8 +106,10 @@ namespace UMecari.Phonemes
 
 - Library name for P/Invoke: `"mecari_capi"` (Windows `mecari_capi.dll`, Linux/Android `libmecari_capi.so`, macOS `libmecari_capi.dylib`); iOS uses `"__Internal"` (static link), selected with `#if UNITY_IOS && !UNITY_EDITOR`.
 - Env var `UMECARI_NATIVE_LIB`: absolute path of the library (dotnet tests; uses `NativeLibrary.SetDllImportResolver` only when available, i.e. not in Unity).
-- C ABI header (source of truth): `native/include/mecari_capi/mecari_capi.h` (copy of pymecari `native/include/pymecari/mecari_capi.h`, ABI v1).
-- Built library is placed by `scripts/build_native.sh` into `build/native/<platform>/` and copied into `Packages/com.ayutaz.umecari/Runtime/Plugins/<platform>/` by `scripts/install_native.sh`.
+- C ABI header (source of truth): `native/include/mecari_capi/mecari_capi.h` (copy of pymecari `native/include/pymecari/mecari_capi.h` at the pin in `native/upstream/PYMECARI`, ABI v1).
+- The native library is built from **pymecari's** C ABI implementation (no uMecari C++): `scripts/build_native.sh <label>` → pymecari `scripts/build_native.py` at the pinned commit. Smoke: `scripts/smoke_native.sh <dir> <model>` (exports + `scripts/compat/smoke.py`).
+- Accent semantics (pymecari 5749f58): part `accent_type` = nucleus position within the part (1-based), 0 = no nucleus in this part; phrase nucleus = mora offset of that part in the phrase + its accent_type; no nucleus in the phrase = 0 (heiban). `is_special`: ∅ * sil sil-s/m/l.
+- Built library is placed by `scripts/build_native.sh` into `build/native/<platform>/` and copied (with its PluginImporter .meta from `native/unity-meta/`) into `Packages/com.ayutaz.umecari/Runtime/Plugins/<platform>/` by `scripts/install_native.sh` (gitignored on develop; release builds publish them).
   Platform dirs: `Windows/x86_64`, `Linux/x86_64`, `macOS` (universal or arm64), `Android/arm64-v8a`, `iOS`, `WebGL`.
 
 ## Tests

@@ -1,38 +1,39 @@
 #!/usr/bin/env bash
 # ABI smoke test of a built mecari_capi library.
-# Usage: scripts/smoke_native.sh <dir-with-library-and-capi_smoke> <model.bin.xz>
-# Checks: exported symbols (exactly the 12 ABI v1 functions on macOS/Linux),
-# dependencies, and runs capi_smoke against a real model.
+# Usage: scripts/smoke_native.sh <dir-with-library> <model.bin.xz>
+# Checks exported symbols (exactly the 12 ABI v1 functions on macOS/Linux),
+# dependencies, then runs scripts/compat/smoke.py (ctypes) against a real model.
 set -euo pipefail
 dir="$1"; model="$2"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 expected="$root/native/capi/exported_symbols.txt"
+tmp="${TMPDIR:-/tmp}"
 lib=""
 for c in "$dir"/libmecari_capi.dylib "$dir"/libmecari_capi.so "$dir"/mecari_capi.dll; do [ -f "$c" ] && { lib="$c"; break; }; done
 [ -n "$lib" ] || { echo "no library in $dir" >&2; exit 1; }
 echo "library: $lib ($(wc -c < "$lib") bytes)"
+: > "$tmp/umecari_exports.txt"
 case "$lib" in
   *.dylib)
-    nm -gU "$lib" | awk '{print $3}' | sed 's/^_//' | sort > ${TMPDIR:-/tmp}/umecari_exports.txt || true
-    otool -L "$lib"; (vtool -show-build "$lib" 2>/dev/null || otool -l "$lib" | grep -A4 LC_BUILD_VERSION) | head -8 ;;
+    nm -gU "$lib" | awk '{print $3}' | sed 's/^_//' | sort > "$tmp/umecari_exports.txt"
+    otool -L "$lib"; otool -l "$lib" | grep -A4 LC_BUILD_VERSION | head -6 ;;
   *.so)
-    nm -D --defined-only "$lib" | awk '{print $3}' | sed 's/@.*//' | sort > ${TMPDIR:-/tmp}/umecari_exports.txt
+    nm -D --defined-only "$lib" | awk '{print $3}' | sed 's/@.*//' | sort > "$tmp/umecari_exports.txt"
     ldd "$lib" || true
-    objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1 || true
-    objdump -T "$lib" | grep -o 'GLIBCXX_[0-9.]*' | sort -Vu | tail -1 || true ;;
+    echo "max GLIBC: $(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
+    echo "max GLIBCXX: $(objdump -T "$lib" | grep -o 'GLIBCXX_[0-9.]*' | sort -Vu | tail -1)" ;;
   *.dll)
-    if command -v dumpbin >/dev/null; then dumpbin /exports "$lib"; dumpbin /dependents "$lib"; fi
-    (objdump -p "$lib" 2>/dev/null || llvm-objdump -p "$lib") | sed -n '/Export Table/,/^$/p' | grep -o 'mecari_[a-z_0-9]*' | sort -u > ${TMPDIR:-/tmp}/umecari_exports.txt || true ;;
+    (llvm-objdump -p "$lib" 2>/dev/null || objdump -p "$lib" 2>/dev/null || true) | grep -o 'mecari_[a-z_0-9]*' | sort -u > "$tmp/umecari_exports.txt" ;;
 esac
-sort "$expected" > ${TMPDIR:-/tmp}/umecari_expected.txt
-if [ -s ${TMPDIR:-/tmp}/umecari_exports.txt ]; then
-  missing="$(comm -23 ${TMPDIR:-/tmp}/umecari_expected.txt ${TMPDIR:-/tmp}/umecari_exports.txt)"
-  extra="$(comm -13 ${TMPDIR:-/tmp}/umecari_expected.txt ${TMPDIR:-/tmp}/umecari_exports.txt | grep -v '^$' || true)"
+sort "$expected" > "$tmp/umecari_expected.txt"
+if [ -s "$tmp/umecari_exports.txt" ]; then
+  missing="$(comm -23 "$tmp/umecari_expected.txt" "$tmp/umecari_exports.txt")"
+  extra="$(comm -13 "$tmp/umecari_expected.txt" "$tmp/umecari_exports.txt" | grep -v '^$' || true)"
   [ -z "$missing" ] || { echo "MISSING exports:"; echo "$missing"; exit 1; }
-  if [ -n "$extra" ]; then echo "UNEXPECTED exports:"; echo "$extra" | head -20; case "$lib" in *.dll) ;; *) exit 1 ;; esac; fi
-  echo "exports OK ($(wc -l < ${TMPDIR:-/tmp}/umecari_exports.txt))"
+  if [ -n "$extra" ]; then echo "UNEXPECTED exports:"; echo "$extra" | head -20; exit 1; fi
+  echo "exports OK ($(wc -l < "$tmp/umecari_exports.txt" | tr -d ' '))"
+else
+  echo "WARNING: could not list exports on this host"
 fi
-smoke=""
-for c in "$dir"/capi_smoke "$dir"/capi_smoke.exe; do [ -f "$c" ] && { smoke="$c"; break; }; done
-[ -n "$smoke" ] || { echo "no capi_smoke in $dir" >&2; exit 1; }
-"$smoke" "$model"
+py="${PYTHON:-$(command -v python3 || command -v python)}"
+"$py" -I "$root/scripts/compat/smoke.py" "$lib" "$model"

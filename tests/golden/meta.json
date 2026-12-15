@@ -1,13 +1,11 @@
 {
   "build_info": {
     "abi_version": 1,
-    "pymecari_native_version": null,
-    "umecari_native_version": "0.1.0",
-    "implementation": "umecari-poc",
+    "pymecari_native_version": "0.0.0+unknown",
     "upstream_commit": "8c688b865ea15adec1c7d8a7454d5dee6aa8ea95",
-    "compiler": "clang 17.0.0 (clang-1700.3.19.1)",
-    "analyze_corpus": false,
-    "icu_data": "embedded-slice"
+    "compiler": "clang 17.0.0",
+    "cxx_stdlib": "libc++ 200100",
+    "icu_data": "embedded"
   },
   "corpus": "test_sentences.tsv",
   "models": {
