@@ -58,3 +58,7 @@ mecari_*.bin
 *.ulf
 *.alf
 Unity_v*.alf
+
+# python
+__pycache__/
+*.pyc
