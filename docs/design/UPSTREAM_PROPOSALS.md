@@ -17,6 +17,10 @@ Other requests for pymecari (no patch staged):
   can consume them instead of building (see docs/NATIVE_REQUIREMENTS.md).
 - Official Android / iOS / WebGL build targets in `native/BUILD` (uMecari currently adds its own
   overlay package in `native/mobile/BUILD.bazel` and `native/webgl/build_webgl.sh`).
+- Linux `libmecari_capi.so` (lld) also exports `__start_pb_defaults` / `__stop_pb_defaults`, the start/stop
+  symbols of protobuf's `pb_defaults` section (seen on linux-x86_64 in GitHub Actions, 2026-12-15). Link with
+  `-Wl,-z,start-stop-visibility=hidden` (the Android overlay already does) so only the 12 `mecari_*`
+  functions are exported. uMecari's Native Build verify tolerates exactly these two with a warning.
 - Fill `pymecari_native_version` in `mecari_build_info` (currently `0.0.0+unknown` when built
   outside the wheel build).
 - `phonemes.py` (`_build_phrases`, `mora_prosody`, `_symbols_for_mora_stream`): a phrase without accent
