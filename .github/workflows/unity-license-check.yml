@@ -1,0 +1,94 @@
+# Reusable: decide whether Unity jobs may run.
+#
+# Outputs:
+#   available  'true' when UNITY_EMAIL + UNITY_PASSWORD + (UNITY_LICENSE or UNITY_SERIAL) are set.
+#   untrusted  'true' for pull requests from forks and Dependabot (no repository secrets).
+#
+# Behaviour when the license is missing:
+#   - untrusted PR            -> notice only; this job succeeds and callers skip their Unity
+#                                jobs (they show as "skipped", never as a green Unity run).
+#   - everything else         -> this job FAILS with an explicit error, unless the caller
+#                                passes `required: false` (e.g. optional install tests).
+#
+# Secrets are never exposed to untrusted code: callers only use `pull_request`
+# (never `pull_request_target`), where GitHub withholds secrets from forks.
+name: Unity License Check
+
+on:
+  workflow_call:
+    inputs:
+      required:
+        description: Fail when the license secrets are missing (trusted events only).
+        type: boolean
+        default: true
+    secrets:
+      UNITY_LICENSE:
+        required: false
+      UNITY_SERIAL:
+        required: false
+      UNITY_EMAIL:
+        required: false
+      UNITY_PASSWORD:
+        required: false
+    outputs:
+      available:
+        description: "'true' when Unity license secrets are present."
+        value: ${{ jobs.check.outputs.available }}
+      untrusted:
+        description: "'true' for fork / Dependabot pull requests."
+        value: ${{ jobs.check.outputs.untrusted }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Unity license
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      available: ${{ steps.check.outputs.available }}
+      untrusted: ${{ steps.check.outputs.untrusted }}
+    steps:
+      - name: Check Unity license secrets
+        id: check
+        env:
+          HAS_LICENSE: ${{ secrets.UNITY_LICENSE != '' }}
+          HAS_SERIAL: ${{ secrets.UNITY_SERIAL != '' }}
+          HAS_EMAIL: ${{ secrets.UNITY_EMAIL != '' }}
+          HAS_PASSWORD: ${{ secrets.UNITY_PASSWORD != '' }}
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+          REQUIRED: ${{ inputs.required }}
+        run: |
+          available=false
+          if [ "$HAS_EMAIL" = true ] && [ "$HAS_PASSWORD" = true ] && { [ "$HAS_LICENSE" = true ] || [ "$HAS_SERIAL" = true ]; }; then
+            available=true
+          fi
+          untrusted=false
+          if [ "$IS_PR" = true ] && { [ "$HEAD_REPO" != "$REPO" ] || [ "$ACTOR" = "dependabot[bot]" ]; }; then
+            untrusted=true
+          fi
+          echo "available=$available" >> "$GITHUB_OUTPUT"
+          echo "untrusted=$untrusted" >> "$GITHUB_OUTPUT"
+          if [ "$available" = true ]; then
+            echo "Unity license secrets found." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          msg="Unity license secrets are not available (need UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL; see docs/CI_SETUP.md)."
+          if [ "$untrusted" = true ]; then
+            echo "::notice title=Unity jobs skipped::$msg Fork/Dependabot pull request: Unity jobs are SKIPPED, not passed."
+            echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
+            echo "> Unity jobs were **skipped** (fork or Dependabot PR without secrets). They did not run." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$REQUIRED" != true ]; then
+            echo "::warning title=Unity jobs skipped::$msg"
+            echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
+            echo "> Unity license missing: optional Unity jobs were **skipped**." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error title=Unity license missing::$msg"
+          exit 1

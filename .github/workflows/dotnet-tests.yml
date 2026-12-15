@@ -1,0 +1,197 @@
+# .NET tests of UMecari.Core (tests/dotnet/UMecari.Core.Tests), formatting check,
+# and the native-backed test run against the real library + real model.
+name: .NET Tests
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "Packages/com.ayutaz.umecari/Runtime/Core/**"
+      - "tests/**"
+      - "native/**"
+      - "scripts/**"
+      - ".github/workflows/dotnet-tests.yml"
+      - ".github/workflows/native-build.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "Packages/com.ayutaz.umecari/Runtime/Core/**"
+      - "tests/**"
+      - "native/**"
+      - "scripts/**"
+      - ".github/workflows/dotnet-tests.yml"
+      - ".github/workflows/native-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PROJECT: tests/dotnet/UMecari.Core.Tests/UMecari.Core.Tests.csproj
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+  MODEL_RELEASE: models-20261212
+
+jobs:
+  format:
+    name: dotnet format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('tests/dotnet/**/*.csproj', 'benchmarks/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Verify formatting
+        run: dotnet format "$PROJECT" --verify-no-changes --verbosity normal
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Full OS matrix on main and manual runs; Ubuntu only for PRs and develop.
+        os: ${{ fromJSON((github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04","windows-2025","macos-15"]' || '["ubuntu-24.04"]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('tests/dotnet/**/*.csproj', 'benchmarks/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build (nullable warnings are errors)
+        run: dotnet build "$PROJECT" -c Release -p:WarningsAsErrors=nullable
+
+      - name: Test
+        run: >-
+          dotnet test "$PROJECT" -c Release --no-build
+          --logger "trx;LogFileName=results.trx"
+          --logger "console;verbosity=normal"
+          --results-directory "TestResults/${{ matrix.os }}"
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dotnet-test-results-${{ matrix.os }}
+          path: TestResults/
+          retention-days: 14
+
+  native-lib:
+    name: Native library
+    uses: ./.github/workflows/native-build.yml
+    with:
+      platforms: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && 'linux-x86_64,macos-arm64' || 'linux-x86_64' }}
+
+  native-test:
+    name: Native-backed tests (${{ matrix.label }})
+    needs: native-lib
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Must stay in sync with the platforms passed to native-lib above.
+        include: ${{ fromJSON((github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '[{"label":"linux-x86_64","runner":"ubuntu-24.04","lib":"libmecari_capi.so"},{"label":"macos-arm64","runner":"macos-15","lib":"libmecari_capi.dylib"}]' || '[{"label":"linux-x86_64","runner":"ubuntu-24.04","lib":"libmecari_capi.so"}]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download native library
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-${{ matrix.label }}
+          path: build/native/${{ matrix.label }}
+
+      - name: Cache models
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-models-dotnet-${{ env.MODEL_RELEASE }}-v1
+          enableCrossOsArchive: true
+
+      - name: Download and verify models
+        run: |
+          # All four analysis models, so the optional per-model tests run instead of
+          # being ignored (prons_pitch is the one UMECARI_REQUIRE_NATIVE insists on).
+          mkdir -p build/models
+          cat > build/models.sha256 <<'EOF'
+          2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca  mecari_readings.bin.xz
+          dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8  mecari_readings_pitch.bin.xz
+          c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5  mecari_prons.bin.xz
+          43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3  mecari_prons_pitch.bin.xz
+          EOF
+          sed -i.bak 's/^ *//' build/models.sha256 && rm -f build/models.sha256.bak
+          while read -r _ f; do
+            [ -f "build/models/$f" ] || curl -fsSL --retry 3 -o "build/models/$f" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$f"
+          done < build/models.sha256
+          (cd build/models && shasum -a 256 -c ../models.sha256)
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('tests/dotnet/**/*.csproj', 'benchmarks/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Test against the native library
+        env:
+          UMECARI_NATIVE_LIB: ${{ github.workspace }}/build/native/${{ matrix.label }}/${{ matrix.lib }}
+          UMECARI_TEST_MODEL_DIR: ${{ github.workspace }}/build/models
+          # Native tests must fail (not be ignored) when the library or model is missing.
+          UMECARI_REQUIRE_NATIVE: "1"
+        run: >-
+          dotnet test "$PROJECT" -c Release -p:WarningsAsErrors=nullable
+          --logger "trx;LogFileName=results.trx"
+          --logger "console;verbosity=normal"
+          --results-directory "TestResults/native-${{ matrix.label }}"
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dotnet-native-test-results-${{ matrix.label }}
+          path: TestResults/
+          retention-days: 14

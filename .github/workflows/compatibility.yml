@@ -1,0 +1,144 @@
+# Compatibility: uMecari native library (ctypes) vs the official Mecari CLI
+# (//mecari:mecari_analyze_main, ltsv) on tests/golden/test_sentences.tsv, for all four
+# analysis models. Mirrors pymecari's compatibility workflow: the library and the CLI
+# are built together in manylinux_2_28 x86_64 (the CLI builds on Linux only).
+name: Compatibility
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "native/**"
+      - "scripts/build_native.sh"
+      - "scripts/compat/**"
+      - "tests/golden/**"
+      - ".github/actions/build-native/**"
+      - ".github/workflows/compatibility.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "native/**"
+      - "scripts/build_native.sh"
+      - "scripts/compat/**"
+      - "tests/golden/**"
+      - ".github/actions/build-native/**"
+      - ".github/workflows/compatibility.yml"
+  workflow_dispatch:
+  schedule:
+    # Weekly, Monday 04:17 UTC (catches model / runner image drift).
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  MODEL_RELEASE: models-20261212
+
+jobs:
+  native-lib:
+    name: Native library + official CLI
+    uses: ./.github/workflows/native-build.yml
+    with:
+      platforms: linux-x86_64
+      build_cli: true
+
+  compare:
+    name: Compare with official CLI
+    needs: native-lib
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NATIVE_DIR: build/native/linux-x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download native library and CLI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-linux-x86_64
+          path: build/native/linux-x86_64
+
+      - name: Prepare CLI
+        run: |
+          test -f "$NATIVE_DIR/mecari_analyze_main" || { echo "::error::mecari_analyze_main missing (build_cli)"; ls -la "$NATIVE_DIR"; exit 1; }
+          # upload-artifact drops the executable bit.
+          chmod +x "$NATIVE_DIR/mecari_analyze_main"
+          ldd "$NATIVE_DIR/mecari_analyze_main" || true
+
+      - name: Cache models
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-models-compat-${{ env.MODEL_RELEASE }}-v1
+
+      - name: Download and verify models
+        run: |
+          mkdir -p build/models
+          # name  sha256 (google/mecari release models-20261212)
+          cat > build/models.sha256 <<'EOF'
+          2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca  mecari_readings.bin.xz
+          dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8  mecari_readings_pitch.bin.xz
+          c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5  mecari_prons.bin.xz
+          43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3  mecari_prons_pitch.bin.xz
+          EOF
+          sed -i 's/^ *//' build/models.sha256
+          while read -r _ f; do
+            [ -f "build/models/$f" ] || curl -fsSL --retry 3 -o "build/models/$f" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$f"
+          done < build/models.sha256
+          (cd build/models && sha256sum -c ../models.sha256)
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Compare
+        run: |
+          mkdir -p build/compat
+          status=0
+          {
+            echo "# Compatibility: uMecari native library vs official CLI"
+            echo
+            echo "build: \`$(tr -d '\n' < "$NATIVE_DIR/build_info.json" | head -c 600)\`"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          for m in readings readings_pitch prons prons_pitch; do
+            echo "::group::$m"
+            # Corpus: compare.py default (tests/golden/test_sentences.tsv). Exit 1 = diff.
+            if python3 -I scripts/compat/compare.py \
+                --lib "$NATIVE_DIR/libmecari_capi.so" \
+                --cli "$NATIVE_DIR/mecari_analyze_main" \
+                --model "build/models/mecari_$m.bin.xz" \
+                --report "build/compat/compat-$m.md" \
+                --json "build/compat/compat-$m.json"; then
+              result=OK
+            else
+              result=FAILED; status=1
+              echo "::error title=compatibility::$m: uMecari output differs from the official CLI (see compatibility-report artifact)"
+            fi
+            echo "::endgroup::"
+            {
+              echo "## $m: $result"
+              echo
+              if [ -f "build/compat/compat-$m.md" ]; then head -c 150000 "build/compat/compat-$m.md"; else echo "(no report written)"; fi
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit "$status"
+
+      - name: Upload diff reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compatibility-report
+          path: build/compat/
+          if-no-files-found: warn
+          retention-days: 30

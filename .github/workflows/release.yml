@@ -1,0 +1,354 @@
+# Release: verify version + licenses, build and verify native libraries (native-build.yml),
+# stage them into the UPM package, `npm pack` the package, install-test the tarball in a
+# fresh Unity project (when a Unity license is available), then create a DRAFT GitHub
+# release with generated notes, the tarball, per-platform native zips and SHA256SUMS.
+#
+# Optional (workflow_dispatch input publish_upm_branch, default false): push the staged
+# package (including native binaries) to the `upm` branch and tag `upm/v<version>` so that
+# Git URL installs (https://github.com/<owner>/<repo>.git#upm/v<version>) get binaries.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, e.g. 1.2.3 (must equal package.json version)
+        type: string
+        required: true
+      publish_upm_branch:
+        description: Also push the package with native binaries to the `upm` branch + `upm/v<version>` tag
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.version || 'tag' }}
+  cancel-in-progress: false
+
+env:
+  PKG_DIR: Packages/com.ayutaz.umecari
+  PKG_NAME: com.ayutaz.umecari
+  # Labels that have a plugin folder in the package (see docs/design/CONTRACT.md).
+  INSTALL_LABELS: macos-universal linux-x86_64 windows-x64
+  UNITY_VERSION: 6000.0.87f1
+
+jobs:
+  prepare:
+    name: Verify version and licenses
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = push ]; then tag="$REF_NAME"; version="${tag#v}"; else version="${INPUT_VERSION#v}"; tag="v$version"; fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$version' is not a semantic version"; exit 1
+          fi
+          pkg_version="$(jq -r .version "$PKG_DIR/package.json")"
+          pkg_name="$(jq -r .name "$PKG_DIR/package.json")"
+          [ "$pkg_name" = "$PKG_NAME" ] || { echo "::error::package.json name is '$pkg_name', expected $PKG_NAME"; exit 1; }
+          if [ "$pkg_version" != "$version" ]; then
+            echo "::error::package.json version ($pkg_version) != release version ($version, tag $tag)"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Releasing $PKG_NAME $version ($tag)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check license files
+        run: |
+          rc=0
+          need() { # need <description> <candidate paths...>
+            local what="$1"; shift
+            for f in "$@"; do [ -s "$f" ] && { echo "ok: $what -> $f"; return 0; }; done
+            echo "::error::missing $what (looked for: $*)"; rc=1
+          }
+          need "repository license" LICENSE LICENSE.md
+          need "package license" "$PKG_DIR/LICENSE.md" "$PKG_DIR/LICENSE"
+          need "third-party notices (Mecari, Abseil, ICU, protobuf, zlib, xz, ...)" \
+            "$PKG_DIR/Third Party Notices.md" "$PKG_DIR/THIRD_PARTY_NOTICES.md" "$PKG_DIR/THIRD-PARTY-NOTICES.md"
+          for f in "$PKG_DIR/LICENSE.md" "$PKG_DIR/LICENSE"; do
+            [ -f "$f" ] && ! grep -q "Apache License" "$f" && { echo "::error::$f is not the Apache-2.0 text"; rc=1; }
+          done
+          exit $rc
+
+  native:
+    name: Native libraries
+    needs: prepare
+    uses: ./.github/workflows/native-build.yml
+    with:
+      platforms: all
+
+  package:
+    name: Package
+    needs: [prepare, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Download native libraries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          path: build/native-artifacts
+
+      - name: Verify checksums and stage native libraries
+        run: |
+          mkdir -p build/native build/release
+          for d in build/native-artifacts/native-*; do
+            label="${d##*/native-}"
+            echo "== $label"
+            (cd "$d" && sha256sum -c SHA256SUMS)
+            rm -rf "build/native/$label" && mv "$d" "build/native/$label"
+            (cd "build/native/$label" && zip -q -X "$GITHUB_WORKSPACE/build/release/umecari-native-$label-v$VERSION.zip" ./*)
+          done
+          for label in $INSTALL_LABELS; do
+            [ -d "build/native/$label" ] || { echo "::error::native library for $label missing"; exit 1; }
+            bash scripts/install_native.sh "$label" "build/native/$label"
+          done
+          plugins="$PKG_DIR/Runtime/Plugins"
+          find "$plugins" -type f | sort
+          for f in "Windows/*/mecari_capi.dll" "Linux/*/libmecari_capi.so" "macOS/libmecari_capi.dylib"; do
+            compgen -G "$plugins/$f" >/dev/null || { echo "::error::expected $plugins/$f after install_native.sh"; exit 1; }
+          done
+
+      - name: Check .meta files
+        run: |
+          # Immutable (tarball / Git URL) packages ignore assets without .meta files.
+          missing="$(cd "$PKG_DIR" && find . -mindepth 1 \
+            -not -name '*.meta' -not -name '.*' -not -path '*~/*' -not -name '*~' \
+            | sed 's|^\./||' | while read -r p; do [ -f "$p.meta" ] || echo "$p"; done)"
+          if [ -n "$missing" ]; then
+            echo "::error::files/folders without .meta in $PKG_DIR:"; echo "$missing"; exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: npm pack
+        run: |
+          (cd "$PKG_DIR" && npm pack --pack-destination "$GITHUB_WORKSPACE/build/release")
+          tgz="build/release/$PKG_NAME-$VERSION.tgz"
+          test -f "$tgz"
+          tar -tzf "$tgz" | sort > build/tgz-contents.txt
+          cat build/tgz-contents.txt
+          grep -qE '^package/LICENSE(\.md)?$' build/tgz-contents.txt || { echo "::error::LICENSE missing from $tgz"; exit 1; }
+          for f in package/package.json "package/Runtime/Plugins/Windows/x86_64/mecari_capi.dll" "package/Runtime/Plugins/Linux/x86_64/libmecari_capi.so"; do
+            grep -qxF "$f" build/tgz-contents.txt || { echo "::error::$f missing from $tgz"; exit 1; }
+          done
+          grep -qxF package/Runtime/Plugins/macOS/libmecari_capi.dylib build/tgz-contents.txt || { echo "::error::macOS dylib missing from $tgz"; exit 1; }
+          grep -qi '^package/third.party.notices' build/tgz-contents.txt || { echo "::error::third-party notices missing from $tgz"; exit 1; }
+
+      - name: SHA256SUMS
+        run: |
+          cd build/release
+          sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS
+          cat SHA256SUMS
+          { echo '```'; cat SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: build/release/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload staged package (for the upm branch)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upm-package
+          path: ${{ env.PKG_DIR }}
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 7
+
+  license:
+    name: License
+    needs: prepare
+    uses: ./.github/workflows/unity-license-check.yml
+    secrets: inherit
+    with:
+      # Install test is optional: skip (with a warning) when no license is configured.
+      required: false
+
+  install-test:
+    name: Install test (fresh Unity project + tarball)
+    needs: [prepare, package, license]
+    if: needs.license.outputs.available == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      checks: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Checkout (root manifest only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Packages/manifest.json
+          sparse-checkout-cone-mode: false
+
+      - name: Download release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: build/release
+
+      - name: Create temporary Unity project
+        run: |
+          (cd build/release && sha256sum -c SHA256SUMS)
+          proj=install-test
+          mkdir -p "$proj/Packages" "$proj/Assets" "$proj/ProjectSettings"
+          cp "build/release/$PKG_NAME-$VERSION.tgz" "$proj/Packages/"
+          tf="$(jq -r '.dependencies["com.unity.test-framework"] // empty' Packages/manifest.json 2>/dev/null || true)"
+          jq -n --arg pkg "$PKG_NAME" --arg tgz "file:$PKG_NAME-$VERSION.tgz" --arg tf "${tf:-1.5.1}" \
+            '{dependencies: {($pkg): $tgz, "com.unity.test-framework": $tf}, testables: [$pkg]}' > "$proj/Packages/manifest.json"
+          printf 'm_EditorVersion: %s\n' "$UNITY_VERSION" > "$proj/ProjectSettings/ProjectVersion.txt"
+          cat "$proj/Packages/manifest.json"
+
+      - name: Run package tests from the tarball
+        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          projectPath: install-test
+          testMode: editmode
+          coverageEnabled: false
+          artifactsPath: install-test-results
+          githubToken: ${{ github.token }}
+          checkName: Release install test
+
+      - name: Upload results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: install-test-results
+          path: install-test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    name: Draft GitHub release
+    needs: [prepare, package, install-test]
+    if: ${{ !cancelled() && needs.package.result == 'success' && (needs.install-test.result == 'success' || needs.install-test.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: build/release
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SHA: ${{ github.sha }}
+          INSTALL_TEST: ${{ needs.install-test.result }}
+        run: |
+          (cd build/release && sha256sum -c SHA256SUMS)
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            if [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)" != true ]; then
+              echo "::error::release $TAG is already published; refusing to modify it"; exit 1
+            fi
+            gh release upload "$TAG" build/release/* --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" build/release/* --repo "$REPO" --draft --generate-notes \
+              --target "$SHA" --title "uMecari $TAG"
+          fi
+          {
+            echo "Draft release **$TAG** created/updated (not published)."
+            [ "$INSTALL_TEST" = skipped ] && echo "> [!WARNING]" && echo "> Unity install test was **skipped** (no license)."
+            true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  upm-branch:
+    name: Publish upm branch
+    needs: [prepare, package, release]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_upm_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # Needed for git push below; this job never runs untrusted code.
+          persist-credentials: true
+
+      - name: Download staged package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: upm-package
+          path: ${{ runner.temp }}/pkg
+
+      - name: Commit and tag
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          upm_tag="upm/v$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/$upm_tag" >/dev/null; then
+            echo "::error::tag $upm_tag already exists"; exit 1
+          fi
+          big="$(find "$RUNNER_TEMP/pkg" -type f -size +95M)"
+          [ -z "$big" ] || { echo "::error::files too large for git (100 MB limit): $big"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          wt="$RUNNER_TEMP/upm"
+          if git ls-remote --exit-code --heads origin upm >/dev/null; then
+            git fetch origin upm
+            git worktree add -B upm "$wt" origin/upm
+          else
+            git worktree add --orphan -b upm "$wt"
+          fi
+          cd "$wt"
+          git rm -rq --ignore-unmatch . || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$RUNNER_TEMP/pkg/." .
+          git add -A
+          git commit -m "upm: $PKG_NAME $VERSION (from $SHA)"
+          git tag -a "$upm_tag" -m "$PKG_NAME $VERSION for Git URL installs"
+          git push origin upm
+          git push origin "$upm_tag"
+          echo "Pushed branch upm and tag $upm_tag. Install with https://github.com/${{ github.repository }}.git#$upm_tag" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,163 @@
+# Build libmecari_capi for one platform label with scripts/build_native.sh.
+#
+# Mirrors pymecari's proven CI recipe (.github/actions/build-native in ayutaz/pymecari at
+# the commit pinned in native/upstream/PYMECARI): it fetches pymecari at that pin into
+# build/pymecari (build_native.sh then reuses the checkout), runs pymecari's
+# scripts/ci/setup_toolchain.sh (auto: manylinux -> dnf clang + newest gcc-toolset,
+# macOS -> Xcode clang, Windows -> Visual Studio clang-cl via BAZEL_LLVM) and
+# scripts/ci/install_bazelisk.py, restores the Bazel disk/repository caches and builds.
+#
+# Host runners must have Python 3 on PATH (actions/setup-python); in a manylinux
+# container /opt/python/cp312-cp312/bin is put on PATH by this action.
+name: Build uMecari native library
+description: Toolchain + Bazel caches + scripts/build_native.sh <label>
+
+inputs:
+  label:
+    description: Platform label (macos-arm64, macos-x86_64, linux-x86_64, linux-aarch64, windows-x64)
+    required: true
+  build-cli:
+    description: "'true' to also build the official CLI (Linux only; UMECARI_BUILD_CLI=1)"
+    default: "false"
+  bazelrc:
+    description: Extra ~/.bazelrc lines (e.g. `startup --output_user_root=C:/_bzl` on Windows)
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Select Python (manylinux container)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        if [[ -n "${AUDITWHEEL_PLAT:-}" && -x /opt/python/cp312-cp312/bin/python ]]; then
+          echo "/opt/python/cp312-cp312/bin" >> "$GITHUB_PATH"
+        fi
+
+    - name: Fetch pymecari at the pinned commit
+      id: pin
+      shell: bash
+      run: |
+        pin=native/upstream/PYMECARI
+        repo="$(sed -n 's/^repo=//p' "$pin")"
+        commit="$(sed -n 's/^commit=//p' "$pin")"
+        src=build/pymecari
+        if [ "$(git -C "$src" rev-parse HEAD 2>/dev/null || true)" != "$commit" ]; then
+          rm -rf "$src"; mkdir -p "$src"
+          git -C "$src" init -q
+          git -C "$src" config core.autocrlf false
+          git -C "$src" remote add origin "$repo"
+          git -C "$src" fetch -q --depth 1 origin "$commit"
+          git -C "$src" -c advice.detachedHead=false checkout -q FETCH_HEAD
+        fi
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+    - name: Set up C++ toolchain (pymecari scripts/ci/setup_toolchain.sh)
+      shell: bash
+      env:
+        TOOLCHAIN: auto
+      run: bash build/pymecari/scripts/ci/setup_toolchain.sh
+
+    - name: Install Bazelisk if missing
+      shell: bash
+      run: |
+        py="$(command -v python3 || command -v python)"
+        "$py" build/pymecari/scripts/ci/install_bazelisk.py --dest "$RUNNER_TEMP/bazelisk-bin"
+
+    # disk: per OS/arch/container/label, keyed by the pymecari pin + uMecari native inputs;
+    # falls back to the same pin, then to any pin (the disk cache is content-addressed).
+    # Pull requests restore but never save.
+    - name: Compute Bazel cache keys
+      id: key
+      shell: bash
+      env:
+        LABEL: ${{ inputs.label }}
+        CLI: ${{ inputs.build-cli }}
+        PIN: ${{ steps.pin.outputs.commit }}
+        SOURCES_HASH: ${{ hashFiles('native/**', 'scripts/build_native.sh', '.github/actions/build-native/action.yml') }}
+        EXTRA_BAZELRC: ${{ inputs.bazelrc }}
+      run: |
+        where="${AUDITWHEEL_PLAT:-host}"
+        prefix="umecari-bazel-disk-${RUNNER_OS}-${RUNNER_ARCH}-${where}-${LABEL}-cli${CLI}"
+        disk="${RUNNER_TEMP}/bazel-disk"
+        repo="${RUNNER_TEMP}/bazel-repo"
+        if command -v cygpath >/dev/null 2>&1; then disk="$(cygpath -m "$disk")"; repo="$(cygpath -m "$repo")"; fi
+        {
+          echo "disk-key=${prefix}-${PIN:0:12}-${SOURCES_HASH:0:16}"
+          echo "disk-restore-1=${prefix}-${PIN:0:12}-"
+          echo "disk-restore-2=${prefix}-"
+          echo "repo-key=umecari-bazel-repo-${RUNNER_OS}-${RUNNER_ARCH}-${PIN:0:12}"
+          echo "repo-restore=umecari-bazel-repo-${RUNNER_OS}-${RUNNER_ARCH}-"
+          echo "disk=${disk}"
+          echo "repo=${repo}"
+          delim="EOF_$(date +%s%N)"
+          echo "bazelrc<<${delim}"
+          echo "build --disk_cache=${disk}"
+          echo "common --repository_cache=${repo}"
+          if [[ -n "${EXTRA_BAZELRC}" ]]; then printf '%s\n' "${EXTRA_BAZELRC}"; fi
+          echo "${delim}"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore Bazel disk cache
+      id: restore-disk
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.key.outputs.disk }}
+        key: ${{ steps.key.outputs.disk-key }}
+        restore-keys: |
+          ${{ steps.key.outputs.disk-restore-1 }}
+          ${{ steps.key.outputs.disk-restore-2 }}
+
+    - name: Restore Bazel repository cache
+      id: restore-repo
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.key.outputs.repo }}
+        key: ${{ steps.key.outputs.repo-key }}
+        restore-keys: ${{ steps.key.outputs.repo-restore }}
+
+    # setup-bazel only writes ~/.bazelrc (it knows where Bazel looks on every OS) and
+    # caches Bazelisk's Bazel downloads.
+    - name: Set up Bazel
+      uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+      with:
+        bazelisk-cache: true
+        disk-cache: "false"
+        repository-cache: "false"
+        cache-save: ${{ github.event_name != 'pull_request' }}
+        bazelrc: ${{ steps.key.outputs.bazelrc }}
+
+    - name: Build (scripts/build_native.sh)
+      shell: bash
+      env:
+        LABEL: ${{ inputs.label }}
+        UMECARI_BUILD_CLI: ${{ inputs.build-cli == 'true' && '1' || '0' }}
+        USE_BAZEL_VERSION: 9.x
+        MSYS_NO_PATHCONV: "1"
+        MSYS2_ARG_CONV_EXCL: "*"
+      run: |
+        echo "CC=${CC:-} CXX=${CXX:-} BAZEL_LLVM=${BAZEL_LLVM:-} UMECARI_BUILD_CLI=$UMECARI_BUILD_CLI"
+        echo "--- ~/.bazelrc"; cat ~/.bazelrc 2>/dev/null || true; echo "---"
+        bash scripts/build_native.sh "$LABEL"
+
+    - name: Cache sizes
+      if: always()
+      shell: bash
+      env:
+        DISK: ${{ steps.key.outputs.disk }}
+        REPO: ${{ steps.key.outputs.repo }}
+      run: du -sh "$DISK" "$REPO" 2>/dev/null || true
+
+    - name: Save Bazel disk cache
+      if: github.event_name != 'pull_request' && steps.restore-disk.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.key.outputs.disk }}
+        key: ${{ steps.key.outputs.disk-key }}
+
+    - name: Save Bazel repository cache
+      if: github.event_name != 'pull_request' && steps.restore-repo.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.key.outputs.repo }}
+        key: ${{ steps.key.outputs.repo-key }}

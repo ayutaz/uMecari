@@ -1,0 +1,241 @@
+# IL2CPP standalone players (Linux, Windows, macOS) with GameCI unity-builder, plus a
+# headless run of the Linux IL2CPP player (P/Invoke + JSON parsing under IL2CPP/stripping).
+# IL2CPP needs a host matching the target: Linux in the linux-il2cpp container,
+# Windows in the windows-il2cpp container on windows-2022, macOS on a macOS runner.
+name: Unity IL2CPP
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "Assets/**"
+      - "Packages/**"
+      - "ProjectSettings/**"
+      - "native/**"
+      - "scripts/**"
+      - ".github/workflows/unity-il2cpp.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "Assets/**"
+      - "Packages/**"
+      - "ProjectSettings/**"
+      - "native/**"
+      - "scripts/**"
+      - ".github/workflows/unity-il2cpp.yml"
+  workflow_dispatch:
+    inputs:
+      unityVersion:
+        description: Unity editor version
+        type: string
+        default: 6000.0.87f1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UNITY_VERSION: ${{ inputs.unityVersion || '6000.0.87f1' }}
+  BUILD_NAME: uMecariDemo
+  BUILD_METHOD: UMecari.Editor.CI.BuildScript.Build
+  MODEL_RELEASE: models-20261212
+  MODEL_FILE: mecari_prons_pitch.bin.xz
+  MODEL_SHA256: 43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3
+
+jobs:
+  license:
+    name: License
+    uses: ./.github/workflows/unity-license-check.yml
+    secrets: inherit
+
+  native-lib:
+    name: Native libraries
+    needs: license
+    if: needs.license.outputs.available == 'true'
+    uses: ./.github/workflows/native-build.yml
+    with:
+      platforms: ${{ github.event_name == 'pull_request' && 'linux-x86_64' || 'linux-x86_64,windows-x64,macos-arm64,macos-x86_64' }}
+
+  build:
+    name: IL2CPP ${{ matrix.targetPlatform }}
+    needs: [license, native-lib]
+    if: needs.license.outputs.available == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"targetPlatform":"StandaloneLinux64","runner":"ubuntu-24.04"}]' || '[{"targetPlatform":"StandaloneLinux64","runner":"ubuntu-24.04"},{"targetPlatform":"StandaloneWindows64","runner":"windows-2022"},{"targetPlatform":"StandaloneOSX","runner":"macos-15"}]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+
+      - name: Download native libraries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          path: build/native-artifacts
+
+      - name: Install native libraries into the package
+        run: |
+          mkdir -p build/native
+          for d in build/native-artifacts/native-*; do
+            label="${d##*/native-}"
+            rm -rf "build/native/$label" && mv "$d" "build/native/$label"
+          done
+          for d in build/native/*; do
+            label="${d##*/}"
+            case "$label" in
+              # Prefer the universal macOS library when both slices were built.
+              macos-arm64|macos-x86_64) [ -d build/native/macos-universal ] && continue ;;
+              # No plugin folder for these in the package.
+              linux-aarch64|windows-arm64) continue ;;
+            esac
+            bash scripts/install_native.sh "$label" "$d"
+          done
+          find Packages/com.ayutaz.umecari/Runtime/Plugins -type f ! -name '*.meta' | sort
+
+      - name: Cache Unity Library
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Library
+          key: Library-il2cpp-${{ env.UNITY_VERSION }}-${{ matrix.targetPlatform }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-il2cpp-${{ env.UNITY_VERSION }}-${{ matrix.targetPlatform }}-
+
+      - name: Build IL2CPP player
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          projectPath: .
+          targetPlatform: ${{ matrix.targetPlatform }}
+          buildName: ${{ env.BUILD_NAME }}
+          buildsPath: build/unity
+          buildMethod: ${{ env.BUILD_METHOD }}
+          customParameters: -umecariBackend IL2CPP
+          versioning: None
+          allowDirtyBuild: true
+          cacheUnityInstallationOnMac: true
+
+      - name: Fix file ownership
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          [ -d build/unity ] && sudo chown -R "$(id -u):$(id -g)" build/unity
+          true
+
+      - name: Build summary
+        env:
+          TARGET: ${{ matrix.targetPlatform }}
+        run: |
+          if [ "$TARGET" = StandaloneLinux64 ]; then note="built; executed by the headless smoke job"; else note="build only (not executed on CI)"; fi
+          echo "| $TARGET (IL2CPP) | built | $note |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unity-il2cpp-${{ matrix.targetPlatform }}
+          path: build/unity/${{ matrix.targetPlatform }}
+          if-no-files-found: error
+          retention-days: 7
+
+  smoke-linux:
+    name: Run StandaloneLinux64 IL2CPP (headless smoke)
+    needs: build
+    # Linux is built in every configuration; run even if Windows/macOS failed.
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Download Linux player
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unity-il2cpp-StandaloneLinux64
+          path: player
+
+      - name: Cache model
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-model-${{ env.MODEL_RELEASE }}-${{ env.MODEL_SHA256 }}
+          enableCrossOsArchive: true
+
+      - name: Download model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build/models
+          curl -fsSL --retry 3 -o "build/models/$MODEL_FILE" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$MODEL_FILE"
+
+      - name: Verify model checksum
+        run: echo "$MODEL_SHA256  build/models/$MODEL_FILE" | sha256sum -c -
+
+      - name: Run player headless
+        run: |
+          exe="$(find player -maxdepth 2 -type f \( -name "$BUILD_NAME" -o -name "$BUILD_NAME.x86_64" \) | head -1)"
+          [ -n "$exe" ] || { echo "::error::player executable not found"; find player -maxdepth 2; exit 1; }
+          chmod +x "$exe"
+          out="$PWD/smoke-result.json"
+          set +e
+          timeout 600 "$exe" -batchmode -nographics -logFile "$PWD/player.log" \
+            -umecariSmoke -umecariModel "$PWD/build/models/$MODEL_FILE" \
+            -umecariText "今日は良い天気ですね。" -umecariOut "$out"
+          rc=$?
+          set -e
+          echo "player exit code: $rc"
+          tail -n 200 player.log || true
+          [ "$rc" = 0 ] || { echo "::error::player exited with $rc"; exit 1; }
+
+      - name: Assert result
+        run: |
+          test -s smoke-result.json || { echo "::error::smoke-result.json missing or empty"; exit 1; }
+          cat smoke-result.json
+          python3 -I - smoke-result.json <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1], encoding="utf-8"))
+          errors = []
+          if r.get("ok") is not True: errors.append("ok != true (%r)" % r.get("error"))
+          if r.get("isRealInference") is not True: errors.append("isRealInference != true")
+          blob = json.dumps(r, ensure_ascii=False)
+          if "天気" not in blob: errors.append("surface 天気 missing")
+          if "テンキ" not in blob: errors.append("reading テンキ missing")
+          for e in errors: print("::error::smoke: " + e)
+          sys.exit(1 if errors else 0)
+          PY
+          echo "| StandaloneLinux64 (IL2CPP) | ran headless | analyzed with prons_pitch: PASS |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload smoke output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unity-il2cpp-smoke-StandaloneLinux64
+          path: |
+            smoke-result.json
+            player.log
+          if-no-files-found: ignore
+          retention-days: 14

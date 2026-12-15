@@ -3,11 +3,16 @@
 # prons_pitch model. Also used as a reusable workflow (workflow_call) by the Unity,
 # .NET, compatibility, benchmark and release workflows.
 #
-# Artifacts (one per platform label):
-#   native-<label>   build/native/<label>/ = shared library + build_info.json + SHA256SUMS
-#                    (+ mecari_analyze_main when build_cli is true)
+# The library is pymecari's C ABI implementation at the commit pinned in
+# native/upstream/PYMECARI (scripts/build_native.sh); the per-platform toolchain recipe
+# mirrors pymecari's CI (.github/actions/build-native).
 #
-# Build outputs are cached by a hash of the native sources, so callers that run on an
+# Artifacts (one per platform label):
+#   native-<label>          build/native/<label>/ = library + build_info.json + SHA256SUMS
+#                           (+ mecari_analyze_main for linux-x86_64 when build_cli is true)
+#   native-macos-universal  lipo of both macOS slices (when both are built)
+#
+# Build outputs are cached by a hash of the native inputs, so callers that run on an
 # unchanged tree restore the library instead of rebuilding it with Bazel.
 name: Native Build
 
@@ -15,10 +20,12 @@ on:
   push:
     branches: [main, develop]
     paths:
-      - "native/**"
+      - "native/**" # includes native/upstream/PYMECARI (the pin)
       - "scripts/build_native.sh"
       - "scripts/smoke_native.sh"
-      - ".bazelversion"
+      - "scripts/compat/smoke.py"
+      - "scripts/compat/mecari_ctypes.py"
+      - ".github/actions/build-native/**"
       - ".github/workflows/native-build.yml"
   pull_request:
     branches: [main, develop]
@@ -26,7 +33,9 @@ on:
       - "native/**"
       - "scripts/build_native.sh"
       - "scripts/smoke_native.sh"
-      - ".bazelversion"
+      - "scripts/compat/smoke.py"
+      - "scripts/compat/mecari_ctypes.py"
+      - ".github/actions/build-native/**"
       - ".github/workflows/native-build.yml"
   workflow_dispatch:
     inputs:
@@ -35,7 +44,7 @@ on:
         type: string
         default: all
       build_cli:
-        description: Also build the official CLI (//mecari:mecari_analyze_main)
+        description: "Also build the official CLI (//mecari:mecari_analyze_main) for linux-x86_64 (Linux only upstream)"
         type: boolean
         default: false
   workflow_call:
@@ -45,7 +54,7 @@ on:
         type: string
         default: auto
       build_cli:
-        description: Also build the official CLI (//mecari:mecari_analyze_main)
+        description: "Also build the official CLI (//mecari:mecari_analyze_main) for linux-x86_64 (Linux only upstream)"
         type: boolean
         default: false
     outputs:
@@ -63,12 +72,11 @@ concurrency:
 
 env:
   USE_BAZEL_VERSION: 9.x
-  BAZELISK_VERSION: v1.31.0
   MODEL_RELEASE: models-20261212
   MODEL_FILE: mecari_prons_pitch.bin.xz
   MODEL_SHA256: 43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3
-  # Bump to invalidate every cached native build.
-  NATIVE_CACHE_VERSION: v1
+  # Bump to invalidate every cached native build output.
+  NATIVE_CACHE_VERSION: v2
 
 jobs:
   plan:
@@ -84,6 +92,7 @@ jobs:
       has_linux: ${{ steps.plan.outputs.has_linux }}
       has_macos: ${{ steps.plan.outputs.has_macos }}
       has_windows: ${{ steps.plan.outputs.has_windows }}
+      has_universal: ${{ steps.plan.outputs.has_universal }}
     steps:
       - name: Resolve platform matrix
         id: plan
@@ -91,12 +100,12 @@ jobs:
           REQUESTED: ${{ inputs.platforms || 'auto' }}
           EVENT: ${{ github.event_name }}
         run: |
-          # label -> runner (+ arch for the manylinux image)
+          # label -> runner (+ pinned manylinux image for Linux, same digests as pymecari)
           table='[
             {"label":"macos-arm64",   "os":"macos",   "runner":"macos-15"},
             {"label":"macos-x86_64",  "os":"macos",   "runner":"macos-15-intel"},
-            {"label":"linux-x86_64",  "os":"linux",   "runner":"ubuntu-24.04",     "arch":"x86_64"},
-            {"label":"linux-aarch64", "os":"linux",   "runner":"ubuntu-24.04-arm", "arch":"aarch64"},
+            {"label":"linux-x86_64",  "os":"linux",   "runner":"ubuntu-24.04",     "image":"quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e"},
+            {"label":"linux-aarch64", "os":"linux",   "runner":"ubuntu-24.04-arm", "image":"quay.io/pypa/manylinux_2_28_aarch64@sha256:daedec8eee37001857cff8e048a301ccb6b70ac8e3c7200b6c431a8748028e96"},
             {"label":"windows-x64",   "os":"windows", "runner":"windows-2025"}
           ]'
           req="$(echo "$REQUESTED" | tr -d ' ')"
@@ -121,6 +130,8 @@ jobs:
             for os in linux macos windows; do
               echo "has_$os=$( [ "$(sel $os)" != "[]" ] && echo true || echo false )"
             done
+            # Both macOS slices requested -> also produce native-macos-universal (lipo).
+            echo "has_universal=$(jq -r 'index("macos-arm64") != null and index("macos-x86_64") != null' <<<"$labels")"
           } | tee -a "$GITHUB_OUTPUT"
 
   build-linux:
@@ -130,33 +141,23 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     container:
-      # glibc 2.28 baseline; the same image the pymecari platform probe uses.
-      image: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+      image: ${{ matrix.image }}
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.linux) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CLI: ${{ inputs.build_cli && matrix.label == 'linux-x86_64' && '1' || '0' }}
     steps:
-      - name: Install toolchain (clang, bazelisk)
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          dnf install -y -q clang lld llvm git binutils
-          clang --version
-          ldd --version | head -1
-          # setup-bazel installs bazelisk on the host PATH only; install it inside the container.
-          case "$ARCH" in
-            x86_64) a=amd64; sum=37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1 ;;
-            aarch64) a=arm64; sum=202bd85dfd6b427187ffa0cf4892dbae7796ddd37a66f69c75519260492c4aaf ;;
-          esac
-          curl -fsSL --retry 3 -o /usr/local/bin/bazel "https://github.com/bazelbuild/bazelisk/releases/download/${BAZELISK_VERSION}/bazelisk-linux-$a"
-          echo "$sum  /usr/local/bin/bazel" | sha256sum -c -
-          chmod +x /usr/local/bin/bazel
+      - name: Install git (manylinux)
+        run: command -v git >/dev/null || dnf install -y -q git
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: recursive
           persist-credentials: false
 
       - name: Mark workspace safe
@@ -164,7 +165,7 @@ jobs:
 
       - name: Native cache key
         id: key
-        run: echo "key=native-${NATIVE_CACHE_VERSION}-${{ matrix.label }}-cli${{ inputs.build_cli && '1' || '0' }}-${{ hashFiles('native/**', 'scripts/build_native.sh', '.bazelversion') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=native-${NATIVE_CACHE_VERSION}-${{ matrix.label }}-cli${CLI}-${{ hashFiles('native/**', 'scripts/build_native.sh', '.github/actions/build-native/action.yml') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore native build
         id: cache
@@ -173,29 +174,19 @@ jobs:
           path: build/native/${{ matrix.label }}
           key: ${{ steps.key.outputs.key }}
 
-      - name: Set up Bazel
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
-        with:
-          bazelisk-cache: true
-          disk-cache: native-${{ matrix.label }}
-          repository-cache: true
-          cache-save: ${{ github.event_name != 'pull_request' }}
-
       - name: Build
         if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          # Absolute path: Bazel's action PATH would otherwise make clang report its
-          # resource dir as /lib/clang/N (absolute path inclusion errors).
-          CC: /usr/bin/clang
-          UMECARI_BUILD_CLI: ${{ inputs.build_cli && '1' || '0' }}
-        run: bash scripts/build_native.sh "${{ matrix.label }}"
+        uses: ./.github/actions/build-native
+        with:
+          label: ${{ matrix.label }}
+          build-cli: ${{ env.CLI == '1' }}
 
       - name: Check output
         run: |
           ls -la "build/native/${{ matrix.label }}"
           test -f "build/native/${{ matrix.label }}/libmecari_capi.so"
           test -f "build/native/${{ matrix.label }}/build_info.json"
+          if [ "$CLI" = 1 ]; then test -f "build/native/${{ matrix.label }}/mecari_analyze_main"; fi
 
       - name: Save native build
         if: steps.cache.outputs.cache-hit != 'true'
@@ -226,18 +217,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: recursive
           persist-credentials: false
 
-      - name: Toolchain info
-        run: |
-          xcodebuild -version
-          clang --version
-          sw_vers
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
 
       - name: Native cache key
         id: key
-        run: echo "key=native-${NATIVE_CACHE_VERSION}-${{ matrix.label }}-cli${{ inputs.build_cli && '1' || '0' }}-${{ hashFiles('native/**', 'scripts/build_native.sh', '.bazelversion') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=native-${NATIVE_CACHE_VERSION}-${{ matrix.label }}-cli0-${{ hashFiles('native/**', 'scripts/build_native.sh', '.github/actions/build-native/action.yml') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore native build
         id: cache
@@ -246,20 +235,11 @@ jobs:
           path: build/native/${{ matrix.label }}
           key: ${{ steps.key.outputs.key }}
 
-      - name: Set up Bazel
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
-        with:
-          bazelisk-cache: true
-          disk-cache: native-${{ matrix.label }}
-          repository-cache: true
-          cache-save: ${{ github.event_name != 'pull_request' }}
-
       - name: Build
         if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          UMECARI_BUILD_CLI: ${{ inputs.build_cli && '1' || '0' }}
-        run: bash scripts/build_native.sh "${{ matrix.label }}"
+        uses: ./.github/actions/build-native
+        with:
+          label: ${{ matrix.label }}
 
       - name: Check output
         run: |
@@ -292,8 +272,6 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.windows) }}
-    env:
-      BAZEL_SH: C:\Program Files\Git\bin\bash.exe
     defaults:
       run:
         shell: bash
@@ -301,20 +279,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: recursive
           persist-credentials: false
 
-      - name: Locate Visual Studio LLVM (clang-cl)
-        run: |
-          vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
-          inst="$("$vswhere" -latest -products '*' -property installationPath | tr -d '\r')"
-          llvm="$(cygpath -w "$inst/VC/Tools/Llvm/x64")"
-          "$(cygpath -u "$llvm")/bin/clang-cl.exe" --version
-          echo "BAZEL_LLVM=$llvm" >> "$GITHUB_ENV"
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
 
       - name: Native cache key
         id: key
-        run: echo "key=native-${NATIVE_CACHE_VERSION}-${{ matrix.label }}-cli${{ inputs.build_cli && '1' || '0' }}-${{ hashFiles('native/**', 'scripts/build_native.sh', '.bazelversion') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=native-${NATIVE_CACHE_VERSION}-${{ matrix.label }}-cli0-${{ hashFiles('native/**', 'scripts/build_native.sh', '.github/actions/build-native/action.yml') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore native build
         id: cache
@@ -323,23 +297,13 @@ jobs:
           path: build/native/${{ matrix.label }}
           key: ${{ steps.key.outputs.key }}
 
-      - name: Set up Bazel
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
-        with:
-          bazelisk-cache: true
-          disk-cache: native-${{ matrix.label }}
-          repository-cache: true
-          cache-save: ${{ github.event_name != 'pull_request' }}
-          # Short output root: avoids MAX_PATH issues with deep external repos.
-          bazelrc: |
-            startup --output_user_root=C:/_bzl
-
       - name: Build
         if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          UMECARI_BUILD_CLI: ${{ inputs.build_cli && '1' || '0' }}
-        run: bash scripts/build_native.sh "${{ matrix.label }}"
+        uses: ./.github/actions/build-native
+        with:
+          label: ${{ matrix.label }}
+          # Short output root: avoids MAX_PATH issues with deep external repos.
+          bazelrc: startup --output_user_root=C:/_bzl
 
       - name: Check output
         run: |
@@ -388,7 +352,13 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             native/include
+            native/capi
             scripts
+
+      - name: Set up Python (smoke.py)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
 
       - name: Download raw build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -528,10 +498,8 @@ jobs:
           [ "$s" = "$MODEL_SHA256" ] || { echo "::error::model checksum mismatch: $s"; exit 1; }
 
       - name: Smoke test (real model)
-        env:
-          LIB: ${{ steps.lib.outputs.path }}
         run: |
-          bash scripts/smoke_native.sh "$LIB" "build/models/$MODEL_FILE"
+          bash scripts/smoke_native.sh "$OUT" "build/models/$MODEL_FILE"
           echo "| $LABEL | smoke (prons_pitch) | ran | ok |" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload verified library
@@ -539,5 +507,70 @@ jobs:
         with:
           name: native-${{ matrix.label }}
           path: build/native/${{ matrix.label }}
+          if-no-files-found: error
+          retention-days: 30
+
+  macos-universal:
+    name: Verify macos-universal (lipo)
+    needs: [plan, verify]
+    if: ${{ !cancelled() && needs.plan.outputs.has_universal == 'true' }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      OUT: build/native/macos-universal
+      LC_ALL: C
+    steps:
+      - name: Checkout (scripts only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            native/capi
+            scripts
+
+      - name: Download macOS slices
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-macos-*
+          path: build/native
+
+      - name: Create universal library
+        run: |
+          a=build/native/native-macos-arm64; x=build/native/native-macos-x86_64
+          test -f "$a/libmecari_capi.dylib" && test -f "$x/libmecari_capi.dylib"
+          mkdir -p "$OUT"
+          lipo -create "$a/libmecari_capi.dylib" "$x/libmecari_capi.dylib" -output "$OUT/libmecari_capi.dylib"
+          lipo -info "$OUT/libmecari_capi.dylib"
+          [ "$(lipo -archs "$OUT/libmecari_capi.dylib" | tr ' ' '\n' | sort | tr '\n' ' ')" = "arm64 x86_64 " ] || { echo "::error::unexpected slices"; exit 1; }
+          jq -n --slurpfile arm "$a/build_info.json" --slurpfile x86 "$x/build_info.json" \
+            '{platform: "macos-universal", library: "libmecari_capi.dylib", abi_version: $arm[0].abi_version, slices: [$arm[0], $x86[0]]}' > "$OUT/build_info.json"
+          (cd "$OUT" && shasum -a 256 libmecari_capi.dylib build_info.json > "$RUNNER_TEMP/SHA256SUMS" && mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS && cat SHA256SUMS)
+
+      - name: Cache model
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-model-${{ env.MODEL_RELEASE }}-${{ env.MODEL_SHA256 }}
+          enableCrossOsArchive: true
+
+      - name: Download model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build/models
+          curl -fsSL --retry 3 -o "build/models/$MODEL_FILE" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$MODEL_FILE"
+
+      - name: Smoke test (real model)
+        run: |
+          [ "$(shasum -a 256 "build/models/$MODEL_FILE" | cut -d' ' -f1)" = "$MODEL_SHA256" ] || { echo "::error::model checksum mismatch"; exit 1; }
+          # The runner is arm64: this exercises the arm64 slice of the universal binary.
+          bash scripts/smoke_native.sh "$OUT" "build/models/$MODEL_FILE"
+          echo "| macos-universal | lipo arm64+x86_64, smoke (arm64 slice) | ran | ok |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload universal library
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-macos-universal
+          path: build/native/macos-universal
           if-no-files-found: error
           retention-days: 30
