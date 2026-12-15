@@ -56,7 +56,25 @@ runs:
       shell: bash
       env:
         TOOLCHAIN: auto
-      run: bash build/pymecari/scripts/ci/setup_toolchain.sh
+      # manylinux: CC must be the ABSOLUTE /usr/bin/clang. Bazel runs actions with /bin first
+      # on PATH, so a PATH-resolved clang (the pinned script's clang-gts wrapper) reports its
+      # resource dir as /lib/clang/N and fails Bazel's absolute-include check against the
+      # /usr/lib/clang/N recorded by cc_configure. AlmaLinux clang 22 picks the newest
+      # gcc-toolset libstdc++ by itself. Same fix as pymecari b7870f2 (newer than our pin).
+      run: |
+        if [[ -n "${AUDITWHEEL_PLAT:-}" ]]; then
+          export CC_OVERRIDE=/usr/bin/clang CXX_OVERRIDE=/usr/bin/clang++
+        fi
+        bash build/pymecari/scripts/ci/setup_toolchain.sh
+        if [[ -n "${AUDITWHEEL_PLAT:-}" ]]; then
+          echo "resource dir: $(/usr/bin/clang -print-resource-dir)"
+          gcc_sel="$(/usr/bin/clang -v -x c++ -E /dev/null -o /dev/null 2>&1 | sed -n 's/^Selected GCC installation: //p')"
+          echo "selected GCC installation: ${gcc_sel}"
+          case "$gcc_sel" in
+            /opt/rh/gcc-toolset-*) ;;
+            *) echo "::error title=toolchain::clang did not select a gcc-toolset (C++20 libstdc++): ${gcc_sel}"; exit 1 ;;
+          esac
+        fi
 
     - name: Install Bazelisk if missing
       shell: bash
