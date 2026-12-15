@@ -279,8 +279,10 @@ namespace UMecari.Json
                     int local = p.AccentType ?? 0;
                     if (local > 0 && _nucleus == null && !_unknownBeforeNucleus) _nucleus = _moras.Count + Math.Min(local, kanaMoras);
                 }
-                else if (_nucleus == null || _nucleus.Value <= 0)
+                else if (kanaMoras > 0 && (_nucleus == null || _nucleus.Value <= 0))
                 {
+                    // A part without kana moras (e.g. Latin letters left as-is) cannot hold the nucleus, so it
+                    // does not make the phrase unknown (same rule as MecariProsody and pymecari).
                     _unknownBeforeNucleus = true;
                 }
                 if (_first < 0) _first = tokenIndex;

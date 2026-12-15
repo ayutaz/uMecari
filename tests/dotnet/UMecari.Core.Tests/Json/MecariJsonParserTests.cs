@@ -529,6 +529,20 @@ namespace UMecari.Tests.Json
         }
 
         [Test]
+        public void NoAccentPartWithoutKanaMoras_DoesNotMakePhraseUnknown()
+        {
+            // Same rule as MecariProsody and pymecari: a has_accent == false part with no kana mora cannot hold
+            // the nucleus, so the nucleus found after it is kept.
+            var b = new AbiJsonBuilder("abc");
+            b.Token(0, 1, P("えー", true, 0));
+            b.Token(1, 2, P("A", false, null, hasAccent: false));
+            b.Token(2, 3, P("びー", false, 1));
+            var ph = Parse(b, "abc").AccentPhrases.Single();
+            Assert.That(ph.AccentType, Is.EqualTo(3));
+            Assert.That(ph.MoraCount, Is.EqualTo(4));
+        }
+
+        [Test]
         public void BuildAccentPhrases_Direct()
         {
             var b = new AbiJsonBuilder("ab");
