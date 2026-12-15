@@ -37,11 +37,8 @@ namespace UMecari.Unity
         {
             if (modelBytes is null) throw new ArgumentNullException(nameof(modelBytes));
             cancellationToken.ThrowIfCancellationRequested();
-#if UNITY_WEBGL && !UNITY_EDITOR
-            return Task.FromResult(MecariAnalyzer.CreateFromBytes(modelBytes, settings, modelName));
-#else
-            return Task.Run(() => MecariAnalyzer.CreateFromBytes(modelBytes, settings, modelName), cancellationToken);
-#endif
+            // Captures the shutdown generation here (not on the worker) and runs inline on WebGL.
+            return MecariAnalyzer.CreateFromBytesOnWorker(modelBytes, settings, modelName, cancellationToken);
         }
     }
 }

@@ -5,3 +5,4 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("UMecari.Core.Tests")]
 [assembly: InternalsVisibleTo("UMecari.Tests.Editor")]
 [assembly: InternalsVisibleTo("UMecari.Tests.Runtime")]
+[assembly: InternalsVisibleTo("UMecari.Runtime")]

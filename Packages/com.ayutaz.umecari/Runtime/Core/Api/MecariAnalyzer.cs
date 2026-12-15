@@ -105,6 +105,20 @@ namespace UMecari
         }
 
         /// <summary>Creates an analyzer from model bytes (copied by the backend).</summary>
+        /// <summary>
+        /// Worker-thread (inline on WebGL) variant of <see cref="CreateFromBytes(byte[], MecariSettings?, string?)"/>
+        /// for UMecari.Runtime. The shutdown generation is captured on the calling thread before the
+        /// work is queued, so a <see cref="MecariRuntime.ShutdownAll"/> that happens before the worker
+        /// starts still disposes the analyzer.
+        /// </summary>
+        internal static Task<MecariAnalyzer> CreateFromBytesOnWorker(byte[] modelBytes, MecariSettings? settings, string? modelName, CancellationToken cancellationToken)
+        {
+            if (modelBytes is null) throw new ArgumentNullException(nameof(modelBytes));
+            long generation = MecariRuntime.ShutdownGeneration;
+            var s = settings ?? new MecariSettings();
+            return MecariTaskRunner.Run(() => CreateCore(modelBytes, s, modelName, null, null, null, generation), cancellationToken);
+        }
+
         public static MecariAnalyzer CreateFromBytes(ReadOnlySpan<byte> modelBytes, MecariSettings? settings = null, string? modelName = null)
         {
             return CreateCore(modelBytes, settings ?? new MecariSettings(), modelName, null, null, null, MecariRuntime.ShutdownGeneration);
