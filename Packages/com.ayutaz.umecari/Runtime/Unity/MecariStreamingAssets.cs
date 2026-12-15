@@ -1,0 +1,176 @@
+#nullable enable
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace UMecari.Unity
+{
+    /// <summary>
+    /// Loads model files shipped in <c>Assets/StreamingAssets</c>.
+    /// <list type="bullet">
+    /// <item>Editor, Standalone, iOS: StreamingAssets is a normal folder; files are read with
+    /// file IO off the main thread.</item>
+    /// <item>Android: StreamingAssets lives inside the APK/AAB (<c>jar:file://...!/assets</c>);
+    /// files are read with <see cref="UnityWebRequest"/> on the main thread.</item>
+    /// <item>WebGL: StreamingAssets is an HTTP URL; files are fetched with
+    /// <see cref="UnityWebRequest"/> (subject to the browser's CORS and caching).</item>
+    /// </list>
+    /// All methods may be awaited from any thread; web requests are marshalled to the main
+    /// thread with <see cref="MecariMainThread"/>.
+    /// </summary>
+    public static class MecariStreamingAssets
+    {
+        /// <summary>Sub-folder of the uMecari cache used by <see cref="GetFilePathAsync"/> on Android/WebGL.</summary>
+        public const string ExtractFolderName = "streaming";
+
+        /// <summary>True when StreamingAssets cannot be read with file IO on this platform (Android player, WebGL player).</summary>
+        public static bool RequiresWebRequest
+        {
+            get
+            {
+#if (UNITY_ANDROID || UNITY_WEBGL) && !UNITY_EDITOR
+                return true;
+#else
+                return false;
+#endif
+            }
+        }
+
+        /// <summary>Full path or URL of <paramref name="relativePath"/> inside StreamingAssets. Main thread only.</summary>
+        public static string GetPath(string relativePath)
+        {
+            string rel = NormalizeRelative(relativePath);
+            string root = Application.streamingAssetsPath;
+            if (RequiresWebRequest || root.Contains("://")) return root.TrimEnd('/') + "/" + rel;
+            return Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        /// <summary>
+        /// Reads the whole file. When <paramref name="spec"/> is given, size and SHA256 are validated
+        /// (<see cref="MecariModelErrorKind.IntegrityMismatch"/> on mismatch).
+        /// </summary>
+        /// <exception cref="MecariModelException">NotFound when the file does not exist.</exception>
+        public static async Task<byte[]> LoadBytesAsync(string relativePath, MecariModelSpec? spec = null, CancellationToken cancellationToken = default)
+        {
+            string rel = NormalizeRelative(relativePath);
+            string location = await MecariMainThread.RunAsync(() => GetPath(rel)).ConfigureAwait(false);
+            if (!RequiresWebRequest && !location.Contains("://"))
+            {
+                return await MecariModelSource.LoadBytesAsync(location, spec, cancellationToken).ConfigureAwait(false);
+            }
+
+            byte[] bytes = await MecariMainThread.RunAsync(() => FetchBytesOnMainThreadAsync(location, cancellationToken)).ConfigureAwait(false);
+            if (spec != null) MecariModelSource.Validate(bytes, spec);
+            return bytes;
+        }
+
+        /// <summary>
+        /// Returns a real file-system path for <paramref name="relativePath"/>: the StreamingAssets
+        /// file itself where possible, otherwise (Android/WebGL) a copy extracted to
+        /// <c>Application.persistentDataPath/uMecari/streaming/&lt;relativePath&gt;</c>. The copy is
+        /// refreshed when the application build changes (<c>Application.buildGUID</c>) and is
+        /// validated against <paramref name="spec"/> when given.
+        /// </summary>
+        public static async Task<string> GetFilePathAsync(string relativePath, MecariModelSpec? spec = null, CancellationToken cancellationToken = default)
+        {
+            string rel = NormalizeRelative(relativePath);
+            string location = await MecariMainThread.RunAsync(() => GetPath(rel)).ConfigureAwait(false);
+            if (!RequiresWebRequest && !location.Contains("://"))
+            {
+                if (!File.Exists(location))
+                    throw new MecariModelException($"StreamingAssets file not found: {location}", MecariModelErrorKind.NotFound);
+                return location;
+            }
+
+            return await MecariMainThread.RunAsync(async () =>
+            {
+                string dest = Path.Combine(Application.persistentDataPath, MecariUnityBootstrap.CacheFolderName, ExtractFolderName,
+                    rel.Replace('/', Path.DirectorySeparatorChar));
+                string buildStamp = dest + ".build";
+                string build = Application.buildGUID ?? "";
+                if (File.Exists(dest) && File.Exists(buildStamp) && File.ReadAllText(buildStamp) == build
+                    && (spec == null || new FileInfo(dest).Length == spec.SizeBytes))
+                {
+                    return dest;
+                }
+
+                string? dir = Path.GetDirectoryName(dest);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                string partial = dest + ".partial";
+                await FetchToFileOnMainThreadAsync(location, partial, cancellationToken);
+                if (spec != null)
+                {
+                    string hash = await MecariModelManager.ComputeFileSha256Async(partial, cancellationToken);
+                    if (new FileInfo(partial).Length != spec.SizeBytes || hash != spec.Sha256)
+                    {
+                        File.Delete(partial);
+                        throw new MecariModelException(
+                            $"StreamingAssets file {rel} does not match {spec.Name} (size/SHA256)", MecariModelErrorKind.IntegrityMismatch);
+                    }
+                }
+                if (File.Exists(dest)) File.Delete(dest);
+                File.Move(partial, dest);
+                File.WriteAllText(buildStamp, build);
+                return dest;
+            }).ConfigureAwait(false);
+        }
+
+        private static async Task<byte[]> FetchBytesOnMainThreadAsync(string url, CancellationToken ct)
+        {
+            using var request = UnityWebRequest.Get(url);
+            await SendOnMainThreadAsync(request, url, ct);
+            return request.downloadHandler.data ?? Array.Empty<byte>();
+        }
+
+        private static async Task FetchToFileOnMainThreadAsync(string url, string path, CancellationToken ct)
+        {
+            if (File.Exists(path)) File.Delete(path);
+            using var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET);
+            request.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
+            request.disposeDownloadHandlerOnDispose = true;
+            await SendOnMainThreadAsync(request, url, ct);
+        }
+
+        private static async Task SendOnMainThreadAsync(UnityWebRequest request, string url, CancellationToken ct)
+        {
+            var op = request.SendWebRequest();
+            while (!op.isDone)
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    request.Abort();
+                    ct.ThrowIfCancellationRequested();
+                }
+                await MecariMainThread.NextFrameAsync();
+            }
+            ct.ThrowIfCancellationRequested();
+#if UNITY_2020_2_OR_NEWER
+            bool ok = request.result == UnityWebRequest.Result.Success;
+#else
+            bool ok = !request.isNetworkError && !request.isHttpError;
+#endif
+            if (!ok)
+            {
+                long status = request.responseCode;
+                var kind = status == 404 || status == 0 ? MecariModelErrorKind.NotFound : MecariModelErrorKind.LoadFailed;
+                throw new MecariModelException($"Reading StreamingAssets {url} failed: {request.error} (HTTP {status})", kind);
+            }
+        }
+
+        private static string NormalizeRelative(string relativePath)
+        {
+            if (string.IsNullOrWhiteSpace(relativePath)) throw new ArgumentException("relativePath must not be empty", nameof(relativePath));
+            string rel = relativePath.Replace('\\', '/').TrimStart('/');
+            if (Path.IsPathRooted(relativePath) || rel.Contains("://"))
+                throw new ArgumentException("relativePath must be relative to StreamingAssets", nameof(relativePath));
+            foreach (var seg in rel.Split('/'))
+            {
+                if (seg == "..") throw new ArgumentException("relativePath must not contain '..'", nameof(relativePath));
+            }
+            return rel;
+        }
+    }
+}
