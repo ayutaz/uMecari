@@ -377,9 +377,16 @@ namespace UMecari.Editor
             }
             try
             {
-                bool deleted = manager.Delete(spec.Model);
+                // Never wait for the model lock on the main thread: a download that holds it may need
+                // the main thread (UnityWebRequest) to finish, which would deadlock the Editor.
+                bool deleted = manager.Delete(spec.Model, TimeSpan.Zero);
                 row.Message = deleted ? "Deleted." : "Nothing to delete.";
                 row.MessageType = MessageType.Info;
+            }
+            catch (MecariModelException e) when (e.Kind == MecariModelErrorKind.Busy)
+            {
+                row.Message = "The model is in use (being downloaded or verified by another caller or process). Try again when it has finished.";
+                row.MessageType = MessageType.Warning;
             }
             catch (Exception e)
             {

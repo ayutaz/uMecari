@@ -24,11 +24,11 @@ namespace UMecari
         {
             if (string.IsNullOrEmpty(name)) throw new ArgumentException("name must not be empty", nameof(name));
             if (string.IsNullOrEmpty(fileName)) throw new ArgumentException("fileName must not be empty", nameof(fileName));
-            if (fileName.IndexOfAny(new[] { '/', '\\' }) >= 0 || fileName == "." || fileName == "..")
-                throw new ArgumentException("fileName must be a plain file name", nameof(fileName));
+            if (!IsSafePathSegment(fileName))
+                throw new ArgumentException("fileName must be a plain file name (no separators, ':', '..', control or reserved characters)", nameof(fileName));
             if (string.IsNullOrEmpty(release)) throw new ArgumentException("release must not be empty", nameof(release));
-            if (release.IndexOfAny(new[] { '/', '\\' }) >= 0 || release == "." || release == "..")
-                throw new ArgumentException("release must be a plain directory name", nameof(release));
+            if (!IsSafePathSegment(release))
+                throw new ArgumentException("release must be a plain directory name (no separators, ':', '..', control or reserved characters)", nameof(release));
             if (sizeBytes <= 0) throw new ArgumentOutOfRangeException(nameof(sizeBytes), "sizeBytes must be positive");
             if (url is null) throw new ArgumentNullException(nameof(url));
             Sha256 = NormalizeSha256(sha256 ?? throw new ArgumentNullException(nameof(sha256)));
@@ -81,6 +81,27 @@ namespace UMecari
                 HasPitchAccent);
 
         public override string ToString() => $"{Name} ({FileName}, {SizeBytes} bytes, {Release})";
+
+        // Characters invalid in a Windows file name, checked on every OS so that a spec is valid
+        // (and stays inside the cache directory) on every platform. ':' also blocks drive-relative
+        // paths such as "C:" / "C:x" and NTFS alternate data streams.
+        private static readonly char[] s_reservedChars = { '<', '>', ':', '"', '/', '\\', '|', '?', '*' };
+
+        /// <summary>
+        /// True when <paramref name="segment"/> is a single, non-rooted path component that
+        /// <see cref="System.IO.Path.Combine(string, string)"/> keeps under its base directory.
+        /// </summary>
+        internal static bool IsSafePathSegment(string segment)
+        {
+            if (string.IsNullOrEmpty(segment) || segment == "." || segment == "..") return false;
+            if (segment.IndexOfAny(s_reservedChars) >= 0) return false;
+            if (segment.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0) return false;
+            foreach (char c in segment)
+            {
+                if (c < 32) return false;
+            }
+            return !System.IO.Path.IsPathRooted(segment);
+        }
 
         internal static string NormalizeSha256(string sha256)
         {

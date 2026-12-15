@@ -318,16 +318,36 @@ namespace UMecari
             }, cancellationToken);
         }
 
-        /// <summary>Deletes the cached model (and its stamp and partial file). Returns true when a model file was removed.</summary>
+        /// <summary>
+        /// Deletes the cached model (and its stamp and partial file). Returns true when a model file was removed.
+        /// <para>
+        /// Blocks the calling thread for up to <see cref="LockTimeout"/> while another caller or
+        /// process holds the model lock. Do not call it on a thread that an in-flight download needs
+        /// (e.g. the Unity main thread with a <c>UnityWebRequest</c> transport): use
+        /// <see cref="Delete(MecariModel, TimeSpan)"/> with <see cref="TimeSpan.Zero"/> there.
+        /// </para>
+        /// </summary>
         /// <exception cref="MecariModelException">Busy when another caller holds the model lock longer than <see cref="LockTimeout"/>.</exception>
-        public bool Delete(MecariModel model)
+        public bool Delete(MecariModel model) => Delete(model, LockTimeout);
+
+        /// <summary>
+        /// Same as <see cref="Delete(MecariModel)"/> but waits at most <paramref name="lockTimeout"/>
+        /// for the model lock. <see cref="TimeSpan.Zero"/> never blocks: it throws
+        /// <see cref="MecariModelErrorKind.Busy"/> at once when the model is being downloaded or
+        /// verified. <see cref="Timeout.InfiniteTimeSpan"/> waits forever.
+        /// </summary>
+        /// <exception cref="MecariModelException">Busy when the lock is not acquired within <paramref name="lockTimeout"/>.</exception>
+        public bool Delete(MecariModel model, TimeSpan lockTimeout)
         {
+            if (lockTimeout < TimeSpan.Zero && lockTimeout != Timeout.InfiniteTimeSpan)
+                throw new ArgumentOutOfRangeException(nameof(lockTimeout));
             string path = GetModelPath(model);
+            var sw = Stopwatch.StartNew();
             var sem = GetSemaphore(path);
-            if (!sem.Wait(LockTimeout)) throw Busy(path);
+            if (!sem.Wait(lockTimeout)) throw Busy(path);
             try
             {
-                using (AcquireFileLock(path))
+                using (AcquireFileLock(path, lockTimeout, sw))
                 {
                     bool existed = File.Exists(path);
                     TryDelete(path + StampSuffix);
@@ -368,22 +388,44 @@ namespace UMecari
             return ToHex(hash);
         }
 
-        /// <summary>SHA256 of a file (lower-case hex), computed off the calling thread in chunks so it can be cancelled.</summary>
+        /// <summary>
+        /// SHA256 of a file (lower-case hex), computed off the calling thread in chunks so it can be
+        /// cancelled. In Unity WebGL players (no threads) it runs synchronously on the calling thread
+        /// and returns a completed task.
+        /// </summary>
         public static Task<string> ComputeFileSha256Async(string path, CancellationToken cancellationToken = default)
         {
-            return Task.Run(() =>
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (cancellationToken.IsCancellationRequested) return Task.FromCanceled<string>(cancellationToken);
+            try
             {
-                using var ih = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
-                var buffer = new byte[1 << 16];
-                int n;
-                while ((n = fs.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    ih.AppendData(buffer, 0, n);
-                }
-                return ToHex(ih.GetHashAndReset());
-            }, cancellationToken);
+                return Task.FromResult(ComputeFileSha256(path, cancellationToken));
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return Task.FromCanceled<string>(cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                return Task.FromException<string>(ex);
+            }
+#else
+            return Task.Run(() => ComputeFileSha256(path, cancellationToken), cancellationToken);
+#endif
+        }
+
+        private static string ComputeFileSha256(string path, CancellationToken cancellationToken)
+        {
+            using var ih = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
+            var buffer = new byte[1 << 16];
+            int n;
+            while ((n = fs.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ih.AppendData(buffer, 0, n);
+            }
+            return ToHex(ih.GetHashAndReset());
         }
 
         // ------------------------------------------------------------------ internals
@@ -446,14 +488,20 @@ namespace UMecari
                     {
                         await downloader.DownloadToFileAsync(spec.Url, partial, spec.SizeBytes, guard, linked.Token).ConfigureAwait(false);
                     }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex) when (ct.IsCancellationRequested)
+                    {
+                        // Transports often fail with IOException / ObjectDisposedException /
+                        // WebException when their request is aborted; the caller asked for cancellation.
+                        throw new OperationCanceledException($"Download of {spec.Name} was cancelled", ex, ct);
+                    }
                     catch (Exception) when (guard.Exceeded)
                     {
                         TryDelete(partial);
                         throw TooLarge(spec, guard.MaxSeen, limit);
-                    }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                    {
-                        throw;
                     }
                     catch (MecariModelException ex) when (ex.Kind == MecariModelErrorKind.TooLarge)
                     {
@@ -534,11 +582,14 @@ namespace UMecari
                     continue;
                 }
 
+                ct.ThrowIfCancellationRequested();
                 if (transientFailures >= _maxRetries)
                 {
-                    throw new MecariModelException(
-                        $"Downloading {spec.Name} from {spec.Url} failed after {transientFailures + 1} attempt(s): {transient!.Message}",
-                        MecariModelErrorKind.DownloadFailed, transient);
+                    string message = $"Downloading {spec.Name} from {spec.Url} failed after {transientFailures + 1} attempt(s): {transient!.Message}";
+                    // Keep the transport's MecariDownloadException type and HTTP status for the caller.
+                    if (transient is MecariDownloadException last)
+                        throw new MecariDownloadException(message, last.IsTransient, last.HttpStatusCode, last);
+                    throw new MecariModelException(message, MecariModelErrorKind.DownloadFailed, transient);
                 }
                 double ms = RetryBaseDelay.TotalMilliseconds * Math.Pow(2, transientFailures);
                 transientFailures++;
@@ -577,7 +628,7 @@ namespace UMecari
                     File.Replace(source, destination, null);
                     return;
                 }
-                catch (PlatformNotSupportedException) { }
+                catch (NotSupportedException) { } // incl. PlatformNotSupportedException (some IL2CPP targets)
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
                 File.Delete(destination);
@@ -672,8 +723,17 @@ namespace UMecari
             catch (DirectoryNotFoundException)
             {
                 string? dir = Path.GetDirectoryName(lockPath);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                return null;
+                if (string.IsNullOrEmpty(dir)) return null;
+                Directory.CreateDirectory(dir);
+                try
+                {
+                    // Retry at once so a zero timeout does not report Busy for a fresh cache directory.
+                    return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                }
+                catch (IOException)
+                {
+                    return null;
+                }
             }
             catch (IOException)
             {
@@ -696,15 +756,14 @@ namespace UMecari
             }
         }
 
-        private FileStream AcquireFileLock(string path)
+        private static FileStream AcquireFileLock(string path, TimeSpan timeout, Stopwatch sw)
         {
-            var sw = Stopwatch.StartNew();
             string lockPath = path + LockSuffix;
             while (true)
             {
                 var fs = TryOpenLock(lockPath);
                 if (fs != null) return fs;
-                if (Expired(LockTimeout, sw)) throw Busy(path);
+                if (Expired(timeout, sw)) throw Busy(path);
                 Thread.Sleep(50);
             }
         }
