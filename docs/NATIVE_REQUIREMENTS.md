@@ -26,10 +26,10 @@ Legend: **Done** = present in pymecari at `09bec65`; **Partial**; **Missing**; *
 | 4 | Embedded ICU data (no data file, no OS ICU) | **Done** (`pymecari_icu_data` in `native/BUILD`) |
 | 5 | Exported symbols limited to `mecari_*` | **Done** in build config: hidden visibility + `.lds` (Linux), symbol list (macOS), and since this pin a `.def` file for the Windows DLL (`windows_export_all_symbols` disabled). pymecari's `scripts/ci/check_native_deps.py` lists exports and only warns unless `--strict-exports`. |
 | 6 | Static C++ runtime, Linux | **Partial**: opt-in `--config=pymecari_static_cxx` (uMecari always passes it) |
-| 7 | Static MSVC runtime, Windows (`/MT`) | **Done** since this pin (`build:windows --features=static_link_msvcrt` in `native/pymecari.bazelrc`). UNVERIFIED by uMecari: no Windows build has completed yet. |
+| 7 | Static MSVC runtime, Windows (`/MT`) | **Done** since this pin (`build:windows --features=static_link_msvcrt` in `native/pymecari.bazelrc`). Verified by uMecari's CI: the windows-x64 / windows-arm64 DLLs depend only on system DLLs (KERNEL32, ADVAPI32 on x64, dbghelp), no VC++ runtime ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)). |
 | 8 | manylinux toolchain (clang by absolute path) | **Done** since this pin in pymecari's CI; uMecari uses the same recipe (`CC_OVERRIDE=/usr/bin/clang`). |
 | 9 | Official CLI on manylinux_2_28's old kernel headers | **Done** since this pin (gloop patch in pymecari's `patches/0001`). uMecari's `compatibility.yml` still installs `linux/ioprio.h` itself when the header is missing; harmless now. |
-| 10 | Desktop builds | macOS arm64 / x86_64: built and smoke-tested by uMecari locally (macOS 26.2, Apple M4 Max). Linux aarch64: built locally in a manylinux_2_28 Docker container on the previous pin `e574794`. Linux x86_64, Windows x64 / ARM64: **UNVERIFIED** — not built locally; uMecari's Native Build CI has not completed yet. <!-- TODO(verify): CI run URLs --> |
+| 10 | Desktop builds | macOS arm64 / x86_64: built and smoke-tested by uMecari locally (macOS 26.2, Apple M4 Max). Linux aarch64: built locally in a manylinux_2_28 Docker container on the previous pin `e574794`. On this pin, uMecari's Native Build CI (GitHub-hosted runners, 2026-12-15) built and verified (12 exports, dependencies, real-model smoke) linux-x86_64 (5,818,264 B), linux-aarch64 (5,990,992 B), windows-x64 (4,760,576 B) and macos-x86_64 in [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), and the opt-in windows-arm64 (4,412,416 B) in [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593). The Linux libraries also export `__start_pb_defaults` / `__stop_pb_defaults` (lld section symbols; `-Wl,-z,start-stop-visibility=hidden` proposed and accepted, see UPSTREAM_PROPOSALS.md). No Unity Editor or player has run on Windows or Linux yet. |
 
 ### Still requested
 
@@ -117,8 +117,8 @@ These match the Unity 6.0 floors; raising them drops Unity users.
 | Target | Minimum | Status |
 |---|---|---|
 | macOS | **11.0** | **Done** (`MACOSX_DEPLOYMENT_TARGET=11.0` in `build-wheels.yml`; uMecari's local macOS builds report minos 11.0) |
-| Linux | glibc **2.28** (manylinux_2_28); Unity's floor is Ubuntu 22.04 / glibc 2.35 | **Done** (uMecari's local linux-aarch64 build on the previous pin needs at most `GLIBC_2.27`) |
-| Windows | Windows 10 x64; Windows 11 for Arm64 | UNVERIFIED |
+| Linux | glibc **2.28** (manylinux_2_28); Unity's floor is Ubuntu 22.04 / glibc 2.35 | **Done** (uMecari's local linux-aarch64 build on the previous pin, and the CI-built linux-x86_64 / linux-aarch64 libraries on `09bec65`, need at most `GLIBC_2.27`, `GLIBCXX_3.4.21`) |
+| Windows | Windows 10 x64; Windows 11 for Arm64 | UNVERIFIED (DLLs built and smoke-tested only on GitHub's `windows-2025` and `windows-11-arm` runners; the minimum Windows version was not checked) |
 | Android | API **24** (what `native/mobile/build_mobile.sh` targets; Unity 6000.0 allows 23, so uMecari requires Player minSdk ≥ 24) | Missing in pymecari |
 | iOS | **13.0** (Unity 6000.0 minimum) | Missing in pymecari (uMecari overlay defaults to 13.0) |
 | WebGL | wasm32, no threads, no SIMD requirement | Missing |
@@ -137,6 +137,6 @@ These match the Unity 6.0 floors; raising them drops Unity users.
 
 ## 7. Known blockers
 
-**Windows x64 / ARM64.** The earlier clang-cl blocker in gloop (`pthread.h`, `sys/resource.h`, `sys/time.h`) is addressed by the Windows patches, `.def` exports and `/MT` that pymecari added before `09bec65`. uMecari has not yet built or tested a Windows DLL (local or CI). <!-- TODO(verify): windows-x64 / windows-arm64 build, dumpbin exports/dependents, smoke test -->
+**Windows x64 / ARM64.** The earlier clang-cl blocker in gloop (`pthread.h`, `sys/resource.h`, `sys/time.h`) is addressed by the Windows patches, `.def` exports and `/MT` that pymecari added before `09bec65`. ✅ uMecari's Native Build CI built both DLLs on `09bec65` and checked them with `dumpbin` (exactly the 12 exports; dependents KERNEL32, ADVAPI32 (x64 only), dbghelp) and a real-model smoke test ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)). Not built locally; no Unity Editor or player has loaded them yet. <!-- TODO(verify): Unity Editor / player on Windows x64 / ARM64 -->
 
 **iOS / Android / WebGL.** pymecari has no target or job for them. uMecari builds them with its own overlays (`native/mobile/`, `native/webgl/`) and two staged patches (UPSTREAM_PROPOSALS.md). Upstreaming the targets, together with those portability patches, is the main request in this document.

@@ -13,7 +13,9 @@ CPU only, no Sentis dependency. Unity 6000.0 or later (tested on 6000.0.87f1 and
 > Editor and standalone player (Mono) on Unity 6000.0.87f1 and 6000.3.19f1 (the 6000.0.87f1 universal player
 > also on x86_64 under Rosetta); IL2CPP players in the iOS Simulator and on an Android arm64 emulator
 > (6000.3.19f1); Unity WebGL players in headless Chrome 159 on macOS (6000.0.87f1 and 6000.3.19f1, model from
-> StreamingAssets). Still 🚧: Windows and Linux x86_64 (not built yet), desktop IL2CPP, physical devices,
+> StreamingAssets). Native library only (no Unity run): Linux x86_64 / aarch64 and Windows x64 / arm64 built and
+> smoke-tested with a real model on GitHub Actions (pymecari `09bec65`). Still 🚧: Unity Editor and players on Windows
+> and Linux, desktop IL2CPP, physical devices,
 > WebGL in other browsers / on devices and model download on WebGL, non-WebGL IL2CPP and mobile on 6000.0 — see the
 > status table in the [repository README](https://github.com/ayutaz/uMecari#status).
 

@@ -430,8 +430,10 @@ equivalent, bump the pin and delete the staged patch.
 - Parity with pymecari's Python conversion: 1443 cases (pymecari unit data 4 + golden 359 × 4)
   identical in tokens, offsets, pron parts, accent phrases, nucleus, pitch, phonemes, prosody symbols
   and mora prosody. Intentional uMecari deviations are listed in [PHONEMES.md](PHONEMES.md).
-- On GitHub Actions the Compatibility workflow has not completed yet.
-  <!-- TODO(verify): compatibility.yml run URL (linux-x86_64). -->
+- ✅ GitHub Actions Compatibility (Linux x86_64, manylinux_2_28, library and CLI built in one job on
+  pin `09bec65`, commit `e0179eb`, 2026-12-15,
+  [run 49474627027](https://github.com/ayutaz/uMecari/actions/runs/49474627027)): the same result
+  for all 4 models (379 compared, 14 skipped; 0 differences, 2 tolerated; exact tokenization 377/379).
 
 **Smoke check.** `scripts/compat/smoke.py` (Python `ctypes`, all OSes) loads the library and checks:
 ABI version and build info, that a corrupt model is rejected with `INVALID_ARGUMENT` (3), engine
@@ -441,7 +443,9 @@ UTF-8 input returns `INVALID_ARGUMENT` (3), and the normalization / mora utiliti
 **ICU data.** The core needs ICU for normalization. pymecari embeds the ICU data in the library
 (`build_info` reports `"icu_data":"embedded"`; `"external"` otherwise), so results do not depend
 on the ICU version installed on the OS and no `icudt*.dat` file has to ship with the plugin.
-<!-- TODO(verify): icu_data value reported by each platform's CI-built library. -->
+✅ `"icu_data":"embedded"` was reported by the CI-built linux-x86_64, linux-aarch64, macos-x86_64,
+windows-x64 and windows-arm64 libraries (pin `09bec65`, 2026-12-15).
+<!-- TODO(verify): icu_data value of the Android, iOS and WebGL builds. -->
 
 Platform status of the native build (pymecari-built library):
 
@@ -450,16 +454,26 @@ Platform status of the native build (pymecari-built library):
 | `macos-arm64` | ✅ Local (macOS 26.2, Apple M4 Max, 2026-12-15, pin `09bec65`): 5,208,248 B, exactly 12 exports, minos 11.0, smoke passed; 4 models × 359 sentences without error |
 | `macos-x86_64` | ✅ Local (same machine, date and pin): 5,413,984 B, smoke passed under Rosetta |
 | `macos-universal` (lipo) | ✅ Local: 10,631,352 B universal dylib (arm64 + x86_64) |
-| `linux-aarch64` | ✅ Local (Docker, `manylinux_2_28_aarch64` container on the Mac, clang 22.1.8 + gcc-toolset-15 libstdc++, `--config pymecari_static_cxx`, **previous pin `e5747941`**): `libmecari_capi.so` 5,990,992 B, max GLIBC 2.27, GLIBCXX 3.4.21, CXXABI 1.3.11, 12 `mecari_*` exports, smoke passed; official CLI built too <!-- TODO(verify): linux-aarch64 on pin 09bec65. --> |
-| `linux-x86_64` (manylinux_2_28) | 🚧 Not built locally; GitHub Actions Native Build not green yet <!-- TODO(verify): linux-x86_64 build + smoke result, glibc/glibcxx floor (CI run URL). --> |
-| `windows-x64` (clang-cl) | 🚧 Not built locally; GitHub Actions Native Build not green yet (Windows needed the pin bump to `09bec65`) <!-- TODO(verify): windows-x64 build + smoke result (CI run URL). --> |
-| `windows-arm64` | 🚧 Not built (opt-in CI label) <!-- TODO(verify): windows-arm64 build + smoke result. --> |
+| `linux-aarch64` | ✅ GitHub Actions Native Build (pin `09bec65`, 2026-12-15, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), manylinux_2_28): `libmecari_capi.so` 5,990,992 B, max GLIBC 2.27, GLIBCXX 3.4.21, 12 `mecari_*` exports (+ the lld section symbols `__start_pb_defaults` / `__stop_pb_defaults`, tolerated with a warning, see below), real-model smoke passed. Earlier also ✅ local (Docker `manylinux_2_28_aarch64` on the Mac, previous pin `e5747941`, same size, CXXABI 1.3.11; official CLI built too) |
+| `linux-x86_64` (manylinux_2_28) | ✅ GitHub Actions Native Build (pin `09bec65`, 2026-12-15, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)): `libmecari_capi.so` 5,818,264 B, max GLIBC 2.27, GLIBCXX 3.4.21, 12 `mecari_*` exports (+ `__start_pb_defaults` / `__stop_pb_defaults`, see below), real-model smoke passed. Not built locally |
+| `windows-x64` (clang-cl) | ✅ GitHub Actions Native Build (pin `09bec65`, 2026-12-15, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)): `mecari_capi.dll` 4,760,576 B, 12 exports, depends only on KERNEL32, ADVAPI32 and dbghelp (static CRT `/MT`), real-model smoke passed. Not built locally |
+| `windows-arm64` | ✅ GitHub Actions Native Build, opt-in label (pin `09bec65`, 2026-12-15, [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593), `windows-11-arm`): `mecari_capi.dll` 4,412,416 B, 12 exports, depends on KERNEL32 and dbghelp, real-model smoke passed. Not built locally |
 | `android-arm64` | 🚧 Local build ✅ on pin `09bec65` (NDK 28.2, API 24, 4,117,216 B stripped, 16 KB LOAD alignment, 12 exports, NEEDED liblog/libc/libm/libdl), emulator smoke ✅ and Unity IL2CPP player on an arm64 emulator ✅ (API 36, 4 KB pages); no 16 KB-page device, no physical device ([MOBILE.md](MOBILE.md)) |
 | iOS (static / xcframework) | 🚧 Local build ✅ on pin `09bec65` (device `.a` 19,691,136 B, simulator `.a` 19,721,768 B, xcframework), iOS Simulator C smoke ✅ and Unity IL2CPP player in the iOS Simulator ✅ (iPhone 17 Pro, iOS 26.0, arm64); no device run ([MOBILE.md](MOBILE.md)) |
 | WebGL (wasm32 static archive) | 🚧 Archives built with Emscripten 3.1.38 (19,214,148 B) and 4.0.19 (19,392,198 B), node smoke byte-identical to the native library (16/16); the 3.1.38 archive (rebuilt with `-DUCaseMap=UMecariUCaseMap`) is ✅ linked into Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds and run in headless Chrome 159 on macOS; 4.0.19 archive not linked by Unity yet ([WEBGL.md](WEBGL.md), §11) |
 
-GitHub Actions (Native Build, Native Mobile, Compatibility) has not completed a run for these
-labels yet. <!-- TODO(verify): CI run URLs per label. -->
+GitHub Actions Native Build ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), commit `6f04201`, pin `09bec65`) built and verified
+linux-x86_64, linux-aarch64, windows-x64 and macos-x86_64 (5,399,072 B): 12 exports, dependency
+check, and `scripts/compat/smoke.py` with the real `prons_pitch` model (`今日はいい天気ですね。` →
+`きょー わ いー てんき です ね`). macos-arm64 was built in that run too; its Verify job and
+`macos-universal` passed in the previous run on the same pin
+([run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974)). The Linux
+libraries additionally export `__start_pb_defaults` / `__stop_pb_defaults` (section symbols that
+lld synthesizes for protobuf's `pb_defaults` section, outside the version script); CI tolerates
+them with a warning. The fix (`-Wl,-z,start-stop-visibility=hidden`) was proposed to and accepted
+by pymecari and arrives with the next pin bump (see `docs/design/UPSTREAM_PROPOSALS.md`).
+These are builds and C-level smoke tests only: no Unity Editor or player has run on Windows or
+Linux yet (🚧). <!-- TODO(verify): Unity Editor / players on Windows and Linux. -->
 
 The official CLI `//mecari:mecari_analyze_main` does **not** build on macOS (gloop fibers); the
 comparison with the official CLI therefore runs on Linux (`.github/workflows/compatibility.yml`).

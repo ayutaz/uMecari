@@ -297,17 +297,18 @@ and WebGL player as noted below.
 |---|---|---|
 | macOS Apple silicon | `libmecari_capi.dylib` (universal) | ✅ Native build + smoke; Unity Editor (Mono) on 6000.0.87f1 and 6000.3.19f1: EditMode 4/4, PlayMode 34/34 incl. real native inference; standalone player (Mono) smoke with real inference on both versions. 🚧 macOS IL2CPP player not run |
 | macOS Intel | `libmecari_capi.dylib` (universal) | ✅ Native build + smoke under Rosetta; Unity 6000.0.87f1 universal Mono player smoke with real inference as x86_64 under Rosetta. 🚧 Unity Editor not run as x86_64; no Intel Mac run |
-| Windows x64 / arm64 | `mecari_capi.dll` | 🚧 Native library not built yet |
-| Linux x86_64 | `libmecari_capi.so` | 🚧 Native library not built yet |
-| Linux aarch64 | `libmecari_capi.so` | ✅ Native build (Docker, previous pin `e574794`) + smoke and comparison with the official CLI. ⏳ Unity not run |
+| Windows x64 / arm64 | `mecari_capi.dll` | ✅ Native build + real-model smoke (Python ctypes) on GitHub Actions, pin `09bec65` (x64: clang-cl, static CRT, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980); arm64: opt-in, [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)). 🚧 Unity Editor and players not run |
+| Linux x86_64 | `libmecari_capi.so` | ✅ Native build (`manylinux_2_28`, GLIBC ≤ 2.27) + real-model smoke + `UMecari.Core` .NET tests against it on GitHub Actions, pin `09bec65` ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), [.NET Tests](https://github.com/ayutaz/uMecari/actions/runs/49497091090)). 🚧 Unity Editor and players not run |
+| Linux aarch64 | `libmecari_capi.so` | ✅ Native build + real-model smoke on GitHub Actions, pin `09bec65` ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)); earlier local Docker build (previous pin `e574794`) + comparison with the official CLI. ⏳ Unity not run |
 | Android arm64-v8a | `libmecari_capi.so` | ✅ Native build + emulator smoke; **IL2CPP** player ✅ on an arm64 emulator (API 36, 4 KB pages). 🚧 No physical device, no 16 KB-page device ([MOBILE.md](https://github.com/ayutaz/uMecari/blob/main/docs/MOBILE.md)) |
 | iOS | static library / xcframework (`__Internal`); simulator library needs PluginImporter CPU `ARM64Simulator` | ✅ Native build + Simulator smoke; **IL2CPP** player ✅ in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64). 🚧 No device run ([MOBILE.md](https://github.com/ayutaz/uMecari/blob/main/docs/MOBILE.md)) |
 | WebGL | `MecariWebGLBackend` + static wasm archive | ✅ Archive built (upstream emsdk 3.1.38 and 4.0.19), node smoke byte-identical to native (16/16); Unity WebGL player (IL2CPP, no threads) built with 6000.0.87f1 and 6000.3.19f1 and run in headless Chrome 159 on macOS from a local server: real inference, model from StreamingAssets, output identical to the golden data. 🚧 Other browsers, real devices, model download on WebGL, Unity 6000.5 (Emscripten 4) ([WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)) |
 
 IL2CPP overall is 🚧: it is verified only in the iOS Simulator, on an Android arm64 emulator and in WebGL players
-in headless Chrome. Desktop IL2CPP players, non-WebGL IL2CPP and mobile players on Unity 6000.0.x, physical devices and the
-Unity CI workflows (which need Unity license secrets that are not configured yet) have not been verified.
-<!-- TODO(verify): Linux x86_64 / Windows native builds, desktop IL2CPP players, non-WebGL IL2CPP / mobile on Unity 6000.0.x, Unity CI workflows, physical-device runs, 16 KB-page Android device, WebGL in other browsers / on devices. -->
+in headless Chrome. On Linux and Windows only the native library has run (GitHub Actions); no Unity Editor or
+player. Desktop IL2CPP players, non-WebGL IL2CPP and mobile players on Unity 6000.0.x, physical devices and the
+Unity Editor CI workflows (manual-only; no Unity license secret is configured) have not been verified.
+<!-- TODO(verify): Unity Editor / players on Linux and Windows, desktop IL2CPP players, non-WebGL IL2CPP / mobile on Unity 6000.0.x, Unity Editor CI workflows, physical-device runs, 16 KB-page Android device, WebGL in other browsers / on devices. -->
 Please report results in the issue tracker.
 
 ## Model cache location

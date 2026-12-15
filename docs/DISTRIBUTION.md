@@ -14,14 +14,19 @@ listed as proposals for pymecari in [design/UPSTREAM_PROPOSALS.md](design/UPSTRE
 are deleted once pymecari ships an equivalent. Distributed binaries therefore always come from the
 pinned pymecari commit plus, at most, those listed patches.
 
-Measured library sizes (local builds on macOS 26.2, Apple M4 Max, 2026-12-15, pymecari-built library):
+Measured library sizes (2026-12-15, pymecari-built library; local builds on macOS 26.2, Apple M4 Max,
+unless the notes name a GitHub Actions run):
 
 | Library | Size (bytes) | Notes |
 |---|---:|---|
 | macOS arm64 `libmecari_capi.dylib` | 5,208,248 | pin 09bec65 |
 | macOS x86_64 `libmecari_capi.dylib` | 5,413,984 | pin 09bec65 |
 | macOS universal (lipo) `libmecari_capi.dylib` | 10,631,352 | pin 09bec65; this is what the package ships for macOS |
-| Linux aarch64 `libmecari_capi.so` | 5,990,992 | manylinux_2_28 Docker container, **old pin e5747941**; not shipped in the package |
+| macOS arm64 / x86_64 / universal, CI | 5,176,824 / 5,399,072 / 10,599,928 | pin 09bec65, GitHub Actions Native Build ([run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974) for arm64 and universal, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980) for x86_64) |
+| Linux x86_64 `libmecari_capi.so` | 5,818,264 | pin 09bec65, GitHub Actions Native Build ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)), manylinux_2_28; max `GLIBC_2.27`, `GLIBCXX_3.4.21` |
+| Linux aarch64 `libmecari_capi.so` | 5,990,992 | pin 09bec65, GitHub Actions Native Build ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)), manylinux_2_28 (same size as the earlier local Docker build on the old pin e5747941); not shipped in the package |
+| Windows x64 `mecari_capi.dll` | 4,760,576 | pin 09bec65, GitHub Actions Native Build ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)), clang-cl, static CRT |
+| Windows arm64 `mecari_capi.dll` | 4,412,416 | pin 09bec65, GitHub Actions Native Build, opt-in label ([run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)); not staged by `release.yml` |
 | Android arm64-v8a `libmecari_capi.so` (stripped) | 4,117,216 | NDK 28.2, API 24 |
 | iOS device `libmecari_capi.a` | 19,691,136 | static archive |
 | iOS Simulator `libmecari_capi.a` | 19,721,768 | static archive |
@@ -29,7 +34,6 @@ Measured library sizes (local builds on macOS 26.2, Apple M4 Max, 2026-12-15, py
 
 Static archives (iOS, WebGL) are linked into the player, so their file size is not the size added
 to an app.
-<!-- TODO(verify): library size for linux-x86_64, windows-x64 and windows-arm64 (not built locally; CI Native Build not yet green) -->
 
 Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 
@@ -167,24 +171,32 @@ ios-simulator-arm64` (`INSTALL_LABELS`, installed with `scripts/install_native.s
 `macos-universal` artifact is produced by the `macos-universal` job of `native-build.yml`, which
 runs `lipo -create` on the arm64 and x86_64 slices, checks that exactly those two slices are present
 and smoke-tests the arm64 slice. It goes to `Plugins/macOS/libmecari_capi.dylib`. The same `lipo`
-step was done locally (✅ 2026-12-15; x86_64 slice smoke-tested under Rosetta), but the CI job has not
-run yet (🚧).
-<!-- TODO(verify): macos-universal job result (run URL) and lipo -info of the released dylib -->
+step was done locally (✅ 2026-12-15; x86_64 slice smoke-tested under Rosetta), and the CI job passed
+on pin `09bec65` (✅ [run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974): slices `x86_64 arm64`, 10,599,928 bytes, smoke OK). No release has been
+built from it yet (🚧).
+<!-- TODO(verify): lipo -info of the released dylib -->
 
 **Android and iOS are part of the release.** `release.yml` calls `native-mobile.yml` and stages
 `Plugins/Android/arm64-v8a/libmecari_capi.so`, the iOS device library (`Plugins/iOS/`, CPU `ARM64`)
 and the iOS Simulator library (`Plugins/iOS/Simulator/`, CPU `ARM64Simulator`) next to the desktop
 plugins ([MOBILE.md](MOBILE.md)). The local dry run above already contained these plugins. Unity 6000.3.19f1
 IL2CPP players ran in the iOS Simulator and on an Android arm64 emulator (API 36); no physical device
-has been tested. On GitHub, neither `native-mobile.yml` nor the release has completed a run yet (🚧).
-<!-- TODO(verify): native-mobile.yml and release.yml run URLs with the mobile artifacts staged -->
+has been tested. On GitHub, `native-mobile.yml` is green ([run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087), jobs
+`iOS arm64 (device + simulator)` and `Android arm64-v8a`); the release has not run yet (🚧).
+<!-- TODO(verify): release.yml run URL with the mobile artifacts staged -->
 
-Desktop CI status: `linux-x86_64`, `windows-x64` and `windows-arm64` have not been built locally, and
-GitHub Actions Native Build is not green yet (🚧).
-<!-- TODO(verify): native-build.yml run URL with linux-x86_64 and windows-x64 built and smoke-tested -->
+Desktop CI status: `linux-x86_64`, `windows-x64` and `windows-arm64` have not been built locally.
+✅ GitHub Actions Native Build built and verified them on pin `09bec65` (2026-12-15; 12 exports,
+dependency check, `scripts/compat/smoke.py` with the real `prons_pitch` model): linux-x86_64,
+linux-aarch64 and windows-x64 in [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), windows-arm64 (opt-in) in [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593); sizes in the table above.
+The Linux libraries also export the lld section symbols `__start_pb_defaults` /
+`__stop_pb_defaults`, which CI tolerates with a warning until the pin bump that brings pymecari's
+fix (`-Wl,-z,start-stop-visibility=hidden`; see `docs/design/UPSTREAM_PROPOSALS.md`). No Unity
+Editor or player has loaded the Linux or Windows plugin yet (🚧).
+<!-- TODO(verify): Unity Editor / player on Windows and Linux with the CI-built plugins -->
 
-`linux-aarch64` is built by `native-build.yml` (and was built locally in a manylinux_2_28 Docker
-container on the old pin) but has no Plugins folder (`install_native.sh` has no label for it).
+`linux-aarch64` is built by `native-build.yml` (✅ on pin `09bec65`; earlier also built locally in a
+manylinux_2_28 Docker container on the old pin) but has no Plugins folder (`install_native.sh` has no label for it).
 `windows-arm64` is opt-in in `native-build.yml` and not staged. WebGL is not staged by `release.yml`
 yet (🚧): its static archive was verified in node, and Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds
 with the locally built 3.1.38 archive ran in headless Chrome on macOS ([WEBGL.md](WEBGL.md)), but CI

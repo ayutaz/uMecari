@@ -24,13 +24,13 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (native layer, export lists),
 
 | Label | Library | Native build | Smoke test with real model | Notes |
 |---|---|---|---|---|
-| `macos-arm64` | `libmecari_capi.dylib` | ✅ local | ✅ local | 5,208,248 bytes, exactly 12 exports, minimum macOS 11.0. Golden data for 4 models × 359 sentences generated with it. <!-- TODO(verify): native-build.yml CI result (run URL) --> |
-| `macos-x86_64` | `libmecari_capi.dylib` | ✅ local | ✅ local (Rosetta) | 5,413,984 bytes. Built on the arm64 host; smoke test run under Rosetta. <!-- TODO(verify): CI result for macos-x86_64 (run URL) --> |
-| `macos-universal` | `libmecari_capi.dylib` | ✅ local (`lipo`) | — | 10,631,352 bytes; arm64 + x86_64 slices combined with `lipo -create` and installed into `Runtime/Plugins/macOS` (section 6). |
-| `linux-x86_64` | `libmecari_capi.so` | 🚧 CI | 🚧 CI | manylinux_2_28 container (glibc 2.28 baseline). Not built locally. <!-- TODO(verify): CI result for linux-x86_64 (run URL) --> |
-| `linux-aarch64` | `libmecari_capi.so` | ✅ local (Docker, **previous pin** `e574794`) | ✅ local (Docker) | `manylinux_2_28_aarch64` container on the Mac (section 3.1): 5,990,992 bytes, highest required `GLIBC_2.27`, `GLIBCXX_3.4.21`, `CXXABI_1.3.11`, 12 `mecari_*` exports; the official CLI built too. Not yet rebuilt on the current pin. No Unity plugin folder for it. <!-- TODO(verify): linux-aarch64 on pin 09bec65; CI result (run URL) --> |
-| `windows-x64` | `mecari_capi.dll` | 🚧 CI | 🚧 CI | clang-cl. Not built locally. <!-- TODO(verify): CI result for windows-x64 (run URL) --> |
-| `windows-arm64` | `mecari_capi.dll` | 🚧 CI (opt-in) | 🚧 CI (opt-in) | `--extra-config windows_arm64`; in `native-build.yml` only when requested by name (runner `windows-11-arm`), not part of `all`. Not built locally. <!-- TODO(verify): CI result for windows-arm64 (run URL) --> |
+| `macos-arm64` | `libmecari_capi.dylib` | ✅ local | ✅ local | 5,208,248 bytes, exactly 12 exports, minimum macOS 11.0. Golden data for 4 models × 359 sentences generated with it. CI ✅ ([run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974)): 5,176,824 bytes, minos 11.0, 12 exports, smoke OK. |
+| `macos-x86_64` | `libmecari_capi.dylib` | ✅ local; ✅ CI | ✅ local (Rosetta); ✅ CI | 5,413,984 bytes. Built on the arm64 host; smoke test run under Rosetta. CI ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)): 5,399,072 bytes, 12 exports, smoke OK. |
+| `macos-universal` | `libmecari_capi.dylib` | ✅ local (`lipo`); ✅ CI | — local; ✅ CI | 10,631,352 bytes; arm64 + x86_64 slices combined with `lipo -create` and installed into `Runtime/Plugins/macOS` (section 6). CI `macos-universal` job ([run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974)): 10,599,928 bytes, smoke OK. |
+| `linux-x86_64` | `libmecari_capi.so` | ✅ CI | ✅ CI | manylinux_2_28 container (glibc 2.28 baseline), [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980): 5,818,264 bytes, highest required `GLIBC_2.27`, `GLIBCXX_3.4.21`, 12 `mecari_*` exports plus the lld section symbols `__start_pb_defaults` / `__stop_pb_defaults` (tolerated with a warning; fix accepted in pymecari, pending a pin bump, see `docs/design/UPSTREAM_PROPOSALS.md`). Not built locally. |
+| `linux-aarch64` | `libmecari_capi.so` | ✅ CI; ✅ local (Docker, **previous pin** `e574794`) | ✅ CI; ✅ local (Docker) | CI ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), manylinux_2_28): 5,990,992 bytes, highest required `GLIBC_2.27`, `GLIBCXX_3.4.21`, 12 `mecari_*` exports plus `__start_pb_defaults` / `__stop_pb_defaults` (as linux-x86_64). Earlier local build in a `manylinux_2_28_aarch64` container on the Mac (section 3.1, previous pin): same size, `CXXABI_1.3.11`; the official CLI built too. No Unity plugin folder for it. |
+| `windows-x64` | `mecari_capi.dll` | ✅ CI | ✅ CI | clang-cl, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980): 4,760,576 bytes, exactly 12 exports, depends only on `KERNEL32`, `ADVAPI32` and `dbghelp` (static CRT `/MT`). Not built locally. |
+| `windows-arm64` | `mecari_capi.dll` | ✅ CI (opt-in) | ✅ CI (opt-in) | `--extra-config windows_arm64`; in `native-build.yml` only when requested by name (runner `windows-11-arm`), not part of `all`. [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593): 4,412,416 bytes, exactly 12 exports, depends on `KERNEL32` and `dbghelp`. Not built locally. |
 | Android `arm64-v8a` | `libmecari_capi.so` | ✅ local | ✅ local (emulator) | 4,117,216 bytes (stripped), NDK 28.2, API 24, 16 KB `LOAD` alignment, 12 exports, `NEEDED` = `liblog` / `libc` / `libm` / `libdl`. Unity IL2CPP player ✅ on an arm64 emulator (API 36, 4 KB pages). No 16 KB-page device, no physical device. Section 3.3 and [MOBILE.md](MOBILE.md). <!-- TODO(verify): native-mobile.yml CI result; 16 KB-page device; physical-device run --> |
 | iOS | static library (`__Internal`) | ✅ local | ✅ local (Simulator) | Device `.a` 19,691,136 bytes, simulator `.a` 19,721,768 bytes, plus an xcframework. Unity IL2CPP player ✅ in the iOS Simulator (iPhone 17 Pro, iOS 26.0). No device run. Section 3.3 and [MOBILE.md](MOBILE.md). <!-- TODO(verify): native-mobile.yml CI result; device run --> |
 | WebGL | `libmecari_capi_webgl.a` (wasm32 static archive) | ✅ local (Emscripten 3.1.38: 19,214,148 bytes; 4.0.19: 19,392,198 bytes) | ✅ local (node; Unity WebGL player in headless Chrome 159) | Static archive linked into the Unity player (`native/webgl/`, `MecariWebGLBackend`). A node smoke test is byte-identical to the native library (16/16: 4 models × 4 sentences). The 3.1.38 archive is linked into Unity 6000.0.87f1 and 6000.3.19f1 WebGL builds that ran real inference in headless Chrome 159 on macOS (local server); the 4.0.19 archive has not been linked by Unity (6000.5+ not run). Section 3.4 and [WEBGL.md](WEBGL.md). <!-- TODO(verify): Unity 6000.5+ (em4) WebGL build; other browsers; native-webgl.yml CI result --> |
@@ -40,8 +40,14 @@ Local results above: 2026-12-15, macOS 26.2, Apple M4 Max, pymecari `09bec65` (g
 libraries were rebuilt after the pin bump with identical results (size, exports, smoke test); the
 iOS, Android and WebGL figures are from the current pin; the golden data is byte-identical
 between the two pins. `linux-x86_64`, `windows-x64` and
-`windows-arm64` have not been built locally; the GitHub Actions *Native Build* workflow has not
-completed yet (runner queue). <!-- TODO(verify): Native Build CI run URL per platform -->
+`windows-arm64` have not been built locally. CI results: GitHub Actions *Native Build* on GitHub-hosted
+runners, pin `09bec65`, 2026-12-15 — [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980) (commit `6f04201`) for linux-x86_64, linux-aarch64,
+windows-x64 and macos-x86_64; [run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974) (same pin) for the macos-arm64 Verify job and
+`macos-universal`; [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593) for the opt-in windows-arm64. Each Verify job checked the exports and
+dependencies and ran `scripts/compat/smoke.py` with the real `prons_pitch` model
+(`今日はいい天気ですね。` → `きょー わ いー てんき です ね`); every library reported
+`"icu_data":"embedded"`. These are library builds and C-level smoke tests only: no Unity Editor or
+player has run on Windows or Linux (🚧). <!-- TODO(verify): Unity Editor / players on Windows and Linux -->
 
 The official Mecari CLI (`//mecari:mecari_analyze_main`) does **not** build on macOS (its
 `gloop` fiber library). It builds on Linux: locally in the `manylinux_2_28_aarch64` Docker
@@ -172,7 +178,13 @@ Verified locally (2026-12-15, Docker `manylinux_2_28_aarch64` container on the m
 clang 22.1.8 + gcc-toolset-15 libstdc++, **previous pin `e574794`**): `libmecari_capi.so`
 5,990,992 bytes, highest `GLIBC_2.27`, `GLIBCXX_3.4.21`, `CXXABI_1.3.11`, 12 `mecari_*` exports,
 smoke test OK; the official CLI built as well. `linux-x86_64` has not been built locally.
-<!-- TODO(verify): linux-aarch64 and linux-x86_64 on pin 09bec65 (local Docker or CI run URL) -->
+On pin `09bec65` both Linux labels were built and verified by GitHub Actions *Native Build*
+([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)): linux-x86_64 5,818,264 bytes and linux-aarch64 5,990,992 bytes, both at most `GLIBC_2.27`
+and `GLIBCXX_3.4.21`, real-model smoke OK. Both also export `__start_pb_defaults` /
+`__stop_pb_defaults`, section symbols that lld synthesizes for protobuf's `pb_defaults` section
+outside the version script; the export checks tolerate them with a warning until pymecari links
+with `-Wl,-z,start-stop-visibility=hidden` (accepted upstream, pending a pin bump; see
+`docs/design/UPSTREAM_PROPOSALS.md`).
 <!-- TODO(verify): the exact local Docker command lines above were reconstructed from the CI action; re-run them verbatim -->
 
 ### 3.2 Windows
@@ -190,8 +202,12 @@ smoke test OK; the official CLI built as well. `linux-x86_64` has not been built
 - The DLL exports exactly the 12 functions (`.def`) and links the static MSVC runtime (`/MT`),
   both from pymecari at the current pin.
 
-Neither Windows label has been built locally or completed in CI yet.
-<!-- TODO(verify): windows-x64 / windows-arm64 build, exports (dumpbin) and smoke test -->
+Neither Windows label has been built locally. ✅ Both were built and verified by GitHub Actions
+*Native Build* on pin `09bec65` (2026-12-15): windows-x64 ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)) `mecari_capi.dll` 4,760,576 bytes,
+dependencies `KERNEL32`, `ADVAPI32`, `dbghelp`; windows-arm64 ([run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593), `windows-11-arm`) 4,412,416
+bytes, dependencies `KERNEL32`, `dbghelp`. Both export exactly the 12 functions (`dumpbin`) and
+passed the real-model smoke test. No Unity Editor or player has run on Windows yet (🚧).
+<!-- TODO(verify): local Windows build (Git Bash); Unity Editor / player on Windows -->
 
 ### 3.3 iOS and Android
 
@@ -281,7 +297,9 @@ The script:
 
 - checks that the library exports **exactly** the 12 ABI v1 functions listed in
   `native/capi/exported_symbols.txt` (macOS: `nm -gU`; Linux: `nm -D`; Windows: `llvm-objdump` /
-  `objdump -p`); missing or unexpected exports fail,
+  `objdump -p`); missing or unexpected exports fail. On Linux, `_init` / `_fini` and the lld
+  section symbols `__start_pb_defaults` / `__stop_pb_defaults` are tolerated with a warning (same
+  rule as `native-build.yml`; upstream fix pending a pin bump),
 - prints the dependencies (`otool -L`, `ldd`) and, on Linux, the highest required `GLIBC_` /
   `GLIBCXX_` symbol versions; on macOS the `LC_BUILD_VERSION` (minimum OS),
 - runs `python3 -I scripts/compat/smoke.py <library> <model> [text]` (ctypes, any OS; `PYTHON`
@@ -331,9 +349,9 @@ bash scripts/install_native.sh macos-universal build/native/macos-universal
 
 This was done locally (✅ 2026-12-15, macOS arm64 host; the x86_64 slice was smoke-tested under
 Rosetta; universal file 10,631,352 bytes). In CI the `macos-universal` job of `native-build.yml`
-does the same when both macOS labels are built, and `release.yml` installs that artifact (🚧 not
-completed on GitHub yet).
-<!-- TODO(verify): macos-universal CI job result (run URL) -->
+does the same when both macOS labels are built (✅ [run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974), pin `09bec65`: 10,599,928 bytes, smoke
+OK), and `release.yml` installs that artifact (🚧 `release.yml` not run on GitHub yet).
+<!-- TODO(verify): release.yml run -->
 
 `Runtime/Plugins/**` is gitignored on `develop`; binaries are added only by release builds
 (see [DISTRIBUTION.md](DISTRIBUTION.md)). After installing, restart the Unity Editor if it had
@@ -362,8 +380,9 @@ not build on macOS). ✅ Local run (Docker `manylinux_2_28_aarch64` on the Mac,
 (newline / empty), pron / accent nucleus / phrase boundary / normalized text 379/379,
 tokenization 379/379 with 2 tolerated normalization merges (`㈱`: the CLI prints 3 lines for
 `(株)`, the C ABI returns one token with 3 pron parts); exact tokenization 377/379. CI:
-`.github/workflows/compatibility.yml` (not completed on GitHub yet).
-<!-- TODO(verify): compatibility.yml CI run URL -->
+`.github/workflows/compatibility.yml` ✅ (Linux x86_64, manylinux_2_28, pin `09bec65`, commit
+`e0179eb`, 2026-12-15, [run 49474627027](https://github.com/ayutaz/uMecari/actions/runs/49474627027)):
+the same numbers for all 4 models (0 differences, 2 tolerated).
 
 ---
 
@@ -400,8 +419,13 @@ Results:
 - ✅ Local (2026-12-15, macOS 26.2 arm64, net8.0, real library + all models): 1980 tests, 1978
   passed, 2 skipped (the opt-in real download test; the missing-library test, which is skipped
   when `UMECARI_NATIVE_LIB` is set), 0 failed.
-- ✅ GitHub Actions ".NET Tests" (`ubuntu-24.04`) and the `dotnet format` job succeeded once, on
-  an earlier commit (`4ea2797`). <!-- TODO(verify): .NET Tests CI on the current commit -->
+- ✅ GitHub Actions ".NET Tests" on commit `6f04201` (2026-12-15,
+  [run 49497091090](https://github.com/ayutaz/uMecari/actions/runs/49497091090)): all jobs green —
+  `dotnet format`, AOT analyzers, `Test (ubuntu-24.04)` (1981 tests, 1934 passed, 47 skipped, 0
+  failed; no native library in that job) and **Native-backed tests (linux-x86_64)**: the same tests against
+  the CI-built linux-x86_64 library with the real models (1981 tests, 1979 passed, 2 skipped, 0
+  failed). The Windows / macOS matrix (on `main` and manual runs) has not run yet.
+  <!-- TODO(verify): .NET Tests Windows / macOS matrix and macos-arm64 native-backed job -->
 
 ---
 

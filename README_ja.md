@@ -78,7 +78,7 @@ Mecari は品詞や原形を出力しません。そのため uMecari にも、�
 - ✅ **Linux aarch64**：Mac 上の Docker（`manylinux_2_28_aarch64` コンテナ、clang 22.1.8 と gcc-toolset-15 の libstdc++、
   C++ ランタイムは静的リンク）で、**ひとつ前の**固定コミット `e574794` からビルドしました（C ABI のヘッダは同一です）。
   `libmecari_capi.so` は 5,990,992 バイト、12 関数を公開、必要なのは GLIBC 2.27 / GLIBCXX 3.4.21 で、smoke テストも通りました。
-  `09bec65` ではまだビルドし直していません。
+  `09bec65` では GitHub Actions でビルドし直しました（下を参照）。ローカルではまだビルドし直していません。
 - ✅ **Android arm64-v8a**：`.so` は 4,117,216 バイト（strip 済み。NDK 28.2、API 24、LOAD セグメントは 16 KB 境界、12 関数を公開）で、
   エミュレータで smoke テストが通りました。**iOS**：実機用とシミュレータ用の静的ライブラリ、xcframework をビルドし、
   iOS シミュレータで C の smoke テストが通りました。[docs/MOBILE.md](docs/MOBILE.md) を見てください。
@@ -86,8 +86,22 @@ Mecari は品詞や原形を出力しません。そのため uMecari にも、�
   （6000.0.87f1 と 6000.3.19f1 が同梱する Emscripten は 3.1.39-git（上流 `a2ee372`、Unity 版の clang 17）ですが、3.1.38 のアーカイブで
   問題なくリンクできます）。node でのテストでは、出力がネイティブ版とバイト単位で一致しました（16/16：4 モデル × 4 文）。
   Unity の WebGL プレイヤーは、下の「プレイヤー」と [docs/WEBGL.md](docs/WEBGL.md) を見てください。
-- 🚧 **Linux x86_64、Windows x64、Windows arm64**：まだビルドしていません。GitHub Actions の *Native Build* ワークフローも、
-  まだ成功までたどり着いていません。
+- ✅ **GitHub Actions の *Native Build***（GitHub ホストのランナー、固定コミット `09bec65`、2026-12-15、
+  [実行 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)、コミット `6f04201`）：ビルドと検証が通りました。
+  検証の内容は、ABI v1 の 12 関数だけを公開していること、依存ライブラリの確認、実モデルでの smoke テスト
+  （`scripts/compat/smoke.py`、ctypes、`prons_pitch`：今日はいい天気ですね → きょー わ いー てんき です ね）です。
+  - **Linux x86_64** と **Linux aarch64**（`manylinux_2_28`）：`libmecari_capi.so` は 5,818,264 バイト / 5,990,992 バイト、
+    必要なのは最大で GLIBC_2.27 / GLIBCXX_3.4.21 です。
+  - **Windows x64**（clang-cl）：`mecari_capi.dll` は 4,760,576 バイト、依存は KERNEL32、ADVAPI32、dbghelp だけです（CRT は静的リンク）。
+  - **Windows arm64**（opt-in のラベル、[実行 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)）：
+    `mecari_capi.dll` は 4,412,416 バイト、依存は KERNEL32 と dbghelp です。
+  - **macOS x86_64**：5,399,072 バイト。`macos-arm64` も同じ実行でビルドしました。その検証と universal 版は、同じ固定コミットの
+    [実行 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974) で通っています。
+  - Linux 版のライブラリは、`__start_pb_defaults` / `__stop_pb_defaults`（lld のセクション用シンボル）も公開しています。CI では
+    警告にとどめています。修正（`-Wl,-z,start-stop-visibility=hidden`）は pymecari に受け入れられており、固定コミットの更新待ちです。
+
+  Linux と Windows で動かしたのはネイティブライブラリだけです（Python の ctypes での smoke テストと、Linux x86_64 での .NET テスト）。
+  Unity エディタやプレイヤーは動かしていません。
 
 **正しさ**
 
@@ -106,7 +120,9 @@ Mecari は品詞や原形を出力しません。そのため uMecari にも、�
 
 - ✅ **.NET**（net8.0、実ライブラリとモデルを使用、macOS arm64）：1,980 件中 1,978 件が成功、2 件スキップ
   （opt-in の実ダウンロードのテストと、`UMECARI_NATIVE_LIB` を指定したときのライブラリ欠落のテスト）、失敗 0。
-  GitHub Actions の *.NET Tests*（ubuntu-24.04）と `dotnet format` は、一度成功しています（コミット `4ea2797`）。
+- ✅ **GitHub Actions の *.NET Tests***（[実行 49497091090](https://github.com/ayutaz/uMecari/actions/runs/49497091090)、
+  コミット `6f04201`）：すべてのジョブが成功しました。*Native-backed tests (linux-x86_64)* も含みます。これは、CI でビルドした
+  Linux x86_64 のライブラリと実モデルを使って、`UMecari.Core` の NUnit テストを動かすジョブです。
 - ✅ **Unity 6000.3.19f1 エディタ**（macOS arm64、Mono）：EditMode 4/4、PlayMode 34/34（実際のネイティブ推論を含む）、スキップ 0。
   コードを含むサンプル 5 つは、エラーも警告もなくコンパイルできます（実行はまだです）。
 - ✅ **Unity 6000.0.87f1 エディタ**（macOS arm64、Mono）：コンパイルはエラー 0・警告 0（プロジェクト、テスト、サンプル 5 つ。
@@ -141,12 +157,12 @@ CI 上の Unity ワークフロー（[CI](#ci) を参照）、OpenJTalk のフ�
 
 | プラットフォーム | ネイティブのビルド | ネイティブの smoke / 実推論 | Unity エディタ | プレイヤー（Mono） | プレイヤー（IL2CPP） |
 |---|---|---|---|---|---|
-| macOS arm64 | ✅ ローカル | ✅ | ✅ 6000.0.87f1、6000.3.19f1 | ✅ 6000.0.87f1、6000.3.19f1 | 🚧 未実行 |
-| macOS x86_64 / universal | ✅ ローカル | ✅ x86_64 は Rosetta で | 🚧 | ✅ 6000.0.87f1 の universal プレイヤー、x86_64 は Rosetta で | 🚧 |
-| Linux aarch64 | ✅ ローカル、Docker（ひとつ前の固定コミット `e574794`） | ✅ smoke と CLI との比較 | ⏳ | ⏳ | ⏳ |
-| Linux x86_64 | 🚧 未ビルド | 🚧 | 🚧 | 🚧 | 🚧 |
-| Windows x64 | 🚧 未ビルド | 🚧 | 🚧 | 🚧 | 🚧 |
-| Windows arm64 | 🚧 未ビルド | ⏳ | ⏳ | ⏳ | ⏳ |
+| macOS arm64 | ✅ ローカル、GitHub Actions | ✅ | ✅ 6000.0.87f1、6000.3.19f1 | ✅ 6000.0.87f1、6000.3.19f1 | 🚧 未実行 |
+| macOS x86_64 / universal | ✅ ローカル、GitHub Actions | ✅ x86_64 は Rosetta で | 🚧 | ✅ 6000.0.87f1 の universal プレイヤー、x86_64 は Rosetta で | 🚧 |
+| Linux aarch64 | ✅ GitHub Actions（`09bec65`）、ローカルの Docker（ひとつ前の固定コミット `e574794`） | ✅ smoke（CI とローカル）、CLI との比較（ローカル） | ⏳ | ⏳ | ⏳ |
+| Linux x86_64 | ✅ GitHub Actions（`09bec65`） | ✅ smoke と .NET テスト（CI） | 🚧 | 🚧 | 🚧 |
+| Windows x64 | ✅ GitHub Actions（`09bec65`、clang-cl） | ✅ smoke（CI） | 🚧 | 🚧 | 🚧 |
+| Windows arm64 | ✅ GitHub Actions（`09bec65`、opt-in） | ✅ smoke（CI） | ⏳ | ⏳ | ⏳ |
 | Android arm64-v8a | ✅ ローカル | ✅ エミュレータ | – | 🚧 | ✅ エミュレータ（API 36、4 KB ページ） |
 | iOS（静的ライブラリ） | ✅ ローカル | ✅ シミュレータ | – | – | ✅ シミュレータ（iOS 26.0） |
 | WebGL（wasm の静的アーカイブ） | ✅ ローカル（emsdk 3.1.38 / 4.0.19） | ✅ node、✅ headless Chrome 159（macOS） | – | – | ✅ 6000.0.87f1、6000.3.19f1 を headless Chrome で。🚧 ほかのブラウザ、実機、6000.5 |
@@ -154,8 +170,8 @@ CI 上の Unity ワークフロー（[CI](#ci) を参照）、OpenJTalk のフ�
 OS ごとのビルド手順は [docs/BUILDING.md](docs/BUILDING.md)、Android / iOS は [docs/MOBILE.md](docs/MOBILE.md)、
 WebGL は [docs/WEBGL.md](docs/WEBGL.md)、今後の予定は [docs/ROADMAP.md](docs/ROADMAP.md) にあります（いずれも英語）。
 
-<!-- TODO(verify): Native Build / Compatibility / Native Mobile の CI 実行 URL と結果。Linux x86_64 と Windows x64 / arm64 のビルド。Linux aarch64 を 09bec65 でビルドし直す。 -->
-<!-- TODO(verify): Linux・Windows・macOS x86_64 での Unity エディタとプレイヤー。macOS / Windows / Linux のスタンドアロン IL2CPP プレイヤー。 -->
+<!-- TODO(verify): macos-arm64 の検証と universal 版を、ほかのターゲットと同じ Native Build の実行で通す。pymecari の固定コミットを更新したあと、Linux 版から pb_defaults のセクション用シンボルが消えたことを確かめる。 -->
+<!-- TODO(verify): Linux x86_64 / aarch64、Windows x64 / arm64、macOS x86_64 での Unity エディタとプレイヤー（Mono、IL2CPP）。macOS / Windows / Linux のスタンドアロン IL2CPP プレイヤー。 -->
 <!-- TODO(verify): ほかのブラウザ・実機での WebGL、WebGL でのモデルのダウンロード、Unity 6000.5（Emscripten 4）での WebGL ビルド。iOS / Android の実機での実行（16 KB ページの Android 端末を含む）。 -->
 
 ### CI
@@ -165,8 +181,16 @@ Unity Compile、ネイティブビルド）。Unity エディタを使うワー�
 **手動実行専用**です。Unity エディタはどのランナーでもライセンスの有効化なしには起動できないため、ライセンス用の
 シークレットを設定したうえで手動で動かします。シークレットが無いと失敗します（黙って成功にはなりません）。
 Unity 側の確認は、リリースのたびにローカルで行います（[docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)）。
-*Native Build*、*Compatibility*、*Native Mobile* も、GitHub 上ではまだ完了していません。[docs/CI_SETUP.md](docs/CI_SETUP.md) を見てください。
-<!-- TODO(verify): CI が成功したら、その実行へのリンクを載せる。 -->
+Unity のライセンス用シークレットは設定していない（メンテナの判断です）ため、Unity エディタを使うワークフローは GitHub 上で一度も動いていません。
+
+GitHub ホストのランナーで成功したもの（2026-12-15、固定コミット `09bec65`）：
+[*Native Build*](https://github.com/ayutaz/uMecari/actions/runs/49497090980)（Linux x86_64 / aarch64、Windows x64、macOS。
+Windows arm64 は [opt-in の実行](https://github.com/ayutaz/uMecari/actions/runs/49480540593)）、
+[*.NET Tests*](https://github.com/ayutaz/uMecari/actions/runs/49497091090)（Linux x86_64 で実ネイティブライブラリを使うジョブを含む）、
+[*Unity Compile*](https://github.com/ayutaz/uMecari/actions/runs/49497091001)（ライセンス不要）、
+[*Native WebGL*](https://github.com/ayutaz/uMecari/actions/runs/49494350269)（wasm のアーカイブと node での smoke テスト）。
+同じ固定コミットで、[*Compatibility*](https://github.com/ayutaz/uMecari/actions/runs/49474627027)（Linux x86_64 でライブラリと公式 CLI を比較。4 モデルすべてで、読み・アクセント・句境界が 379/379 一致）と
+[*Native Mobile*](https://github.com/ayutaz/uMecari/actions/runs/49474627087)（iOS arm64 とシミュレーター、Android arm64-v8a）も成功しています（コミット `e0179eb`）。[docs/CI_SETUP.md](docs/CI_SETUP.md) を見てください。
 
 ## 動作要件
 

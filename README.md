@@ -78,7 +78,7 @@ with the library built from pymecari `09bec65` (which pins google/mecari `8c688b
 - ✅ **Linux aarch64:** built in Docker (`manylinux_2_28_aarch64` container on the Mac, clang 22.1.8 with
   gcc-toolset-15 libstdc++, statically linked C++ runtime) at the **previous** pin `e574794` (the C ABI header
   is identical): `libmecari_capi.so` 5,990,992 B, 12 exports, requires GLIBC 2.27 / GLIBCXX 3.4.21, smoke test OK.
-  Not rebuilt on `09bec65` yet.
+  Rebuilt on `09bec65` on GitHub Actions (see below); not rebuilt locally.
 - ✅ **Android arm64-v8a:** `.so` 4,117,216 B (stripped; NDK 28.2, API 24, 16 KB LOAD alignment, 12 exports),
   smoke test on an emulator. **iOS:** device and simulator static libraries and an xcframework; C smoke test in
   the iOS Simulator. See [docs/MOBILE.md](docs/MOBILE.md).
@@ -86,8 +86,22 @@ with the library built from pymecari `09bec65` (which pins google/mecari `8c688b
   bundle Emscripten 3.1.39-git, upstream `a2ee372` with a Unity clang 17 fork; the 3.1.38 archive links fine) and 4.0.19;
   in a node test its output is byte-identical to the native library (16/16: 4 models × 4 sentences).
   Unity WebGL players: see *Players* below and [docs/WEBGL.md](docs/WEBGL.md).
-- 🚧 **Linux x86_64, Windows x64, Windows arm64:** not built yet. The GitHub Actions *Native Build* workflow
-  has not completed successfully yet.
+- ✅ **GitHub Actions *Native Build*** (GitHub-hosted runners, pin `09bec65`, 2026-12-15,
+  [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), commit `6f04201`): built and
+  verified — exactly the 12 ABI v1 exports, dependency check, and a real-model smoke test (`scripts/compat/smoke.py`,
+  ctypes, `prons_pitch`: 今日はいい天気ですね → きょー わ いー てんき です ね):
+  - **Linux x86_64** and **Linux aarch64** (`manylinux_2_28`): `libmecari_capi.so` 5,818,264 B / 5,990,992 B,
+    requires at most GLIBC_2.27 / GLIBCXX_3.4.21.
+  - **Windows x64** (clang-cl): `mecari_capi.dll` 4,760,576 B, depends only on KERNEL32, ADVAPI32 and dbghelp (static CRT).
+  - **Windows arm64** (opt-in label, [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)):
+    `mecari_capi.dll` 4,412,416 B, depends on KERNEL32 and dbghelp.
+  - **macOS x86_64:** 5,399,072 B. `macos-arm64` was built in the same run; its verification and the universal dylib
+    passed in [run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974) on the same pin.
+  - The Linux libraries also export `__start_pb_defaults` / `__stop_pb_defaults` (lld section symbols); CI tolerates
+    them with a warning. The fix (`-Wl,-z,start-stop-visibility=hidden`) is accepted in pymecari and waits for a pin bump.
+
+  On Linux and Windows only the native library was run (Python ctypes smoke; .NET tests on Linux x86_64) — no Unity
+  Editor or player.
 
 **Correctness**
 
@@ -105,8 +119,10 @@ with the library built from pymecari `09bec65` (which pins google/mecari `8c688b
 **Tests**
 
 - ✅ **.NET** (net8.0, real library + models, macOS arm64): 1,980 tests, 1,978 passed, 2 skipped (opt-in real
-  download test; missing-library test when `UMECARI_NATIVE_LIB` is set), 0 failed. GitHub Actions
-  *.NET Tests* (ubuntu-24.04) and `dotnet format` have succeeded once (commit `4ea2797`).
+  download test; missing-library test when `UMECARI_NATIVE_LIB` is set), 0 failed.
+- ✅ **GitHub Actions *.NET Tests*** ([run 49497091090](https://github.com/ayutaz/uMecari/actions/runs/49497091090),
+  commit `6f04201`): all jobs green, including *Native-backed tests (linux-x86_64)* — the `UMecari.Core` NUnit tests
+  against the CI-built Linux x86_64 library with real models.
 - ✅ **Unity 6000.3.19f1 Editor** (macOS arm64, Mono): EditMode 4/4, PlayMode 34/34 (including real native
   inference), 0 skipped. The 5 code samples compile without errors or warnings (not run).
 - ✅ **Unity 6000.0.87f1 Editor** (macOS arm64, Mono): 0 compile errors / 0 warnings (project, tests and the
@@ -142,12 +158,12 @@ reports `pymecari_native_version: 0.0.0+unknown` (a pymecari limitation).
 
 | Platform | Native library build | Native smoke / real inference | Unity Editor | Player (Mono) | Player (IL2CPP) |
 |---|---|---|---|---|---|
-| macOS arm64 | ✅ local | ✅ | ✅ 6000.0.87f1, 6000.3.19f1 | ✅ 6000.0.87f1, 6000.3.19f1 | 🚧 not run |
-| macOS x86_64 / universal | ✅ local | ✅ x86_64 under Rosetta | 🚧 | ✅ 6000.0.87f1 universal player, x86_64 under Rosetta | 🚧 |
-| Linux aarch64 | ✅ local, Docker (previous pin `e574794`) | ✅ smoke + CLI comparison | ⏳ | ⏳ | ⏳ |
-| Linux x86_64 | 🚧 not built yet | 🚧 | 🚧 | 🚧 | 🚧 |
-| Windows x64 | 🚧 not built yet | 🚧 | 🚧 | 🚧 | 🚧 |
-| Windows arm64 | 🚧 not built yet | ⏳ | ⏳ | ⏳ | ⏳ |
+| macOS arm64 | ✅ local, GitHub Actions | ✅ | ✅ 6000.0.87f1, 6000.3.19f1 | ✅ 6000.0.87f1, 6000.3.19f1 | 🚧 not run |
+| macOS x86_64 / universal | ✅ local, GitHub Actions | ✅ x86_64 under Rosetta | 🚧 | ✅ 6000.0.87f1 universal player, x86_64 under Rosetta | 🚧 |
+| Linux aarch64 | ✅ GitHub Actions (`09bec65`); local Docker (previous pin `e574794`) | ✅ smoke (CI, local) + CLI comparison (local) | ⏳ | ⏳ | ⏳ |
+| Linux x86_64 | ✅ GitHub Actions (`09bec65`) | ✅ smoke + .NET tests (CI) | 🚧 | 🚧 | 🚧 |
+| Windows x64 | ✅ GitHub Actions (`09bec65`, clang-cl) | ✅ smoke (CI) | 🚧 | 🚧 | 🚧 |
+| Windows arm64 | ✅ GitHub Actions (`09bec65`, opt-in) | ✅ smoke (CI) | ⏳ | ⏳ | ⏳ |
 | Android arm64-v8a | ✅ local | ✅ emulator | – | 🚧 | ✅ emulator (API 36, 4 KB pages) |
 | iOS (static library) | ✅ local | ✅ Simulator | – | – | ✅ Simulator (iOS 26.0) |
 | WebGL (static wasm archive) | ✅ local (emsdk 3.1.38 / 4.0.19) | ✅ node; ✅ headless Chrome 159 (macOS) | – | – | ✅ 6000.0.87f1, 6000.3.19f1 in headless Chrome; 🚧 other browsers, devices, 6000.5 |
@@ -155,8 +171,8 @@ reports `pymecari_native_version: 0.0.0+unknown` (a pymecari limitation).
 Per-OS build notes: [docs/BUILDING.md](docs/BUILDING.md). Android / iOS: [docs/MOBILE.md](docs/MOBILE.md).
 WebGL: [docs/WEBGL.md](docs/WEBGL.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-<!-- TODO(verify): Native Build / Compatibility / Native Mobile CI run URLs and results; Linux x86_64 and Windows x64 / arm64 builds; Linux aarch64 rebuilt on 09bec65. -->
-<!-- TODO(verify): Unity Editor / players on Linux, Windows and macOS x86_64; standalone IL2CPP players (macOS / Windows / Linux). -->
+<!-- TODO(verify): Native Build re-run with macos-arm64 verify + universal in the same run as the other targets; Linux libraries without the pb_defaults section symbols after the pymecari pin bump. -->
+<!-- TODO(verify): Unity Editor / players (Mono, IL2CPP) on Linux x86_64 / aarch64, Windows x64 / arm64 and macOS x86_64; standalone IL2CPP players (macOS / Windows / Linux). -->
 <!-- TODO(verify): WebGL in other browsers / on devices, WebGL model download, Unity 6000.5 (Emscripten 4) WebGL build; iOS / Android physical-device runs (including a 16 KB-page Android device). -->
 
 ### CI
@@ -165,9 +181,19 @@ Every push and pull request runs license-free checks only (.NET tests with the r
 Unity Compile, native builds). The Unity Editor workflows (tests, player builds, IL2CPP, WebGL) are
 **manual-only**: the Unity Editor cannot start on any runner without an activated license, so they run
 when started by hand with the license secrets set, and fail (never pass silently) without them. The
-Unity-side checks are run locally before each release ([docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)). *Native Build*, *Compatibility* and *Native Mobile* have not
-completed on GitHub yet. See [docs/CI_SETUP.md](docs/CI_SETUP.md).
-<!-- TODO(verify): link green CI runs once available. -->
+Unity-side checks are run locally before each release ([docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)).
+No Unity license secret is configured (maintainer's decision), so no Unity Editor workflow has run on GitHub.
+
+Green on GitHub-hosted runners (2026-12-15, pin `09bec65`):
+[*Native Build*](https://github.com/ayutaz/uMecari/actions/runs/49497090980) (Linux x86_64 / aarch64, Windows x64,
+macOS; Windows arm64 in [an opt-in run](https://github.com/ayutaz/uMecari/actions/runs/49480540593)),
+[*.NET Tests*](https://github.com/ayutaz/uMecari/actions/runs/49497091090) (including the native-backed job on Linux x86_64),
+[*Unity Compile*](https://github.com/ayutaz/uMecari/actions/runs/49497091001) (license-free) and
+[*Native WebGL*](https://github.com/ayutaz/uMecari/actions/runs/49494350269) (wasm archive + node smoke test).
+[*Compatibility*](https://github.com/ayutaz/uMecari/actions/runs/49474627027) (library vs official CLI on Linux x86_64:
+pron / accent / phrase boundaries 379/379 on all 4 models) and
+[*Native Mobile*](https://github.com/ayutaz/uMecari/actions/runs/49474627087) (iOS arm64 + simulator, Android arm64-v8a)
+also succeeded on the same pin (commit `e0179eb`). See [docs/CI_SETUP.md](docs/CI_SETUP.md).
 
 ## Requirements
 

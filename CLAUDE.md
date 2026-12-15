@@ -159,9 +159,21 @@ python3 -I scripts/compat/make_golden.py --lib build/native/macos-arm64/libmecar
   PlayMode; macOS Mono player smoke (6000.3.19f1, and 6000.0.87f1 on arm64 + Rosetta); IL2CPP players in
   the iOS Simulator and on an arm64 Android emulator (6000.3.19f1); WebGL static archive in node; Unity
   WebGL builds on 6000.0.87f1 and 6000.3.19f1 run with real inference in headless Chrome 159 (local
-  server). Linux x86_64 / Windows native builds, physical devices, other browsers, Unity 6000.5 (em4)
-  WebGL and the GitHub Actions workflows other than .NET tests have not succeeded yet. The full list
-  lives in the docs' status tables.
+  server).
+- Verified on GitHub Actions (GitHub-hosted runners, pin 09bec65, 2026-12-15): Native Build (run
+  49497090980) built + verified (12 exports, dependency check, real-model ctypes smoke) Linux x86_64 /
+  aarch64 (manylinux_2_28, GLIBC ≤ 2.27), Windows x64 (clang-cl, static CRT) and macOS x86_64; macOS
+  arm64 + universal in run 49480536974; Windows arm64 (opt-in) in run 49480540593. .NET Tests (run
+  49497091090) incl. the native-backed job on the CI-built linux-x86_64 library; Unity Compile
+  (license-free, run 49497091001); Native WebGL (run 49494350269); Compatibility (run 49474627027: CLI comparison
+  379/379 on 4 models, Linux x86_64) and Native Mobile (run 49474627087). The Linux libraries also export
+  `__start_pb_defaults` / `__stop_pb_defaults` (tolerated with a warning; fix accepted in pymecari,
+  pending a pin bump).
+- Not verified yet: any Unity Editor or player on Windows / Linux (only the native library, ctypes smoke
+  and .NET tests ran there), desktop IL2CPP players, physical devices, other browsers, Unity 6000.5
+  (em4) WebGL, and the Unity Editor workflows on GitHub
+  (manual-only; no Unity license secret configured, by the maintainer's decision). The full list lives
+  in the docs' status tables.
 - `tests/golden/` is generated from the pymecari-built library (never with `MockBackend`).
 - WebGL: `native/webgl/build_webgl.sh` builds a wasm static archive (upstream emsdk 3.1.38 for Unity
   6000.0–6000.3 — 6000.0.87f1 and 6000.3.19f1 bundle Emscripten 3.1.39-git, not "3.1.38-unity";

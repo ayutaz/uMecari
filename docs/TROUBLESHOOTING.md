@@ -73,7 +73,8 @@ Intel (or Rosetta) Editor, or an x64 DLL in an ARM64 Windows Editor. Use the bin
 Editor's architecture. A universal (arm64 + x86_64) macOS dylib built with `lipo` works for both
 (✅ built locally on macOS 26.2 / Apple M4 Max: 10,631,352 B; the x86_64 slice passed its smoke test
 under Rosetta; [BUILDING.md](BUILDING.md#6-install-into-the-upm-package)). Release packages are meant to
-contain it, but the CI job that produces it has not completed on GitHub yet (🚧).
+contain it; the CI job that produces it (`macos-universal` in `native-build.yml`) passed on pin
+`09bec65` ([run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974), 10,599,928 B), but no release has been built yet (🚧).
 
 ### macOS: "cannot be opened because the developer cannot be verified" / Gatekeeper
 
@@ -95,9 +96,10 @@ Linux binaries are built in a `manylinux_2_28` container, so they should run on 
 newer** (RHEL/Alma/Rocky 8+, Debian 10+, Ubuntu 18.10+). `scripts/smoke_native.sh` prints the
 highest `GLIBC_` / `GLIBCXX_` versions the library needs. Measured once locally: `linux-aarch64`, built in
 the `manylinux_2_28_aarch64` container (Docker on an Apple silicon Mac, static libstdc++, previous pin
-`e574794`), needs at most `GLIBC_2.27`, `GLIBCXX_3.4.21`, `CXXABI_1.3.11`. `linux-x86_64` has not been
-built yet.
-<!-- TODO(verify): GLIBC_/GLIBCXX_ requirements of the CI-built linux-x86_64 / linux-aarch64 libraries on the current pin -->
+`e574794`), needs at most `GLIBC_2.27`, `GLIBCXX_3.4.21`, `CXXABI_1.3.11`. On the current pin `09bec65`
+the CI-built libraries (GitHub Actions Native Build, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)) need at most `GLIBC_2.27` and
+`GLIBCXX_3.4.21` for both `linux-x86_64` and `linux-aarch64`. No Unity Editor or player has been run on
+Linux yet.
 
 ### Windows: the DLL is present but does not load
 
@@ -289,7 +291,7 @@ player use the `unity` extra of the default activity `com.unity3d.player.UnityPl
 | Symptom | Explanation |
 |---|---|
 | `MecariToken.SemioticType` is always `null` | The current native layer (pymecari's) fills `semiotic_type` when Mecari provides one: the golden data generated with the pymecari-built library (macOS arm64) contains `INTEGER`, `DECIMAL`, `DIGITS`, `MONEY`, `DATE_YMD`, `TIME_OF_DAY_24`, `FRACTION`, …. `null` for an ordinary token is normal. If it is `null` for numbers, dates and amounts too, you are running an old library (the former uMecari PoC never reported it): check `upstream_commit` / `pymecari_commit` in `build_info` and reinstall the binaries of your package version. |
-| `MecariNativeException` / `MecariAnalysisException` with `Unimplemented` from `AnalyzeCorpus` | Only the former uMecari PoC library returned `MECARI_UNIMPLEMENTED`. pymecari's native layer implements `mecari_engine_analyze_corpus` (official CLI output formats); reinstall the binaries that belong to your package version. It is only used for compatibility tests. The comparison with the official CLI ran locally (Linux aarch64 in Docker, all 4 models, 379 compared lines matched, see [the CLI note below](#official-cli-crashes-when-run-outside-bazel-bin-compatibility-tests)); `compatibility.yml` has not completed on GitHub yet. |
+| `MecariNativeException` / `MecariAnalysisException` with `Unimplemented` from `AnalyzeCorpus` | Only the former uMecari PoC library returned `MECARI_UNIMPLEMENTED`. pymecari's native layer implements `mecari_engine_analyze_corpus` (official CLI output formats); reinstall the binaries that belong to your package version. It is only used for compatibility tests. The comparison with the official CLI ran locally (Linux aarch64 in Docker, all 4 models, 379 compared lines matched, see [the CLI note below](#official-cli-crashes-when-run-outside-bazel-bin-compatibility-tests)); `compatibility.yml` also passed on GitHub (Linux x86_64, [run 49474627027](https://github.com/ayutaz/uMecari/actions/runs/49474627027)). |
 | Readings are random-looking kana (か, き, く, ...) | You are using `MockBackend`. It is **test-only** and does no inference (`Backend.IsRealInference == false`). It is never selected implicitly; remove `MecariBackends.Override` or `MecariSettings.Backend = new MockBackend()`. |
 | `AccentType` is `null` | No accent information. Usually the model has no pitch accent (`readings`, `prons`, `tenji`): use a `*_pitch` model. With a pitch model, an accent phrase is `null` when Mecari gave no accent for a part before the nucleus (for example a word longer than upstream's accent limit); `MecariMoraProsody.HasAccentInfo` is then `false` and its `AccentType` 0 is only a placeholder. `0` means heiban (flat), never "unknown". See [PHONEMES.md](PHONEMES.md). |
 | `は` is read as `は` instead of `わ`, no long vowels | You use a `readings` model (furigana style). Use `prons` / `prons_pitch` for TTS-style pronunciations. |
@@ -306,7 +308,8 @@ player use the `unity` extra of the default activity `com.unity3d.player.UnityPl
 that finds its ICU data through its runfiles; a binary copied out of `bazel-bin` without its
 `<cli>.runfiles` directory is killed by a signal. Run it from `bazel-bin` (the `.runfiles` sibling is
 found automatically) or pass `--runfiles <dir>` (exported as `RUNFILES_DIR`). The CLI does not build on
-macOS (gloop fibers); use Linux (it was built and compared locally in a Linux aarch64 Docker container).
+macOS (gloop fibers); use Linux (it was built and compared locally in a Linux aarch64 Docker container,
+and on GitHub Actions in the Compatibility workflow on Linux x86_64, [run 49474627027](https://github.com/ayutaz/uMecari/actions/runs/49474627027)).
 
 ---
 

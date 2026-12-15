@@ -8,7 +8,7 @@ uMecari is an unofficial, community-maintained SDK for Google Mecari. It is not 
 
 ## [Unreleased]
 
-## [0.1.0-preview.1] - Unreleased
+## [0.1.0-preview.1] - 2026-12-15
 
 First preview of the unofficial Unity SDK for Google Mecari (models release `models-20261212`,
 native layer from pymecari `09bec65` (pinned in `native/upstream/PYMECARI`, google/mecari `8c688b8`), C ABI v1).

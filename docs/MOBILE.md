@@ -18,7 +18,7 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 | `android-arm64` | `libmecari_capi.so` (arm64-v8a) | ✅ local (NDK r28c, clang 19.0.1) | ✅ arm64 emulator, Android 16 (API 36), 4 KB pages | API 24, c++_static, 16 KB-aligned. Not run on a 16 KB-page device/image or on a physical device. |
 | Unity IL2CPP player, iOS | Xcode project → Simulator app (Unity 6000.3.19f1) | ✅ local | ✅ iOS 26.0 Simulator (iPhone 17 Pro, arm64), real model | Links the `ios-simulator-arm64` slice (§5). No device run. |
 | Unity IL2CPP player, Android | APK, 19,095,589 B, arm64-v8a only, minSdk 25 / targetSdk 36 (Unity 6000.3.19f1) | ✅ local | ✅ arm64 emulator, API 36, 4 KB pages, real model | Not run on a 16 KB-page device/image or on a physical device. |
-| CI ([native-mobile.yml](../.github/workflows/native-mobile.yml)) | artifacts `native-ios-arm64`, `native-ios-xcframework`, `native-android-arm64` | 🚧 not completed on GitHub yet (runner queue) | iOS: Simulator smoke in CI. Android: static checks only | <!-- TODO(verify): first CI run URL --> |
+| CI ([native-mobile.yml](../.github/workflows/native-mobile.yml)) | artifacts `native-ios-arm64`, `native-ios-xcframework`, `native-android-arm64` | ✅ GitHub Actions, [run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087) (pin `09bec65`, commit `e0179eb`) | iOS: Simulator smoke in CI. Android: static checks only | |
 | Release ([release.yml](../.github/workflows/release.yml)) | ships `android-arm64`, `ios-arm64`, `ios-simulator-arm64` in the package (calls native-mobile.yml via `workflow_call`) | ⏳ no release yet | — | Only a local dry run of the staged package exists (§5). |
 
 **Overall: 🚧.** Native builds and both IL2CPP players are verified on a simulator / emulator only:

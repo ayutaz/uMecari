@@ -10,7 +10,7 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 ## [Unreleased]
 
-## [0.1.0-preview.1] - Unreleased
+## [0.1.0-preview.1] - 2026-12-15
 
 ### Added
 

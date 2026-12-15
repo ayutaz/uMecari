@@ -116,14 +116,18 @@ How the closure was obtained:
 - At startup, `wasm_icu_init.cc` decompresses it, aligns it to 16 bytes, and calls `udata_setCommonData` plus `UDATA_NO_FILES`.
 - pymecari reuses the same upstream macro (`build_icu_wasm_data(name = "pymecari_icu_data", …)` in `native/BUILD`, plus `PYMECARI_EMBED_ICU_DATA=1`) and registers the slice with `udata_setCommonData()`. The native library therefore needs **no ICU data file on disk and no OS ICU on any platform**.
 
-Sizes of the pymecari-built library (measured 2026-12-15 on macOS 26.2, Apple M4 Max; see §10 for the full list):
+Sizes of the pymecari-built library (measured 2026-12-15 on macOS 26.2, Apple M4 Max, unless the notes name a
+GitHub Actions run; see §10 for the full list):
 
 | Label | File | Size | Notes |
 |---|---|---:|---|
 | macos-arm64 | `libmecari_capi.dylib` | 5,208,248 B | `minos 11.0`, exactly the 12 ABI v1 exports; rebuilt on pin `09bec65` with identical results |
 | macos-x86_64 | `libmecari_capi.dylib` | 5,413,984 B | smoke OK under Rosetta |
 | macOS universal (`lipo`) | `libmecari_capi.dylib` | 10,631,352 B | |
-| linux-aarch64 | `libmecari_capi.so` | 5,990,992 B | Docker manylinux_2_28_aarch64 on the Mac, **previous pin `e5747941`** (not rebuilt on `09bec65`) |
+| linux-aarch64 | `libmecari_capi.so` | 5,990,992 B | Docker manylinux_2_28_aarch64 on the Mac, **previous pin `e5747941`**; the CI build on `09bec65` ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)) has the same size |
+| linux-x86_64 | `libmecari_capi.so` | 5,818,264 B | GitHub Actions Native Build, manylinux_2_28, pin `09bec65` ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)); max `GLIBC_2.27`, `GLIBCXX_3.4.21` |
+| windows-x64 | `mecari_capi.dll` | 4,760,576 B | GitHub Actions Native Build, clang-cl, static CRT, pin `09bec65` ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)) |
+| windows-arm64 | `mecari_capi.dll` | 4,412,416 B | GitHub Actions Native Build, opt-in label, pin `09bec65` ([run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)) |
 
 **Historical:** the removed uMecari proof-of-concept build (web-demo based) produced a 5,609,280 B single-arch
 x86_64 dylib. That number is not a property of the current library.
@@ -140,7 +144,7 @@ x86_64 dylib. That number is not a property of the current library.
 - **The macOS build fails as shipped.** The gloop and tcmalloc `patch_cmds` use GNU `sed -i 's/…/'`, which BSD sed rejects with "extra characters at the end of g command". Fixes:
   - GNU sed first in `PATH`, or
   - pymecari's `patches/0001-portable-module-overrides.patch`, which pymecari's `scripts/build_native.py` applies. uMecari does not vendor it; `scripts/build_native.sh` runs pymecari's build script at the pin.
-- **Windows is not supported upstream.** pymecari's probe at the time showed gloop failing under clang-cl (§3.4). pymecari `09bec65` (the current uMecari pin) adds Windows support (DLL exports through a `.def` file and a static MSVC runtime); uMecari has not built or tested windows-x64 / windows-arm64 yet (🚧). <!-- TODO(verify): windows-x64 / windows-arm64 build + smoke (GitHub Actions Native Build run URL) -->
+- **Windows is not supported upstream.** pymecari's probe at the time showed gloop failing under clang-cl (§3.4). pymecari `09bec65` (the current uMecari pin) adds Windows support (DLL exports through a `.def` file and a static MSVC runtime); ✅ uMecari's GitHub Actions Native Build built both on that pin and verified them (12 exports, system-DLL dependencies only, real-model smoke): windows-x64 in [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), windows-arm64 in [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593). No Unity Editor or player has run on Windows yet (🚧).
 
 ### 1.5 WASM web demo
 
@@ -605,7 +609,7 @@ OpenUPM (https://openupm.com/docs/adding-upm-package):
 
 **Our sizes** (measured 2026-12-15 with the pymecari-built library; see §10)
 
-- Native files: macOS universal dylib 10,631,352 B; Android arm64-v8a `.so` 4,117,216 B (stripped); iOS device `.a` 19,691,136 B and simulator `.a` 19,721,768 B; WebGL static archive 19,214,148 B (Emscripten 3.1.38) / 19,392,198 B (4.0.19) (Unity WebGL player sizes: [WEBGL.md](WEBGL.md)); linux-aarch64 `.so` 5,990,992 B (previous pin). linux-x86_64 and Windows: not built yet. <!-- TODO(verify): linux-x86_64 / windows-x64 / windows-arm64 sizes -->
+- Native files: macOS universal dylib 10,631,352 B; Android arm64-v8a `.so` 4,117,216 B (stripped); iOS device `.a` 19,691,136 B and simulator `.a` 19,721,768 B; WebGL static archive 19,214,148 B (Emscripten 3.1.38) / 19,392,198 B (4.0.19) (Unity WebGL player sizes: [WEBGL.md](WEBGL.md)); linux-aarch64 `.so` 5,990,992 B (previous pin locally; same size from CI on `09bec65`). From GitHub Actions Native Build on `09bec65`: linux-x86_64 `.so` 5,818,264 B and windows-x64 `.dll` 4,760,576 B ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)), windows-arm64 `.dll` 4,412,416 B ([run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)).
 - Staged package `.tgz` (dry run): 19.06 MB with macOS + Android + iOS plugins, 4.45 MB macOS only, 148 KB without plugins.
 - Every file is below GitHub's 50 MiB warning; the package is far below the OpenUPM limit.
 
@@ -770,7 +774,7 @@ All results below use the **real pymecari-built native library** and the four an
 
 | Comparison | Environment | Result | Status |
 |---|---|---|---|
-| uMecari library vs official CLI (`scripts/compat/compare.py`, corpus `tests/golden/test_sentences.tsv`) | Linux aarch64, Docker manylinux_2_28 container on the Mac (library and CLI built on the previous pin `e5747941`; golden output is byte-identical across pins) | All 4 models: 379 compared, 14 skipped (newline / empty inputs, by design). `pron`, `accent_nucleus`, `phrase_boundary`, `normalized_text`: 379/379. Tokenization: 379/379 with 2 tolerated normalization-expanded merges ("㈱": the CLI prints 3 lines for "(株)", the C ABI returns one token with 3 `pron_parts`); exact tokenization 377/379. | ✅ (local Docker). GitHub Actions `Compatibility` (linux-x86_64): 🚧 not completed yet <!-- TODO(verify): Compatibility workflow run URL --> |
+| uMecari library vs official CLI (`scripts/compat/compare.py`, corpus `tests/golden/test_sentences.tsv`) | Linux aarch64, Docker manylinux_2_28 container on the Mac (library and CLI built on the previous pin `e5747941`; golden output is byte-identical across pins) | All 4 models: 379 compared, 14 skipped (newline / empty inputs, by design). `pron`, `accent_nucleus`, `phrase_boundary`, `normalized_text`: 379/379. Tokenization: 379/379 with 2 tolerated normalization-expanded merges ("㈱": the CLI prints 3 lines for "(株)", the C ABI returns one token with 3 `pron_parts`); exact tokenization 377/379. | ✅ (local Docker). ✅ GitHub Actions `Compatibility` (linux-x86_64, manylinux_2_28, library and CLI built on pin `09bec65`, [run 49474627027](https://github.com/ayutaz/uMecari/actions/runs/49474627027)): the same numbers for all 4 models, 0 differences |
 | uMecari C# conversion vs pymecari's Python conversion | .NET tests, macOS arm64 | 1443 cases (pymecari unit data 4 + golden 359 × 4) identical: tokens, offsets, pron parts, accent phrases, nucleus, pitch, phonemes, prosody symbols, mora prosody | ✅ |
 | Golden data across pins | macOS arm64 | `tests/golden/` regenerated from the pymecari-built library (4 models × 359 sentences); byte-identical between pin `e5747941` and pin `09bec65` | ✅ |
 | WebGL static archive vs native library | node, macOS host | Byte-identical output 16/16 (4 models × 4 sentences), Emscripten 3.1.38 and 4.0.19 | ✅ (node) |
@@ -809,7 +813,7 @@ limitation; requested upstream).
 
 **Follow-ups**
 
-1. Always build Linux with `--config=pymecari_static_cxx` — done in `scripts/build_native.sh` (`linux-*` labels). Verified for linux-aarch64 on the previous pin (max GLIBC 2.27, GLIBCXX 3.4.21); linux-x86_64 not built yet (🚧). <!-- TODO(verify): linux-x86_64 build + smoke on pin 09bec65 -->
+1. Always build Linux with `--config=pymecari_static_cxx` — done in `scripts/build_native.sh` (`linux-*` labels). Verified for linux-aarch64 on the previous pin (max GLIBC 2.27, GLIBCXX 3.4.21), and on pin `09bec65` by GitHub Actions for both linux-x86_64 and linux-aarch64 (max GLIBC 2.27, GLIBCXX 3.4.21, smoke OK; [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)). The Linux libraries also export the lld section symbols `__start_pb_defaults` / `__stop_pb_defaults`; the fix (`-Wl,-z,start-stop-visibility=hidden`) was accepted by pymecari and arrives with the next pin bump.
 2. 16 KB page alignment in the Android overlay — done (`-Wl,-z,max-page-size=16384`; 16 KB LOAD alignment verified on the built `.so`).
 3. Still requested from pymecari ([NATIVE_REQUIREMENTS.md](NATIVE_REQUIREMENTS.md), [UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md)): prebuilt release artifacts with SHA256, official Android / iOS / WebGL targets, and a filled `pymecari_native_version`, so that uMecari can eventually consume release artifacts instead of building.
 
@@ -901,7 +905,7 @@ limitation; requested upstream).
 
 ## Blocking risks
 
-1. **Windows**: at research time gloop did not build with clang-cl (pymecari probe run 49446110087: `pthread.h`, `sys/resource.h`, `sys/time.h` in `gloop/thread/fiber`). pymecari `09bec65`, the current pin, brings Windows support (`.def` exports, static MSVC runtime). uMecari has not yet built windows-x64 / windows-arm64 locally, and the GitHub Actions Native Build has not completed yet (🚧). <!-- TODO(verify): windows-x64 / windows-arm64 Native Build run URL -->
+1. **Windows**: at research time gloop did not build with clang-cl (pymecari probe run 49446110087: `pthread.h`, `sys/resource.h`, `sys/time.h` in `gloop/thread/fiber`). pymecari `09bec65`, the current pin, brings Windows support (`.def` exports, static MSVC runtime). *Update 2026-12-15:* resolved at library level — uMecari's GitHub Actions Native Build built and smoke-tested windows-x64 ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)) and windows-arm64 ([run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)) on that pin. Not built locally; no Unity Editor or player has run on Windows yet (🚧).
 2. **WebGL option A** (Emscripten 3.1.38): resolved at archive level — builds with 3.1.38 and 4.0.19 (one staged patch, see `docs/design/UPSTREAM_PROPOSALS.md`), node output identical to native. *Update 2026-12-15:* Unity 6000.3.19f1 and 6000.0.87f1 WebGL builds ran real inference in headless Chrome 159 on macOS, after three uMecari-side fixes (ICU `UCaseMap` rename, `await` continuations on the WebGL main thread, one em3/em4 archive per build). Still open: other browsers, devices, Unity 6000.5+ (em4), model download on WebGL ([WEBGL.md](WEBGL.md)).
 3. **iOS and Android** builds of Mecari have never been attempted by anyone: there are no bazel platform or toolchain configs for them in upstream or pymecari. Expect patch work in gloop and tcmalloc, as for Windows.
    *Update 2026-12-15:* uMecari's `native/mobile/` overlay now builds both (iOS Simulator smoke and Android arm64 emulator smoke passed). Unity 6000.3.19f1 IL2CPP players also ran real inference in the iOS Simulator (iPhone 17 Pro, iOS 26.0) and on an Android arm64 emulator (API 36, 4 KB pages); no physical device run yet — see [MOBILE.md](MOBILE.md).
@@ -909,4 +913,4 @@ limitation; requested upstream).
    - It gained its full native implementation on 2026-12-15 (`e5747941`); uMecari bumped the same day to `09bec65` (header identical, golden byte-identical).
    - pymecari has no GitHub Release with prebuilt `mecari_capi` binaries, so uMecari builds them itself.
    - uMecari bumps the pin only deliberately (one commit, then rebuild, smoke test and golden regeneration). Confirm a green pymecari CI run at the pinned commit before the first uMecari release. <!-- TODO(verify): pymecari CI status at 09bec65 -->
-5. **uMecari's own GitHub Actions** (Native Build, Compatibility, Native Mobile) have not completed yet (runner queue), and the Unity workflows need license secrets. All results in §10 are local runs. <!-- TODO(verify): CI run URLs -->
+5. **uMecari's own GitHub Actions**: the license-free workflows (Native Build, Compatibility, Native Mobile, Native WebGL, .NET Tests incl. native-backed tests on linux-x86_64, Unity Compile) are green on pin `09bec65` (run links in [CI_SETUP.md](CI_SETUP.md)). The Unity Editor workflows are manual-only and have never run on GitHub (no Unity license secret, by maintainer decision); all Unity results in §10 are local runs.

@@ -20,7 +20,8 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 | Other browsers (Firefox, Safari, headed Chrome), mobile browsers, real devices | 🚧 not run |
 | Unity builds with Unity-side compression (gzip / Brotli), threads, other exception settings | 🚧 not run (the runs above use *Compression Format: Disabled*) |
 | Unity 6000.5+ (em4 archive) WebGL player | 🚧 not run |
-| CI workflows `native-webgl.yml` / `webgl.yml` | 🚧 not yet run on GitHub (`webgl.yml` stages the em3 archive and asserts real inference in the browser; Unity jobs need the license secrets) |
+| CI workflow `native-webgl.yml` (em3 archive, node smoke test, ICU `UCaseMap` symbol check) | ✅ GitHub Actions, [run 49494350269](https://github.com/ayutaz/uMecari/actions/runs/49494350269) (commit `c7540cb`) |
+| CI workflow `webgl.yml` (Unity WebGL build + browser test) | 🚧 manual-only; not run on GitHub (needs the Unity license secrets, which are not configured) |
 
 **Overall: ✅ for a Unity WebGL build + headless Chrome on Unity 6000.0.87f1 and 6000.3.19f1
 (macOS 26.2, Apple M4 Max, local server); 🚧 for everything else** (model download on WebGL, other
