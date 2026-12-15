@@ -69,3 +69,7 @@ __pycache__/
 !/Packages/com.ayutaz.umecari/Runtime/Plugins/README.md
 !/Packages/com.ayutaz.umecari/Runtime/Plugins/README.md.meta
 /Packages/com.ayutaz.umecari/Runtime/Plugins.meta
+
+# crash dumps
+/core
+core.[0-9]*
