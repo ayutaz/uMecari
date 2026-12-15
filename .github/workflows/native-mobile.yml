@@ -1,15 +1,17 @@
-# Builds the Mecari C ABI (pymecari mecari_capi.h v1) for mobile targets:
+# Builds the Mecari C ABI (pymecari mecari_capi.h v1, from the pymecari commit
+# pinned in native/upstream/PYMECARI) for mobile targets with
+# native/mobile/build_mobile.sh (see docs/MOBILE.md):
 #   - iOS arm64: static archive for devices + arm64 simulator, packaged as
-#     MecariCapi.xcframework; the simulator slice is linked into capi_smoke and
-#     run with the real model in an iOS Simulator.
-#   - Android arm64-v8a: libmecari_capi.so (NDK, c++_static, 16 KB pages);
-#     verified statically (ELF alignment, exports, dependencies). Not executed in
-#     CI: hosted Linux runners only have x86_64 emulators.
+#     MecariCapi.xcframework; native/mobile/capi_smoke.c is linked against the
+#     simulator slice and run with the real model in an iOS Simulator.
+#   - Android arm64-v8a: libmecari_capi.so (NDK, API 24, c++_static, 16 KB
+#     pages); verified statically (ELF alignment, exports, dependencies). Not
+#     executed in CI: hosted runners have no arm64 Android emulator.
 #
 # Artifacts:
 #   native-ios-arm64        build/native/ios-arm64/      libmecari_capi.a (device) + build_info.json
 #   native-ios-xcframework  build/native/ios/            MecariCapi.xcframework (device + simulator)
-#   native-android-arm64    build/native/android-arm64/  libmecari_capi.so + capi_smoke + build_info.json
+#   native-android-arm64    build/native/android-arm64/  libmecari_capi.so (stripped) + symbols/ + build_info.json
 name: Native Mobile
 
 on:
@@ -135,6 +137,7 @@ jobs:
 
       - name: Select NDK
         run: |
+          # build_mobile.sh selects the API level (24) itself.
           # Preinstalled on GitHub-hosted Ubuntu images (r27 or later).
           ndk="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
           test -d "$ndk"

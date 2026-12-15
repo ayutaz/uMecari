@@ -1,0 +1,210 @@
+# Builds the WebGL flavour of the native Mecari C ABI: pymecari's mecari_capi (pinned in
+# native/upstream/PYMECARI) + every dependency as ONE wasm32 static archive
+# (libmecari_capi_webgl.a) compiled with the Emscripten version of the Unity editor line
+# (native/webgl/build_webgl.sh). Unity links the archive into the player's WebAssembly module
+# and the C# backend (Runtime/Unity/WebGL) calls it with DllImport("__Internal").
+#
+# Verification here: the same archive is linked with emcc into a node smoke test that loads
+# the real prons_pitch model and analyzes a sentence (native/webgl/test/capi_smoke.c).
+# This does NOT run a Unity WebGL player; webgl.yml (Unity build + Playwright) does that.
+#
+# Artifacts: native-webgl-em<version>  = libmecari_capi_webgl.a + build_info.json + SHA256SUMS
+#   (3.1.38 = Unity 6000.0-6000.3, 4.0.19 = Unity 6000.5+; install both with
+#   native/webgl/install_webgl.sh, PluginImporter define constraints pick one)
+# Also usable as a reusable workflow (workflow_call) by webgl.yml / release.yml.
+name: Native WebGL
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "native/webgl/**"
+      - "native/upstream/PYMECARI"
+      - ".github/workflows/native-webgl.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "native/webgl/**"
+      - "native/upstream/PYMECARI"
+      - ".github/workflows/native-webgl.yml"
+  workflow_dispatch:
+    inputs:
+      emscripten:
+        description: "Comma separated Emscripten versions (3.1.38 = Unity 6000.0-6000.3, 4.0.19 = Unity 6000.5+)"
+        type: string
+        default: "3.1.38,4.0.19"
+  workflow_call:
+    inputs:
+      emscripten:
+        description: "Comma separated Emscripten versions"
+        type: string
+        default: "3.1.38,4.0.19"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-webgl-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.emscripten || 'default' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  USE_BAZEL_VERSION: 9.x
+  MODEL_RELEASE: models-20261212
+  MODEL_FILE: mecari_prons_pitch.bin.xz
+  MODEL_SHA256: 43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3
+  # Bump to invalidate every cached WebGL build output.
+  WEBGL_CACHE_VERSION: v1
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    outputs:
+      versions: ${{ steps.plan.outputs.versions }}
+    steps:
+      - id: plan
+        env:
+          REQUESTED: ${{ inputs.emscripten || '3.1.38,4.0.19' }}
+        run: |
+          v="$(echo "$REQUESTED" | jq -Rc 'gsub(" "; "") | split(",") | map(select(length > 0)) | unique')"
+          echo "$v" | jq -e 'all(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' >/dev/null || { echo "::error::bad version list: $REQUESTED"; exit 1; }
+          echo "versions=$v" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: wasm32 (emscripten ${{ matrix.emscripten }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        emscripten: ${{ fromJSON(needs.plan.outputs.versions) }}
+    env:
+      OUT: build/native/webgl-em${{ matrix.emscripten }}
+      EM_VERSION: ${{ matrix.emscripten }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Output cache key
+        id: key
+        run: |
+          echo "key=native-webgl-${WEBGL_CACHE_VERSION}-em${EM_VERSION}-${{ hashFiles('native/webgl/**', 'native/upstream/PYMECARI', '.github/workflows/native-webgl.yml') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore WebGL build
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.OUT }}
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Set up Python
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Host C++ toolchain (Bazel host tools)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          echo "CC=clang" >> "$GITHUB_ENV"; echo "CXX=clang++" >> "$GITHUB_ENV"
+          clang --version | head -1
+
+      - name: Cache emsdk
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/emsdk
+          key: emsdk-${{ runner.os }}-${{ runner.arch }}-${{ matrix.emscripten }}
+
+      - name: Cache Bazel disk cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel-disk
+          key: bazel-webgl-${{ runner.os }}-${{ runner.arch }}-em${{ matrix.emscripten }}-${{ hashFiles('native/webgl/**', 'native/upstream/PYMECARI') }}
+          restore-keys: |
+            bazel-webgl-${{ runner.os }}-${{ runner.arch }}-em${{ matrix.emscripten }}-
+
+      - name: Cache model
+        if: steps.cache.outputs.cache-hit != 'true'
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-model-${{ env.MODEL_RELEASE }}-${{ env.MODEL_SHA256 }}
+          enableCrossOsArchive: true
+
+      - name: Download model
+        if: steps.cache.outputs.cache-hit != 'true' && steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build/models
+          curl -fsSL --retry 3 -o "build/models/$MODEL_FILE" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$MODEL_FILE"
+
+      - name: Build + node smoke test (native/webgl/build_webgl.sh)
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          UMECARI_BAZEL_DISK_CACHE: ${{ runner.temp }}/bazel-disk
+        run: |
+          echo "$MODEL_SHA256  build/models/$MODEL_FILE" | sha256sum -c -
+          command -v bazelisk || command -v bazel
+          MODEL="build/models/$MODEL_FILE" bash native/webgl/build_webgl.sh "$OUT" 2>&1 | tee build-webgl.log
+
+      - name: Check output
+        run: |
+          set -euo pipefail
+          a="$OUT/libmecari_capi_webgl.a"
+          test -s "$a"
+          (cd "$OUT" && sha256sum -c SHA256SUMS)
+          cat "$OUT/build_info.json"
+          # The C ABI v1 entry points must be defined in the archive.
+          nm_tool="$(ls build/emsdk/upstream/bin/llvm-nm 2>/dev/null || command -v llvm-nm || true)"
+          if [ -n "$nm_tool" ]; then
+            syms="$("$nm_tool" --defined-only "$a" 2>/dev/null | awk '$2=="T"{print $3}' | grep '^mecari_' | sort -u)"
+            echo "$syms"
+            for s in mecari_capi_abi_version mecari_build_info mecari_engine_create mecari_engine_destroy \
+                     mecari_engine_info_json mecari_engine_analyze_json mecari_engine_analyze_corpus \
+                     mecari_normalize mecari_split_moras_json mecari_count_moras mecari_is_special_pron mecari_free; do
+              grep -qx "$s" <<<"$syms" || { echo "::error::$s missing from $a"; exit 1; }
+            done
+          fi
+          {
+            echo "### WebGL archive (emscripten $EM_VERSION)"
+            echo '```'; ls -l "$OUT"; echo '```'
+            echo "gzip -9: $(gzip -9c "$a" | wc -c) bytes"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save WebGL build
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.OUT }}
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Upload archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-webgl-em${{ matrix.emscripten }}
+          path: |
+            ${{ env.OUT }}/libmecari_capi_webgl.a
+            ${{ env.OUT }}/build_info.json
+            ${{ env.OUT }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-webgl-em${{ matrix.emscripten }}-log
+          path: build-webgl.log
+          if-no-files-found: ignore
+          retention-days: 7

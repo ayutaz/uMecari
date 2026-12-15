@@ -1,0 +1,12 @@
+
+# --- uMecari mobile (appended by native/mobile/build_mobile.sh for Android) ---
+# Android NDK C++ toolchain. The NDK path comes from ANDROID_NDK_HOME.
+# API 24 (Android 7.0) is the minimum: Gloop's nsscache uses getgrnam_r and
+# getgrgid_r, which Bionic only declares from API 24.
+bazel_dep(name = "rules_android_ndk", version = "0.1.5")
+
+android_ndk_repository_extension = use_extension("@rules_android_ndk//:extension.bzl", "android_ndk_repository_extension")
+android_ndk_repository_extension.configure(api_level = 24)
+use_repo(android_ndk_repository_extension, "androidndk")
+
+register_toolchains("@androidndk//:all")

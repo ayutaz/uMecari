@@ -1,0 +1,45 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+index b06ec8b..c2c2e68 100644
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -96,6 +96,8 @@ git_override(
+         "//ci:gloop_emscripten.patch",
+         "//ci:gloop_sysinfo_wasm.patch",
+         "//ci:gloop_portable.patch",
++        # uMecari mobile: Android (Bionic) support.
++        "//ci:gloop_android.patch",
+     ],
+     remote = "https://github.com/abseil/gloop",
+ )
+diff --git a/ci/BUILD b/ci/BUILD
+index 309d31e..d86355f 100644
+--- a/ci/BUILD
++++ b/ci/BUILD
+@@ -18,6 +18,7 @@ package(
+ )
+ 
+ exports_files([
++    "gloop_android.patch",
+     "gloop_emscripten.patch",
+     "gloop_portable.patch",
+     "gloop_sysinfo_wasm.patch",
+diff --git a/ci/gloop_android.patch b/ci/gloop_android.patch
+new file mode 100644
+index 0000000..af5da84
+--- /dev/null
++++ b/ci/gloop_android.patch
+@@ -0,0 +1,14 @@
++--- a/gloop/base/port.h
+++++ b/gloop/base/port.h
++@@ -269,7 +269,10 @@
++ #define bswap_32(x) OSSwapInt32(x)
++ #define bswap_64(x) OSSwapInt64(x)
++ 
++-#elif defined(__GLIBC__) || defined(__MUSL__) || defined(__LLVM_LIBC__)
+++#elif defined(__GLIBC__) || defined(__MUSL__) || defined(__LLVM_LIBC__) || \
+++    defined(__BIONIC__)
+++// uMecari: Android Bionic also provides <byteswap.h> (bswap_16/32/64 macros);
+++// the static inline fallback below would redefine them.
++ #include <byteswap.h>  // IWYU pragma: export
++ 
++ #else

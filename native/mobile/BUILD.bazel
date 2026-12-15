@@ -1,0 +1,49 @@
+# uMecari mobile overlay package: copied to <ws>/umecari_mobile/ by
+# native/mobile/build_mobile.sh on top of the pymecari build workspace
+# (upstream Mecari + pymecari patches + //pymecari_native). Desktop builds do
+# not use it.
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Android arm64-v8a target platform (toolchain: @androidndk from
+# rules_android_ndk, registered by module_android.bazel).
+platform(
+    name = "android_arm64",
+    constraint_values = [
+        "@platforms//os:android",
+        "@platforms//cpu:arm64",
+    ],
+)
+
+# iOS: Unity links native plugins statically into UnityFramework, so ship the
+# C ABI and every transitive dependency as one static archive. The 12 mecari_*
+# functions are the API; the other (C++-namespaced / ICU-versioned) symbols
+# are dead-stripped by the app's linker.
+cc_static_library(
+    name = "mecari_capi_static",
+    target_compatible_with = ["@platforms//os:ios"],
+    deps = ["//pymecari_native:capi_impl"],
+)
+
+# Android: shared library loaded by P/Invoke ("mecari_capi"). The NDK
+# toolchain links libc++ statically (c++_static); only mecari_* is exported.
+cc_binary(
+    name = "libmecari_capi.so",
+    additional_linker_inputs = ["//pymecari_native:mecari_capi.lds"],
+    linkopts = [
+        "-Wl,--version-script=$(location //pymecari_native:mecari_capi.lds)",
+        "-Wl,--gc-sections",
+        "-Wl,-z,noexecstack",
+        # lld exports the synthesized __start_/__stop_<section> symbols (upb's
+        # pb_defaults) unless they are hidden; keep only mecari_* public.
+        "-Wl,-z,start-stop-visibility=hidden",
+        # Android 15+ devices may use 16 KB pages (Google Play requirement).
+        "-Wl,-z,max-page-size=16384",
+        "-Wl,-soname,libmecari_capi.so",
+    ],
+    linkshared = True,
+    target_compatible_with = ["@platforms//os:android"],
+    deps = ["//pymecari_native:capi_impl"],
+)

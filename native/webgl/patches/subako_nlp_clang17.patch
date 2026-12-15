@@ -1,0 +1,23 @@
+--- a/subako_nlp/text_lattice/text_lattice_node.h
++++ b/subako_nlp/text_lattice/text_lattice_node.h
+@@ -150,6 +150,12 @@
+     prev_constraints_ = nullptr;
+   }
+ 
++#if defined(__clang__) && __clang_major__ < 18
++  // uMecari: clang < 18 (emscripten 3.1.38 = Unity 6000.0-6000.3 WebGL) rejects
++  // these constrained friend template redeclarations ("type constraint differs
++  // in template redeclaration"). Make the member public instead.
++ public:
++#else
+   template <TextLatticeNodeWithPrevConstraintsConcept>
+   friend class ReadOnlyTextLatticeWithPrevConstraints;
+ 
+@@ -158,6 +164,7 @@
+   friend class TextLatticeWithPrevConstraints;
+ 
+  private:
++#endif
+   // By default, adjacent nodes are fully connected.
+   // Setting `prev_constraints` limits the node's inbound edges to these.
+   TextLatticeNodePrevConstraintsVector* prev_constraints_ = nullptr;
