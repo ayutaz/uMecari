@@ -28,7 +28,6 @@ namespace UMecari
             ModelInfo = info;
             _keepRawJson = settings.KeepRawJson;
             _defaultMaxConcurrency = settings.DefaultMaxConcurrency > 0 ? settings.DefaultMaxConcurrency : Environment.ProcessorCount;
-            MecariRuntime.Register(this);
         }
 
         /// <summary>Model information (engine info + catalog metadata when known).</summary>
@@ -40,38 +39,52 @@ namespace UMecari
         public bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
         // ---- creation ----------------------------------------------------------------------
+        //
+        // Every creation path captures MecariRuntime.ShutdownGeneration when it starts. If
+        // MecariRuntime.ShutdownAll() runs before the analyzer is registered (e.g. play mode exits
+        // while a model is loading on a worker), the new analyzer is disposed at once and the
+        // creation throws OperationCanceledException instead of leaking a live engine.
+        //
+        // The *Async methods run their work through MecariTaskRunner: Task.Run on threaded
+        // platforms, inline on the calling thread in WebGL players (no threads), where the
+        // returned task is already completed.
 
         /// <summary>
         /// Ensures an official model is cached (downloading and verifying it when needed via
         /// <c>settings.ModelManager ?? MecariModelManager.Default</c>), then loads it on a
-        /// background thread.
+        /// background thread (inline on WebGL players).
         /// </summary>
+        /// <exception cref="OperationCanceledException">Cancelled, or <see cref="MecariRuntime.ShutdownAll"/> ran before creation finished (the analyzer is then already disposed).</exception>
         public static async Task<MecariAnalyzer> CreateAsync(MecariModel model, MecariSettings? settings = null, IProgress<MecariDownloadProgress>? progress = null, CancellationToken cancellationToken = default)
         {
+            long generation = MecariRuntime.ShutdownGeneration;
             settings ??= new MecariSettings();
             var manager = settings.ModelManager ?? MecariModelManager.Default;
             string path = await manager.EnsureModelAsync(model, progress, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
+            MecariRuntime.ThrowIfShutdownSince(generation);
             var spec = manager.GetSpec(model);
             var s = settings;
-            return await Task.Run(() =>
+            return await MecariTaskRunner.Run(() =>
             {
                 byte[] bytes = ReadModelFile(path);
                 cancellationToken.ThrowIfCancellationRequested();
-                return CreateCore(bytes, s, spec.Name, spec.Release, spec.Sha256, path);
+                return CreateCore(bytes, s, spec.Name, spec.Release, spec.Sha256, path, generation);
             }, cancellationToken).ConfigureAwait(false);
         }
 
-        /// <summary>Loads a model file (<c>.bin.xz</c> or <c>.bin</c>) on a background thread.</summary>
+        /// <summary>Loads a model file (<c>.bin.xz</c> or <c>.bin</c>) on a background thread (inline on WebGL players).</summary>
+        /// <remarks>The task throws <see cref="OperationCanceledException"/> when cancelled or when <see cref="MecariRuntime.ShutdownAll"/> ran before creation finished.</remarks>
         public static Task<MecariAnalyzer> CreateFromFileAsync(string path, MecariSettings? settings = null, CancellationToken cancellationToken = default)
         {
             if (path == null) throw new ArgumentNullException(nameof(path));
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.Run(() =>
+            long generation = MecariRuntime.ShutdownGeneration;
+            return MecariTaskRunner.Run(() =>
             {
                 byte[] bytes = ReadModelFile(path);
                 cancellationToken.ThrowIfCancellationRequested();
-                return CreateCore(bytes, settings ?? new MecariSettings(), GuessModelName(path), null, null, path);
+                return CreateCore(bytes, settings ?? new MecariSettings(), GuessModelName(path), null, null, path, generation);
             }, cancellationToken);
         }
 
@@ -79,38 +92,54 @@ namespace UMecari
         public static MecariAnalyzer CreateFromFile(string path, MecariSettings? settings = null)
         {
             if (path == null) throw new ArgumentNullException(nameof(path));
+            long generation = MecariRuntime.ShutdownGeneration;
             byte[] bytes = ReadModelFile(path);
-            return CreateCore(bytes, settings ?? new MecariSettings(), GuessModelName(path), null, null, path);
+            return CreateCore(bytes, settings ?? new MecariSettings(), GuessModelName(path), null, null, path, generation);
         }
 
         /// <summary>Creates an analyzer from model bytes (copied by the backend).</summary>
         public static MecariAnalyzer CreateFromBytes(byte[] modelBytes, MecariSettings? settings = null, string? modelName = null)
         {
             if (modelBytes == null) throw new ArgumentNullException(nameof(modelBytes));
-            return CreateCore(modelBytes, settings ?? new MecariSettings(), modelName, null, null, null);
+            return CreateCore(modelBytes, settings ?? new MecariSettings(), modelName, null, null, null, MecariRuntime.ShutdownGeneration);
         }
 
         /// <summary>Creates an analyzer from model bytes (copied by the backend).</summary>
         public static MecariAnalyzer CreateFromBytes(ReadOnlySpan<byte> modelBytes, MecariSettings? settings = null, string? modelName = null)
         {
-            return CreateCore(modelBytes, settings ?? new MecariSettings(), modelName, null, null, null);
+            return CreateCore(modelBytes, settings ?? new MecariSettings(), modelName, null, null, null, MecariRuntime.ShutdownGeneration);
         }
 
-        private static MecariAnalyzer CreateCore(ReadOnlySpan<byte> bytes, MecariSettings settings, string? name, string? release, string? sha256, string? path)
+        /// <param name="generation">
+        /// <see cref="MecariRuntime.ShutdownGeneration"/> captured when the public creation call
+        /// started. If a shutdown happened since, the analyzer is disposed and
+        /// <see cref="OperationCanceledException"/> is thrown.
+        /// </param>
+        private static MecariAnalyzer CreateCore(ReadOnlySpan<byte> bytes, MecariSettings settings, string? name, string? release, string? sha256, string? path, long generation)
         {
+            MecariRuntime.ThrowIfShutdownSince(generation);
             var backend = settings.Backend ?? MecariBackends.Default;
             var engine = backend.CreateEngine(bytes, settings.MaxDecompressedBytes);
+            MecariAnalyzer analyzer;
             try
             {
                 var info = MecariJsonParser.ParseEngineInfo(engine.InfoJson);
                 var modelInfo = new MecariModelInfo(name, release, sha256, path, info.PronType, info.ModelKind, info.HasPitchAccent);
-                return new MecariAnalyzer(backend, engine, modelInfo, settings);
+                analyzer = new MecariAnalyzer(backend, engine, modelInfo, settings);
             }
             catch
             {
                 engine.Dispose();
                 throw;
             }
+            if (!MecariRuntime.TryRegister(analyzer, generation))
+            {
+                // ShutdownAll() ran while the engine was being created: it could not see this
+                // analyzer, so release the engine now instead of leaving it to the finalizer.
+                analyzer.Dispose();
+                throw MecariRuntime.ShutdownDuringCreation();
+            }
+            return analyzer;
         }
 
         private static byte[] ReadModelFile(string path)
@@ -152,7 +181,8 @@ namespace UMecari
         }
 
         /// <summary>
-        /// Analyzes on a thread-pool thread. Cancellation is checked before the native call starts;
+        /// Analyzes on a thread-pool thread (inline on WebGL players, where the returned task is
+        /// already completed). Cancellation is checked before the native call starts;
         /// a native call that is already running cannot be interrupted and runs to completion
         /// (its result is then discarded if the token was cancelled).
         /// </summary>
@@ -161,7 +191,7 @@ namespace UMecari
             if (text == null) throw new ArgumentNullException(nameof(text));
             ThrowIfDisposed();
             if (cancellationToken.IsCancellationRequested) return Task.FromCanceled<MecariAnalysisResult>(cancellationToken);
-            return Task.Run(() =>
+            return MecariTaskRunner.Run(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 return Analyze(text);
@@ -172,6 +202,8 @@ namespace UMecari
         /// Analyzes many texts with bounded concurrency. Results keep the input order. On
         /// cancellation no new items are started, running items finish, and the task is cancelled.
         /// If an item fails, no new items are started and the first failure is thrown.
+        /// On WebGL players items run one by one on the calling thread; cancellation and progress
+        /// are still checked / reported between items.
         /// </summary>
         /// <param name="maxConcurrency">0 = <see cref="MecariSettings.DefaultMaxConcurrency"/>.</param>
         public async Task<IReadOnlyList<MecariAnalysisResult>> AnalyzeBatchAsync(IEnumerable<string> texts, int maxConcurrency = 0, IProgress<MecariBatchProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -204,7 +236,7 @@ namespace UMecari
                     {
                         await sem.WaitAsync(linked.Token).ConfigureAwait(false);
                         int index = i;
-                        running.Add(Task.Run(() =>
+                        running.Add(MecariTaskRunner.Run(() =>
                         {
                             try
                             {
@@ -221,7 +253,7 @@ namespace UMecari
                             {
                                 sem.Release();
                             }
-                        }));
+                        }, CancellationToken.None));
                     }
                 }
                 catch (OperationCanceledException e)

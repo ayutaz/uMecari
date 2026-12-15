@@ -28,11 +28,19 @@ namespace UMecari
             return bytes;
         }
 
-        /// <summary>Async variant of <see cref="LoadBytes"/> (reads and hashes off the calling thread).</summary>
+        /// <summary>
+        /// Async variant of <see cref="LoadBytes"/> (reads and hashes off the calling thread). In
+        /// WebGL players (no threads) it runs <see cref="LoadBytes"/> inline and returns a completed task.
+        /// </summary>
         public static Task<byte[]> LoadBytesAsync(string path, MecariModelSpec? spec = null, CancellationToken cancellationToken = default)
         {
             if (path is null) throw new ArgumentNullException(nameof(path));
-            return Task.Run(async () =>
+            if (MecariTaskRunner.RunsInline)
+            {
+                // No thread pool: read synchronously (same size / SHA256 checks as the async path).
+                return MecariTaskRunner.Run(() => LoadBytes(path, spec), cancellationToken);
+            }
+            return MecariTaskRunner.RunAsync(async () =>
             {
                 if (!File.Exists(path)) throw new MecariModelException($"Model file not found: {path}", MecariModelErrorKind.NotFound);
                 using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, useAsync: true);
