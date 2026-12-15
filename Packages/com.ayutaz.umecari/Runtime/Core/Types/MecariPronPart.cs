@@ -34,7 +34,7 @@ namespace UMecari
         /// <summary><see cref="Pronunciation"/> split into moras (official <c>SplitIntoMorasForRuby</c>).</summary>
         public IReadOnlyList<string> Moras { get; }
 
-        /// <summary>True for the special pronunciations "∅", "*" and "sil*".</summary>
+        /// <summary>True for the special pronunciations "∅", "*", "sil" and "sil-s" / "sil-m" / "sil-l" (pauses).</summary>
         public bool IsSpecial { get; }
 
         /// <summary>The part comes from foreign-script (e.g. Latin) to kana conversion.</summary>
@@ -47,9 +47,12 @@ namespace UMecari
         public bool PhraseStart { get; }
 
         /// <summary>
-        /// Accent nucleus of this part in moras as predicted by Mecari (part-local).
-        /// 0 = heiban (flat). null = no accent information (never treat null as 0).
-        /// This is not the phrase-level accent: see <see cref="MecariAccentPhrase.AccentType"/>.
+        /// Part-local accent nucleus as predicted by Mecari: the 1-based mora position of the
+        /// down-pitch WITHIN THIS PART. 0 = no nucleus inside this part (which is NOT necessarily
+        /// heiban: the nucleus may be in another part of the same phrase). null = no accent
+        /// information (<see cref="HasAccent"/> is false: models without pitch accent, special parts).
+        /// Never treat null as 0. For the phrase-level accent (0 = heiban) use
+        /// <see cref="MecariAccentPhrase.AccentType"/>.
         /// </summary>
         public int? AccentType { get; }
     }

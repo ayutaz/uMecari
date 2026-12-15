@@ -45,9 +45,10 @@ namespace UMecari
         /// <summary>Surface text of the phrase (original text).</summary>
         public string Text { get; }
 
-        /// <summary>Pronunciation of the phrase (non-special parts concatenated).</summary>
+        /// <summary>Pronunciation of the phrase (prons of the parts in the phrase concatenated).</summary>
         public string Pronunciation { get; }
 
+        /// <summary>Kana moras of the phrase (what accent types count; non-kana units are dropped).</summary>
         public IReadOnlyList<string> Moras { get; }
 
         public int MoraCount => Moras.Count;
@@ -62,6 +63,10 @@ namespace UMecari
         public int Start { get; }
         public int End { get; }
 
+        /// <summary>
+        /// Contiguous token range from the first to the last token contributing a part. A token whose
+        /// parts belong to two phrases appears in both, so neighbouring Start/End ranges can overlap.
+        /// </summary>
         public IReadOnlyList<int> TokenIndices { get; }
 
         public IReadOnlyList<MecariPartRef> Parts { get; }
