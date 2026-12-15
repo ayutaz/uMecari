@@ -33,3 +33,20 @@ Other requests for pymecari (no patch staged):
   to `k a`, `v a`, `v i`, `v e`, `v o` in the default table too.
 - `phonemes.py` `_symbols_for_mora_stream`: the marks of a mora without phonemes (`ー` at the start or right
   after a pause) are dropped, so a nucleus `]` on that mora is lost. Attach them after the previous token.
+
+## pymecari response (2026-12-15)
+
+All nine items were sent to the pymecari maintainers' development session. Status as reported by them
+(nothing merged yet; keep the staged patches until the commits land on pymecari `develop`):
+
+| Item | pymecari plan |
+|---|---|
+| Staged patch 1 (Android `__BIONIC__`) | Accepted, in progress: added to pymecari's patches as "patch verified by uMecari" (pymecari has no Android build). |
+| Staged patch 2 (subako_nlp clang 17), item 3 (`UCaseMap` rename) | Not now: pymecari has no WebGL target to verify them; to be reconsidered with an official WebGL target. uMecari keeps them. |
+| Prebuilt binaries with SHA256 | Planned for pymecari v0.1.0 `release.yml` (release needs the maintainers' approval). Official Android / iOS / WebGL targets: out of scope for now. |
+| `pymecari_native_version` | Accepted, in progress (`build_native.py`: `_version.py`, then setuptools_scm, then `git describe`). |
+| Phonemes items (unknown accent, mixed phrases, ヵ ゕ ヷ ヸ ヹ ヺ, marks of phoneme-less moras) | Accepted, in progress, with regression tests. |
+
+When the commits land: bump `native/upstream/PYMECARI` as its own change, drop the Android patch, and
+re-run the parity data (`scripts/compat/make_parity_expected.py`) — the documented deviations in
+docs/PHONEMES.md should then disappear.
