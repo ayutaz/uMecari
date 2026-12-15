@@ -1,0 +1,4 @@
+# intermediate outputs of compare/run_compare.sh (final reports are copied to results/)
+results/compare/
+results/**/work/
+results/**/runs/

@@ -1,0 +1,214 @@
+// uMecari -> uPiper adapter (sample).
+//
+// This file is shipped as .txt so that it does not compile in projects without uPiper.
+// Copy it into a project that has BOTH uMecari and uPiper, rename it to
+// MecariUPiperPhonemizer.cs and reference the uPiper and UMecari.Core assemblies
+// (see README.md). Written against uPiper commit 3ede309 (Assets/uPiper/Runtime/Core/Phonemizers/IPhonemizer.cs,
+// Backend/PhonemeOptions.cs, Implementations/DotNetG2PPhonemizer.cs).
+//
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using UMecari;
+using UMecari.Phonemes;
+using uPiper.Core.Phonemizers;
+using uPiper.Core.Phonemizers.Backend;
+
+namespace UMecari.Samples.UPiperIntegration
+{
+    /// <summary>
+    /// uPiper <see cref="IPhonemizer"/> backed by Mecari (prons_pitch recommended).
+    /// The output follows the conventions of uPiper's DotNetG2PPhonemizer so that
+    /// uPiper's PhonemeEncoder can encode it unchanged:
+    /// <list type="bullet">
+    /// <item><description>pauses are "_"; no "^" (PhonemeEncoder adds BOS);</description></item>
+    /// <item><description>multi-character consonants and "cl" are PUA characters (as OpenJTalkToPiperMapping does);</description></item>
+    /// <item><description>N variants are the raw strings "N_m"/"N_n"/"N_ng"/"N_uvular" (PhonemeEncoder maps them);</description></item>
+    /// <item><description>the last token is "$", "?", "?!", "?." or "?~" (EOS-like, so no extra "$" is added);</description></item>
+    /// <item><description>no inline "[ ] #" symbols: prosody goes through ProsodyA1/A2/A3 (0 for "_" and the end marker).</description></item>
+    /// </list>
+    /// </summary>
+    public sealed class MecariUPiperPhonemizer : IPhonemizer
+    {
+        private readonly MecariAnalyzer _analyzer;
+        private readonly bool _ownsAnalyzer;
+        private bool _disposed;
+
+        /// <param name="analyzer">A Mecari analyzer; use MecariModel.PronsPitch for TTS.</param>
+        /// <param name="ownsAnalyzer">Dispose the analyzer together with this phonemizer.</param>
+        public MecariUPiperPhonemizer(MecariAnalyzer analyzer, bool ownsAnalyzer = false)
+        {
+            _analyzer = analyzer ?? throw new ArgumentNullException(nameof(analyzer));
+            _ownsAnalyzer = ownsAnalyzer;
+        }
+
+        /// <summary>Creates an analyzer for prons_pitch (downloads the model on first use).</summary>
+        public static async Task<MecariUPiperPhonemizer> CreateAsync(CancellationToken cancellationToken = default)
+        {
+            var analyzer = await MecariAnalyzer.CreateAsync(MecariModel.PronsPitch, cancellationToken: cancellationToken);
+            return new MecariUPiperPhonemizer(analyzer, ownsAnalyzer: true);
+        }
+
+        /// <summary>
+        /// Heuristic vowel devoicing (MecariDevoicing, same rule as pymecari devoice_vowels). Off by default.
+        /// dot-net-g2p devoices with POS-aware OpenJTalk rules; turn this on if your voice was trained on
+        /// OpenJTalk output with devoiced vowels.
+        /// </summary>
+        public bool Devoice { get; set; }
+
+        /// <summary>
+        /// Add a "_" before and after the phonemes in <see cref="PhonemizeWithProsody"/>, like
+        /// DotNetG2PPhonemizer.PhonemizeWithProsody (its sil labels become "_"). Default true.
+        /// </summary>
+        public bool PadWithSilence { get; set; } = true;
+
+        /// <summary>Use only "?" for questions (models without the ?! ?. ?~ tokens). Default false.</summary>
+        public bool BasicQuestionMarkersOnly { get; set; }
+
+        /// <summary>Same shape as DotNetG2PPhonemizer.ProsodyResult.</summary>
+        public sealed class ProsodyResult
+        {
+            public string[] Phonemes { get; set; } = Array.Empty<string>();
+            public int[] ProsodyA1 { get; set; } = Array.Empty<int>();
+            public int[] ProsodyA2 { get; set; } = Array.Empty<int>();
+            public int[] ProsodyA3 { get; set; } = Array.Empty<int>();
+            public int PhonemeCount { get; set; }
+        }
+
+        public async Task<PhonemeResult> PhonemizeAsync(string text, string language = "ja", CancellationToken cancellationToken = default)
+        {
+            ThrowIfDisposed();
+            if (language != "ja")
+            {
+                return new PhonemeResult { OriginalText = text ?? string.Empty, Language = language, Success = false, Error = "MecariUPiperPhonemizer supports only 'ja'." };
+            }
+            if (string.IsNullOrEmpty(text))
+            {
+                return new PhonemeResult { OriginalText = text ?? string.Empty, Language = language, Backend = "uMecari" };
+            }
+
+            var started = DateTime.UtcNow;
+            var analysis = await _analyzer.AnalyzeAsync(text, cancellationToken);
+            var p = Build(analysis, padWithSilence: false);
+            var elapsed = DateTime.UtcNow - started;
+            int n = p.Phonemes.Length;
+            return new PhonemeResult
+            {
+                OriginalText = text,
+                Language = "ja",
+                Phonemes = p.Phonemes,
+                PhonemeIds = new int[n],        // set later by uPiper's PhonemeEncoder
+                Durations = new float[n],
+                Pitches = new float[n],
+                ProsodyA1 = p.ProsodyA1,
+                ProsodyA2 = p.ProsodyA2,
+                ProsodyA3 = p.ProsodyA3,
+                Backend = "uMecari",
+                ProcessingTime = elapsed,
+                ProcessingTimeMs = (float)elapsed.TotalMilliseconds,
+                Metadata = new Dictionary<string, object>
+                {
+                    ["MecariModel"] = analysis.Model?.Name ?? "(custom)",
+                    ["MecariPronunciation"] = analysis.Pronunciation,
+                },
+            };
+        }
+
+        /// <summary>
+        /// Phonemes with A1/A2/A3, shaped like DotNetG2PPhonemizer.PhonemizeWithProsody. Feed the result to
+        /// uPiper's PhonemeEncoder.EncodeWithProsody and InferenceAudioGenerator.GenerateAudioWithProsodyAsync
+        /// (PiperTTS only takes its prosody path for DotNetG2PPhonemizer; see README.md).
+        /// </summary>
+        public ProsodyResult PhonemizeWithProsody(string text)
+        {
+            ThrowIfDisposed();
+            if (string.IsNullOrEmpty(text)) return new ProsodyResult();
+            return Build(_analyzer.Analyze(text), PadWithSilence);
+        }
+
+        public void ClearCache()
+        {
+            // No cache: Mecari analysis is fast and uPiper's PhonemeCache can wrap this phonemizer.
+        }
+
+        public CacheStatistics GetCacheStatistics() => new CacheStatistics();
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (_ownsAnalyzer) _analyzer.Dispose();
+        }
+
+        private ProsodyResult Build(MecariAnalysisResult analysis, bool padWithSilence)
+        {
+            var tokens = new List<string>();
+            var a1 = new List<int>();
+            var a2 = new List<int>();
+            var a3 = new List<int>();
+
+            void Add(string token, int x1, int x2, int x3)
+            {
+                tokens.Add(token); a1.Add(x1); a2.Add(x2); a3.Add(x3);
+            }
+
+            if (padWithSilence) Add("_", 0, 0, 0);
+
+            if (analysis.HasPitchAccent)
+            {
+                // pymecari-compatible accent phrases and A1/A2/A3 (one value per mora, shared by its phonemes).
+                foreach (var m in MecariProsody.ComputeMoras(analysis))
+                {
+                    if (m.PauseBefore) Add("_", 0, 0, 0);
+                    foreach (var ph in m.Phonemes) Add(ph, m.A1, m.A2, m.A3);
+                }
+            }
+            else
+            {
+                // Models without pitch accent: phonemes only, A1/A2/A3 = 0.
+                foreach (var ph in MecariPhonemizer.ToPhonemes(analysis))
+                {
+                    Add(ph == MecariPhonemizer.Pause ? "_" : ph, 0, 0, 0);
+                }
+            }
+
+            if (padWithSilence) Add("_", 0, 0, 0);
+
+            // End marker before devoicing (no devoicing before "?", as in pymecari). It stays a raw string:
+            // PhonemeEncoder treats "$ ? ?! ?. ?~" as EOS-like and maps them itself.
+            Add(MecariPhonemizer.GetQuestionMarker(analysis.Text, !BasicQuestionMarkersOnly), 0, 0, 0);
+
+            // Same length in and out, so the A1/A2/A3 lists stay aligned.
+            IReadOnlyList<string> processed = tokens;
+            if (Devoice) processed = MecariPhonemizer.DevoiceVowels(processed);
+
+            // uPiper-specific: piper-plus N variants on raw phonemes ("_" is a skip token), then PUA for
+            // consonants and cl; N_* stay raw strings (PhonemeEncoder maps them), like DotNetG2PPhonemizer.
+            var withN = MecariPhonemizer.ApplyNVariants(processed);
+            var phonemes = new string[withN.Count];
+            for (int i = 0; i < withN.Count; i++)
+            {
+                var t = withN[i];
+                bool keepRaw = t.StartsWith("N_", StringComparison.Ordinal) || (i == withN.Count - 1);
+                phonemes[i] = keepRaw ? t : MecariPhonemeEncoding.Encode(t);
+            }
+
+            return new ProsodyResult
+            {
+                Phonemes = phonemes,
+                ProsodyA1 = a1.ToArray(),
+                ProsodyA2 = a2.ToArray(),
+                ProsodyA3 = a3.ToArray(),
+                PhonemeCount = phonemes.Length,
+            };
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(MecariUPiperPhonemizer));
+        }
+    }
+}

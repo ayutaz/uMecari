@@ -1,0 +1,1217 @@
+{
+ "schema": "umecari-compare/1",
+ "date_utc": "2026-12-15T03:49:30Z",
+ "platform": "macos-arm64",
+ "machine": {
+  "os": "Darwin-25.2.0-arm64-arm-64bit-Mach-O",
+  "arch": "arm64",
+  "logical_cpus": 16,
+  "python": "3.14.5",
+  "model": "Mac16,6",
+  "cpu": "Apple M4 Max",
+  "memory_bytes": 68719476736,
+  "os_version": "macOS 26.2",
+  "loadavg_1m_at_aggregate": 2.23828125
+ },
+ "results": [
+  {
+   "runner": "dot-net-g2p",
+   "label": "dot-net-g2p 1.10.0-local (Japanese G2P, G2PEngine.ToPhonemes + MeCabTokenizer)",
+   "output_scope": "g2p-phonemes (different task: dictionary-based G2P, not Mecari analysis)",
+   "model": "naist-jdic (open_jtalk_dic_utf_8-1.11)",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "init_ms": 14.804,
+   "latency_us": {
+    "p50": 263.916,
+    "p95": 307.375,
+    "p99": 1071.458,
+    "mean": 286.766,
+    "min": 0,
+    "max": 9498.25
+   },
+   "throughput_sentences_per_s": 3486.784,
+   "rss_kb": {
+    "before_init": 39456,
+    "after_init": 150080,
+    "after_run": 190608
+   },
+   "errors": 0,
+   "runtime": ".NET 10.0.10",
+   "notes": "dot-net-g2p referenced from source via ProjectReference (DotNetG2P.Core + DotNetG2P.MeCab), Release build @ b5f886f. Pipeline per call: TextNormalizer -> pure-C# MeCab-compatible tokenizer (double-array trie + lattice/Viterbi over naist-jdic) -> OpenJTalk NJD rules (pronunciation, digits, accent phrase/type, vowel devoicing) -> space-separated phoneme string. Output is OpenJTalk-style phonemes, not Mecari tokens/POS; not comparable as an accuracy measure. init_ms = MeCabTokenizer(dictPath) + G2PEngine construction only; the first call (lazy lattice/Viterbi construction + JIT) took 22.608 ms and is excluded. Throughput = measured calls / wall time of the measured loop. Per-iteration wall ms: 108.5, 113.0, 104.3, 94.6, 94.4. Known upstream perf issue (dot-net-g2p 1.10.0-local): LatticeBuilder reuses its endNodes buffer sized to the longest input seen so far and does not clear entries past the current text, and ViterbiDecoder.Decode iterates endNodes.Length (not textLength+2), so after one long input every later call re-relaxes the stale lattice; steady-state latencies here include that cost (a corpus without the long-* sentences runs ~3x faster per call). 8 empty/whitespace-only sentence(s) are included (ToPhonemes returns \"\" without analysis). dict=<tmp>; checksum(output chars)=222408.",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    263.9,
+    263.9,
+    264.1
+   ]
+  },
+  {
+   "runner": "native-c",
+   "label": "mecari_capi C ABI v1 (C, direct)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "model": "prons",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.37,
+   "init_ms": 349.7,
+   "latency_us": {
+    "p50": 156.0,
+    "p95": 322.0,
+    "p99": 3381.0,
+    "mean": 284.3,
+    "min": 0.0,
+    "max": 26659.0
+   },
+   "cpu_us": {
+    "p50": 156.0,
+    "p95": 322.63,
+    "p99": 3381.87,
+    "mean": 284.42
+   },
+   "throughput_sentences_per_s": 3513.96,
+   "loadavg_1m": 2.88,
+   "rss_kb": {
+    "before_init": 6816,
+    "after_init": 109968,
+    "after_run": 116912
+   },
+   "errors": 0,
+   "runtime": "{\"abi_version\":1,\"pymecari_native_version\":\"0.0.0+unknown\",\"upstream_commit\":\"8c688b865ea15adec1c7d8a7454d5dee6aa8ea95\",\"compiler\":\"clang 17.0.0\",\"cxx_stdlib\":\"libc++ 200100\",\"icu_data\":\"embedded\"}",
+   "notes": "model load = mecari_engine_create (XZ decompress + FlatBuffer verify); latency = analyze_json + free",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    156.0,
+    158.0,
+    159.0
+   ]
+  },
+  {
+   "runner": "native-c",
+   "label": "mecari_capi C ABI v1 (C, direct)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "model": "prons",
+   "threads": 8,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.289,
+   "init_ms": 350.252,
+   "latency_us": {
+    "p50": 172.0,
+    "p95": 353.0,
+    "p99": 3644.0,
+    "mean": 309.83,
+    "min": 0.0,
+    "max": 28264.0
+   },
+   "cpu_us": {
+    "p50": 172.33,
+    "p95": 353.92,
+    "p99": 3643.58,
+    "mean": 309.94
+   },
+   "throughput_sentences_per_s": 20201.68,
+   "loadavg_1m": 2.88,
+   "rss_kb": {
+    "before_init": 6848,
+    "after_init": 109920,
+    "after_run": 126912
+   },
+   "errors": 0,
+   "runtime": "{\"abi_version\":1,\"pymecari_native_version\":\"0.0.0+unknown\",\"upstream_commit\":\"8c688b865ea15adec1c7d8a7454d5dee6aa8ea95\",\"compiler\":\"clang 17.0.0\",\"cxx_stdlib\":\"libc++ 200100\",\"icu_data\":\"embedded\"}",
+   "notes": "model load = mecari_engine_create (XZ decompress + FlatBuffer verify); latency = analyze_json + free",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    172.0,
+    174.0,
+    174.0
+   ]
+  },
+  {
+   "model": "prons",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.4119,
+   "init_ms": 339.195,
+   "rss_kb": {
+    "before_init": 43760,
+    "after_init": 148816
+   },
+   "runtime": ".NET 10.0.10",
+   "loadavg_1m": 2.7333984375,
+   "runner": "umecari-csharp",
+   "label": "uMecari MecariAnalyzer.Analyze (C#, P/Invoke)",
+   "output_scope": "mecari-analysis (parsed MecariAnalysisResult with tokens/accent phrases)",
+   "latency_us": {
+    "p50": 172.375,
+    "p95": 345.5,
+    "p99": 3673.084,
+    "mean": 308.2608646239552,
+    "min": 0.542,
+    "max": 28503.083
+   },
+   "cpu_us": {
+    "p50": 172.54199999943376,
+    "p95": 345.66600000020117,
+    "p99": 3673.25,
+    "mean": 308.3804952646307,
+    "min": 0.6669999994337559,
+    "max": 28503.4160000002
+   },
+   "throughput_sentences_per_s": 3241.025303464557,
+   "errors": 0,
+   "rounds": 2,
+   "p50_all_rounds_us": [
+    172.4,
+    181.1
+   ]
+  },
+  {
+   "model": "prons",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.4014,
+   "init_ms": 343.0499,
+   "rss_kb": {
+    "before_init": 43744,
+    "after_init": 148928
+   },
+   "runtime": ".NET 10.0.10",
+   "loadavg_1m": 3.02392578125,
+   "runner": "umecari-csharp-raw",
+   "label": "uMecari IMecariEngineHandle.AnalyzeJson (C#, P/Invoke, no parse)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "latency_us": {
+    "p50": 160.75,
+    "p95": 324.792,
+    "p99": 3432.25,
+    "mean": 292.2461849582171,
+    "min": 0.25,
+    "max": 27383.958
+   },
+   "cpu_us": {
+    "p50": 160.875,
+    "p95": 325,
+    "p99": 3432.375,
+    "mean": 292.3715158774453,
+    "min": 0.375,
+    "max": 27384.3339999998
+   },
+   "throughput_sentences_per_s": 3421.772640566622,
+   "errors": 0,
+   "rounds": 2,
+   "p50_all_rounds_us": [
+    160.8,
+    161.6
+   ]
+  },
+  {
+   "runner": "python-ctypes",
+   "label": "C ABI via Python ctypes, raw JSON (CPython 3.14.5; not pymecari)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string, not parsed)",
+   "model": "prons",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.4185829786583781,
+   "init_ms": 351.86295898165554,
+   "latency_us": {
+    "p50": 160.87503172457218,
+    "p95": 324.4170220568776,
+    "p99": 3414.41691853106,
+    "mean": 288.9748735996715,
+    "min": 1.7079291865229607,
+    "max": 26665.91596789658
+   },
+   "cpu_us": {
+    "p50": 161.08399999992253,
+    "p95": 324.5829999999339,
+    "p99": 3414.6250000000045,
+    "mean": 289.13637047353956
+   },
+   "throughput_sentences_per_s": 3455.2462595307197,
+   "loadavg_1m": 3.05810546875,
+   "rss_kb": {
+    "before_init": 23808,
+    "after_init": 126784,
+    "after_run": 133744
+   },
+   "errors": 0,
+   "runtime": "CPython 3.14.5 (arm64)",
+   "notes": "same native library as native-c; adds ctypes marshalling + UTF-8 encode/decode",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    160.9,
+    161.0,
+    161.5
+   ]
+  },
+  {
+   "runner": "python-ctypes-parse",
+   "label": "C ABI via Python ctypes, + json.loads (CPython 3.14.5; not pymecari)",
+   "output_scope": "mecari-analysis (ABI v1 JSON parsed with json.loads)",
+   "model": "prons",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.406584051437676,
+   "init_ms": 350.6610409822315,
+   "latency_us": {
+    "p50": 177.7089200913906,
+    "p95": 352.8750967234373,
+    "p99": 3711.9999760761857,
+    "mean": 314.9505423169199,
+    "min": 2.583954483270645,
+    "max": 28768.833028152585
+   },
+   "cpu_us": {
+    "p50": 177.9580000000891,
+    "p95": 353.00000000004775,
+    "p99": 3712.2090000000217,
+    "mean": 315.12212757660143
+   },
+   "throughput_sentences_per_s": 3170.607382226841,
+   "loadavg_1m": 2.8798828125,
+   "rss_kb": {
+    "before_init": 23904,
+    "after_init": 126640,
+    "after_run": 135024
+   },
+   "errors": 0,
+   "runtime": "CPython 3.14.5 (arm64)",
+   "notes": "same native library as native-c; adds ctypes marshalling + UTF-8 encode/decode",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    177.7,
+    178.0,
+    178.5
+   ]
+  },
+  {
+   "runner": "mecari-csharp",
+   "label": "mecari-csharp c078099 (pure C#, .NET 10.0.10)",
+   "output_scope": "mecari-analysis (MecariAnalyzer.Analyze: NormalizeAndRewrite -> Analyze -> AnnotatedSentence tokens with surface, pron parts and reading parts; model has no accent scorer)",
+   "model": "prons",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "init_ms": 671.784,
+   "latency_us": {
+    "p50": 257.375,
+    "p95": 1356.125,
+    "p99": 5557.166,
+    "mean": 659.245,
+    "min": 2,
+    "max": 107139.291
+   },
+   "throughput_sentences_per_s": 1516.887,
+   "rss_kb": {
+    "before_init": 42160,
+    "after_init": 183808,
+    "after_run": 263792
+   },
+   "errors": 0,
+   "runtime": ".NET 10.0.10",
+   "notes": "init breakdown: file_read_ms=1.442, xz_decompress_ms=593.927 (managed SharpCompress), model_build_ms=76.415; model file 15010172 B -> 17263472 B. latency = wall time of one Analyze(string) call incl. UTF-16->UTF-8 conversion and result construction; total measured 1.183 s; tokens produced=28090. Runtime: workstation GC, tiered JIT/PGO defaults, macOS 26.2.0 Arm64; ICU from the OS (macOS libicucore). Warm-up passes excluded from stats.",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    257.4,
+    257.9,
+    262.3
+   ]
+  },
+  {
+   "runner": "native-c",
+   "label": "mecari_capi C ABI v1 (C, direct)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "model": "prons_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.402,
+   "init_ms": 563.396,
+   "latency_us": {
+    "p50": 374.0,
+    "p95": 670.0,
+    "p99": 8459.0,
+    "mean": 650.2,
+    "min": 0.0,
+    "max": 59104.0
+   },
+   "cpu_us": {
+    "p50": 373.92,
+    "p95": 670.21,
+    "p99": 8459.17,
+    "mean": 650.3
+   },
+   "throughput_sentences_per_s": 1537.3,
+   "loadavg_1m": 3.05,
+   "rss_kb": {
+    "before_init": 6816,
+    "after_init": 156096,
+    "after_run": 164752
+   },
+   "errors": 0,
+   "runtime": "{\"abi_version\":1,\"pymecari_native_version\":\"0.0.0+unknown\",\"upstream_commit\":\"8c688b865ea15adec1c7d8a7454d5dee6aa8ea95\",\"compiler\":\"clang 17.0.0\",\"cxx_stdlib\":\"libc++ 200100\",\"icu_data\":\"embedded\"}",
+   "notes": "model load = mecari_engine_create (XZ decompress + FlatBuffer verify); latency = analyze_json + free",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    374.0,
+    375.0,
+    378.0
+   ]
+  },
+  {
+   "runner": "native-c",
+   "label": "mecari_capi C ABI v1 (C, direct)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "model": "prons_pitch",
+   "threads": 8,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.497,
+   "init_ms": 561.397,
+   "latency_us": {
+    "p50": 405.0,
+    "p95": 716.0,
+    "p99": 8752.0,
+    "mean": 697.7,
+    "min": 0.0,
+    "max": 63537.0
+   },
+   "cpu_us": {
+    "p50": 405.21,
+    "p95": 716.79,
+    "p99": 8751.71,
+    "mean": 697.8
+   },
+   "throughput_sentences_per_s": 9011.41,
+   "loadavg_1m": 3.05,
+   "rss_kb": {
+    "before_init": 6832,
+    "after_init": 156064,
+    "after_run": 175664
+   },
+   "errors": 0,
+   "runtime": "{\"abi_version\":1,\"pymecari_native_version\":\"0.0.0+unknown\",\"upstream_commit\":\"8c688b865ea15adec1c7d8a7454d5dee6aa8ea95\",\"compiler\":\"clang 17.0.0\",\"cxx_stdlib\":\"libc++ 200100\",\"icu_data\":\"embedded\"}",
+   "notes": "model load = mecari_engine_create (XZ decompress + FlatBuffer verify); latency = analyze_json + free",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    405.0,
+    406.0,
+    410.0
+   ]
+  },
+  {
+   "model": "prons_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.3725,
+   "init_ms": 547.0056,
+   "rss_kb": {
+    "before_init": 43728,
+    "after_init": 194944
+   },
+   "runtime": ".NET 10.0.10",
+   "loadavg_1m": 3.80810546875,
+   "runner": "umecari-csharp",
+   "label": "uMecari MecariAnalyzer.Analyze (C#, P/Invoke)",
+   "output_scope": "mecari-analysis (parsed MecariAnalysisResult with tokens/accent phrases)",
+   "latency_us": {
+    "p50": 455.042,
+    "p95": 790.583,
+    "p99": 10065.667,
+    "mean": 786.0370662952655,
+    "min": 0.541,
+    "max": 71598.208
+   },
+   "cpu_us": {
+    "p50": 455.20900000073016,
+    "p95": 790.4580000005662,
+    "p99": 10066.08400000073,
+    "mean": 786.1394194986132,
+    "min": 0.625,
+    "max": 71588.875
+   },
+   "throughput_sentences_per_s": 1271.72110270618,
+   "errors": 0,
+   "rounds": 2,
+   "p50_all_rounds_us": [
+    455.0,
+    456.4
+   ]
+  },
+  {
+   "model": "prons_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.3725,
+   "init_ms": 547.0056,
+   "rss_kb": {
+    "before_init": 43728,
+    "after_init": 194944
+   },
+   "runtime": ".NET 10.0.10",
+   "loadavg_1m": 3.80810546875,
+   "runner": "umecari-csharp-raw",
+   "label": "uMecari IMecariEngineHandle.AnalyzeJson (C#, P/Invoke, no parse)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "latency_us": {
+    "p50": 379.25,
+    "p95": 678.291,
+    "p99": 8361.042,
+    "mean": 657.613647910864,
+    "min": 0.25,
+    "max": 59709.208
+   },
+   "cpu_us": {
+    "p50": 379.41599999926984,
+    "p95": 678.4590000007302,
+    "p99": 8361.292000001296,
+    "mean": 657.7146779944441,
+    "min": 0.375,
+    "max": 59711.125
+   },
+   "throughput_sentences_per_s": 1520.6497054567587,
+   "errors": 0,
+   "rounds": 2,
+   "p50_all_rounds_us": [
+    379.2,
+    394.8
+   ]
+  },
+  {
+   "runner": "python-ctypes",
+   "label": "C ABI via Python ctypes, raw JSON (CPython 3.14.5; not pymecari)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string, not parsed)",
+   "model": "prons_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.680709003470838,
+   "init_ms": 564.496707986109,
+   "latency_us": {
+    "p50": 375.87503902614117,
+    "p95": 672.8330627083778,
+    "p99": 8342.500077560544,
+    "mean": 654.5219339513347,
+    "min": 1.6669509932398796,
+    "max": 60801.37495882809
+   },
+   "cpu_us": {
+    "p50": 376.082999999916,
+    "p95": 668.6670000000116,
+    "p99": 8342.915999999923,
+    "mean": 654.6689359331456
+   },
+   "throughput_sentences_per_s": 1526.7833528466288,
+   "loadavg_1m": 3.04931640625,
+   "rss_kb": {
+    "before_init": 23744,
+    "after_init": 174576,
+    "after_run": 182672
+   },
+   "errors": 0,
+   "runtime": "CPython 3.14.5 (arm64)",
+   "notes": "same native library as native-c; adds ctypes marshalling + UTF-8 encode/decode",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    375.9,
+    390.2,
+    409.5
+   ]
+  },
+  {
+   "runner": "python-ctypes-parse",
+   "label": "C ABI via Python ctypes, + json.loads (CPython 3.14.5; not pymecari)",
+   "output_scope": "mecari-analysis (ABI v1 JSON parsed with json.loads)",
+   "model": "prons_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.637375029735267,
+   "init_ms": 565.3932499699295,
+   "latency_us": {
+    "p50": 396.12501859664917,
+    "p95": 704.33400105685,
+    "p99": 8738.124975934625,
+    "mean": 681.364514947996,
+    "min": 2.5830231606960297,
+    "max": 61130.24998921901
+   },
+   "cpu_us": {
+    "p50": 396.0409999999026,
+    "p95": 704.5409999999474,
+    "p99": 8738.415999999916,
+    "mean": 681.5250679665738
+   },
+   "throughput_sentences_per_s": 1466.5838462828192,
+   "loadavg_1m": 2.72021484375,
+   "rss_kb": {
+    "before_init": 23888,
+    "after_init": 172944,
+    "after_run": 183376
+   },
+   "errors": 0,
+   "runtime": "CPython 3.14.5 (arm64)",
+   "notes": "same native library as native-c; adds ctypes marshalling + UTF-8 encode/decode",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    396.1,
+    396.6,
+    415.3
+   ]
+  },
+  {
+   "runner": "mecari-csharp",
+   "label": "mecari-csharp c078099 (pure C#, .NET 10.0.10)",
+   "output_scope": "mecari-analysis (MecariAnalyzer.Analyze: NormalizeAndRewrite -> Analyze -> PredictAccents -> AnnotatedSentence tokens with surface, pron parts, reading parts and context accent labels)",
+   "model": "prons_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "init_ms": 1066.403,
+   "latency_us": {
+    "p50": 571.334,
+    "p95": 1373.291,
+    "p99": 11148.25,
+    "mean": 1072.39,
+    "min": 1.125,
+    "max": 128034.708
+   },
+   "throughput_sentences_per_s": 932.496,
+   "rss_kb": {
+    "before_init": 42176,
+    "after_init": 208208,
+    "after_run": 311616
+   },
+   "errors": 0,
+   "runtime": ".NET 10.0.10",
+   "notes": "init breakdown: file_read_ms=2.352, xz_decompress_ms=966.381 (managed SharpCompress), model_build_ms=97.670; model file 25876900 B -> 29374808 B. latency = wall time of one Analyze(string) call incl. UTF-16->UTF-8 conversion and result construction; total measured 1.925 s; tokens produced=28070. Runtime: workstation GC, tiered JIT/PGO defaults, macOS 26.2.0 Arm64; ICU from the OS (macOS libicucore). Warm-up passes excluded from stats.",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    571.3,
+    578.4,
+    620.7
+   ]
+  },
+  {
+   "runner": "native-c",
+   "label": "mecari_capi C ABI v1 (C, direct)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "model": "readings",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.505,
+   "init_ms": 368.174,
+   "latency_us": {
+    "p50": 153.0,
+    "p95": 316.0,
+    "p99": 3329.0,
+    "mean": 277.89,
+    "min": 0.0,
+    "max": 26069.0
+   },
+   "cpu_us": {
+    "p50": 153.29,
+    "p95": 316.37,
+    "p99": 3328.33,
+    "mean": 278.01
+   },
+   "throughput_sentences_per_s": 3595.0,
+   "loadavg_1m": 3.12,
+   "rss_kb": {
+    "before_init": 6848,
+    "after_init": 109888,
+    "after_run": 116800
+   },
+   "errors": 0,
+   "runtime": "{\"abi_version\":1,\"pymecari_native_version\":\"0.0.0+unknown\",\"upstream_commit\":\"8c688b865ea15adec1c7d8a7454d5dee6aa8ea95\",\"compiler\":\"clang 17.0.0\",\"cxx_stdlib\":\"libc++ 200100\",\"icu_data\":\"embedded\"}",
+   "notes": "model load = mecari_engine_create (XZ decompress + FlatBuffer verify); latency = analyze_json + free",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    153.0,
+    154.0,
+    156.0
+   ]
+  },
+  {
+   "runner": "native-c",
+   "label": "mecari_capi C ABI v1 (C, direct)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "model": "readings",
+   "threads": 8,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.548,
+   "init_ms": 347.6,
+   "latency_us": {
+    "p50": 170.0,
+    "p95": 344.0,
+    "p99": 3546.0,
+    "mean": 303.4,
+    "min": 0.0,
+    "max": 27603.0
+   },
+   "cpu_us": {
+    "p50": 170.21,
+    "p95": 343.83,
+    "p99": 3546.04,
+    "mean": 303.5
+   },
+   "throughput_sentences_per_s": 20609.68,
+   "loadavg_1m": 2.95,
+   "rss_kb": {
+    "before_init": 6832,
+    "after_init": 110000,
+    "after_run": 127184
+   },
+   "errors": 0,
+   "runtime": "{\"abi_version\":1,\"pymecari_native_version\":\"0.0.0+unknown\",\"upstream_commit\":\"8c688b865ea15adec1c7d8a7454d5dee6aa8ea95\",\"compiler\":\"clang 17.0.0\",\"cxx_stdlib\":\"libc++ 200100\",\"icu_data\":\"embedded\"}",
+   "notes": "model load = mecari_engine_create (XZ decompress + FlatBuffer verify); latency = analyze_json + free",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    170.0,
+    170.0,
+    172.0
+   ]
+  },
+  {
+   "model": "readings",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.3843,
+   "init_ms": 334.5638,
+   "rss_kb": {
+    "before_init": 43744,
+    "after_init": 148784
+   },
+   "runtime": ".NET 10.0.10",
+   "loadavg_1m": 2.6474609375,
+   "runner": "umecari-csharp",
+   "label": "uMecari MecariAnalyzer.Analyze (C#, P/Invoke)",
+   "output_scope": "mecari-analysis (parsed MecariAnalysisResult with tokens/accent phrases)",
+   "latency_us": {
+    "p50": 186.75,
+    "p95": 368.75,
+    "p99": 4156.291,
+    "mean": 331.67690194986085,
+    "min": 0.666,
+    "max": 32049.417
+   },
+   "cpu_us": {
+    "p50": 186.91699999989942,
+    "p95": 367.875,
+    "p99": 4156.417000000016,
+    "mean": 331.7463966573812,
+    "min": 0.7919999998994172,
+    "max": 32049.79099999997
+   },
+   "throughput_sentences_per_s": 3011.344336384026,
+   "errors": 0,
+   "rounds": 2,
+   "p50_all_rounds_us": [
+    186.8,
+    194.4
+   ]
+  },
+  {
+   "model": "readings",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.3843,
+   "init_ms": 334.5638,
+   "rss_kb": {
+    "before_init": 43744,
+    "after_init": 148784
+   },
+   "runtime": ".NET 10.0.10",
+   "loadavg_1m": 2.6474609375,
+   "runner": "umecari-csharp-raw",
+   "label": "uMecari IMecariEngineHandle.AnalyzeJson (C#, P/Invoke, no parse)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "latency_us": {
+    "p50": 152,
+    "p95": 310.916,
+    "p99": 3331.291,
+    "mean": 275.80442952646234,
+    "min": 0.375,
+    "max": 25678.916
+   },
+   "cpu_us": {
+    "p50": 152.125,
+    "p95": 311.0419999998994,
+    "p99": 3331.4580000001006,
+    "mean": 275.9234250696359,
+    "min": 0.45800000010058284,
+    "max": 25679.125
+   },
+   "throughput_sentences_per_s": 3625.757576544121,
+   "errors": 0,
+   "rounds": 2,
+   "p50_all_rounds_us": [
+    152,
+    158
+   ]
+  },
+  {
+   "runner": "python-ctypes",
+   "label": "C ABI via Python ctypes, raw JSON (CPython 3.14.5; not pymecari)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string, not parsed)",
+   "model": "readings",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.4786249957978725,
+   "init_ms": 348.2745409710333,
+   "latency_us": {
+    "p50": 156.8750012665987,
+    "p95": 316.6670212522149,
+    "p99": 3355.6249691173434,
+    "mean": 281.4754988987798,
+    "min": 1.7499551177024841,
+    "max": 25891.666999086738
+   },
+   "cpu_us": {
+    "p50": 157.0829999999468,
+    "p95": 316.8340000000436,
+    "p99": 3355.791999999913,
+    "mean": 281.6467816155981
+   },
+   "throughput_sentences_per_s": 3547.2780590601924,
+   "loadavg_1m": 2.953125,
+   "rss_kb": {
+    "before_init": 23888,
+    "after_init": 126864,
+    "after_run": 137728
+   },
+   "errors": 0,
+   "runtime": "CPython 3.14.5 (arm64)",
+   "notes": "same native library as native-c; adds ctypes marshalling + UTF-8 encode/decode",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    156.9,
+    157.9,
+    158.9
+   ]
+  },
+  {
+   "runner": "python-ctypes-parse",
+   "label": "C ABI via Python ctypes, + json.loads (CPython 3.14.5; not pymecari)",
+   "output_scope": "mecari-analysis (ABI v1 JSON parsed with json.loads)",
+   "model": "readings",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 1.5201669884845614,
+   "init_ms": 349.1820420604199,
+   "latency_us": {
+    "p50": 174.7080823406577,
+    "p95": 341.5419487282634,
+    "p99": 3686.6660229861736,
+    "mean": 309.3092780804111,
+    "min": 2.7080532163381577,
+    "max": 28604.542021639645
+   },
+   "cpu_us": {
+    "p50": 174.87500000001876,
+    "p95": 341.75000000002956,
+    "p99": 3678.249999999994,
+    "mean": 309.46683955431615
+   },
+   "throughput_sentences_per_s": 3228.494929920523,
+   "loadavg_1m": 2.953125,
+   "rss_kb": {
+    "before_init": 23888,
+    "after_init": 126640,
+    "after_run": 134944
+   },
+   "errors": 0,
+   "runtime": "CPython 3.14.5 (arm64)",
+   "notes": "same native library as native-c; adds ctypes marshalling + UTF-8 encode/decode",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    174.7,
+    176.3,
+    177.0
+   ]
+  },
+  {
+   "runner": "mecari-csharp",
+   "label": "mecari-csharp c078099 (pure C#, .NET 10.0.10)",
+   "output_scope": "mecari-analysis (MecariAnalyzer.Analyze: NormalizeAndRewrite -> Analyze -> AnnotatedSentence tokens with surface, pron parts and reading parts; model has no accent scorer)",
+   "model": "readings",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "init_ms": 667.159,
+   "latency_us": {
+    "p50": 254.25,
+    "p95": 1275.542,
+    "p99": 5473.625,
+    "mean": 651.464,
+    "min": 2,
+    "max": 113939.75
+   },
+   "throughput_sentences_per_s": 1535.003,
+   "rss_kb": {
+    "before_init": 42224,
+    "after_init": 183456,
+    "after_run": 263072
+   },
+   "errors": 0,
+   "runtime": ".NET 10.0.10",
+   "notes": "init breakdown: file_read_ms=1.466, xz_decompress_ms=589.589 (managed SharpCompress), model_build_ms=76.105; model file 14992092 B -> 17265192 B. latency = wall time of one Analyze(string) call incl. UTF-16->UTF-8 conversion and result construction; total measured 1.169 s; tokens produced=28075. Runtime: workstation GC, tiered JIT/PGO defaults, macOS 26.2.0 Arm64; ICU from the OS (macOS libicucore). Warm-up passes excluded from stats.",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    254.2,
+    258.2,
+    261
+   ]
+  },
+  {
+   "runner": "native-c",
+   "label": "mecari_capi C ABI v1 (C, direct)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "model": "readings_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.327,
+   "init_ms": 565.216,
+   "latency_us": {
+    "p50": 381.0,
+    "p95": 670.0,
+    "p99": 8453.0,
+    "mean": 658.87,
+    "min": 0.0,
+    "max": 59600.0
+   },
+   "cpu_us": {
+    "p50": 380.92,
+    "p95": 670.25,
+    "p99": 8453.46,
+    "mean": 658.97
+   },
+   "throughput_sentences_per_s": 1517.08,
+   "loadavg_1m": 2.95,
+   "rss_kb": {
+    "before_init": 6816,
+    "after_init": 156368,
+    "after_run": 165136
+   },
+   "errors": 0,
+   "runtime": "{\"abi_version\":1,\"pymecari_native_version\":\"0.0.0+unknown\",\"upstream_commit\":\"8c688b865ea15adec1c7d8a7454d5dee6aa8ea95\",\"compiler\":\"clang 17.0.0\",\"cxx_stdlib\":\"libc++ 200100\",\"icu_data\":\"embedded\"}",
+   "notes": "model load = mecari_engine_create (XZ decompress + FlatBuffer verify); latency = analyze_json + free",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    381.0,
+    382.0,
+    387.0
+   ]
+  },
+  {
+   "runner": "native-c",
+   "label": "mecari_capi C ABI v1 (C, direct)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "model": "readings_pitch",
+   "threads": 8,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.38,
+   "init_ms": 588.979,
+   "latency_us": {
+    "p50": 413.0,
+    "p95": 724.0,
+    "p99": 8871.0,
+    "mean": 711.07,
+    "min": 0.0,
+    "max": 65126.0
+   },
+   "cpu_us": {
+    "p50": 413.17,
+    "p95": 723.87,
+    "p99": 8870.67,
+    "mean": 710.6
+   },
+   "throughput_sentences_per_s": 8861.13,
+   "loadavg_1m": 3.24,
+   "rss_kb": {
+    "before_init": 6832,
+    "after_init": 157184,
+    "after_run": 176064
+   },
+   "errors": 0,
+   "runtime": "{\"abi_version\":1,\"pymecari_native_version\":\"0.0.0+unknown\",\"upstream_commit\":\"8c688b865ea15adec1c7d8a7454d5dee6aa8ea95\",\"compiler\":\"clang 17.0.0\",\"cxx_stdlib\":\"libc++ 200100\",\"icu_data\":\"embedded\"}",
+   "notes": "model load = mecari_engine_create (XZ decompress + FlatBuffer verify); latency = analyze_json + free",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    413.0,
+    414.0,
+    415.0
+   ]
+  },
+  {
+   "model": "readings_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.5642,
+   "init_ms": 532.0355,
+   "rss_kb": {
+    "before_init": 43760,
+    "after_init": 195312
+   },
+   "runtime": ".NET 10.0.10",
+   "loadavg_1m": 3.02783203125,
+   "runner": "umecari-csharp",
+   "label": "uMecari MecariAnalyzer.Analyze (C#, P/Invoke)",
+   "output_scope": "mecari-analysis (parsed MecariAnalysisResult with tokens/accent phrases)",
+   "latency_us": {
+    "p50": 447.125,
+    "p95": 776.708,
+    "p99": 10070.542,
+    "mean": 773.5206813370469,
+    "min": 0.583,
+    "max": 71391.75
+   },
+   "cpu_us": {
+    "p50": 447.0830000001006,
+    "p95": 776.8330000001006,
+    "p99": 10070.833999999799,
+    "mean": 773.599676880222,
+    "min": 0.6669999994337559,
+    "max": 71386.875
+   },
+   "throughput_sentences_per_s": 1292.3118904854616,
+   "errors": 0,
+   "rounds": 2,
+   "p50_all_rounds_us": [
+    447.1,
+    470.8
+   ]
+  },
+  {
+   "model": "readings_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.5642,
+   "init_ms": 532.0355,
+   "rss_kb": {
+    "before_init": 43760,
+    "after_init": 195312
+   },
+   "runtime": ".NET 10.0.10",
+   "loadavg_1m": 3.02783203125,
+   "runner": "umecari-csharp-raw",
+   "label": "uMecari IMecariEngineHandle.AnalyzeJson (C#, P/Invoke, no parse)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string; no parsing)",
+   "latency_us": {
+    "p50": 378.375,
+    "p95": 669.542,
+    "p99": 8334.417,
+    "mean": 653.8058818941504,
+    "min": 0.25,
+    "max": 59092.667
+   },
+   "cpu_us": {
+    "p50": 378.4170000003651,
+    "p95": 669.6669999994338,
+    "p99": 8334.582999999635,
+    "mean": 653.9022317548679,
+    "min": 0.375,
+    "max": 59092.9160000002
+   },
+   "throughput_sentences_per_s": 1529.5059706451182,
+   "errors": 0,
+   "rounds": 2,
+   "p50_all_rounds_us": [
+    378.4,
+    390.2
+   ]
+  },
+  {
+   "runner": "python-ctypes",
+   "label": "C ABI via Python ctypes, raw JSON (CPython 3.14.5; not pymecari)",
+   "output_scope": "mecari-analysis (ABI v1 JSON string, not parsed)",
+   "model": "readings_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.436749986372888,
+   "init_ms": 565.716875018552,
+   "latency_us": {
+    "p50": 384.374987334013,
+    "p95": 671.9580851495266,
+    "p99": 8414.54102192074,
+    "mean": 660.292248820113,
+    "min": 1.5830155462026596,
+    "max": 59850.33302567899
+   },
+   "cpu_us": {
+    "p50": 384.5840000000766,
+    "p95": 672.165999999974,
+    "p99": 8414.915999999994,
+    "mean": 660.4251509749354
+   },
+   "throughput_sentences_per_s": 1513.4147455807538,
+   "loadavg_1m": 2.95654296875,
+   "rss_kb": {
+    "before_init": 23888,
+    "after_init": 173248,
+    "after_run": 182384
+   },
+   "errors": 0,
+   "runtime": "CPython 3.14.5 (arm64)",
+   "notes": "same native library as native-c; adds ctypes marshalling + UTF-8 encode/decode",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    384.4,
+    387.3,
+    388.3
+   ]
+  },
+  {
+   "runner": "python-ctypes-parse",
+   "label": "C ABI via Python ctypes, + json.loads (CPython 3.14.5; not pymecari)",
+   "output_scope": "mecari-analysis (ABI v1 JSON parsed with json.loads)",
+   "model": "readings_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "file_read_ms": 2.3361669154837728,
+   "init_ms": 564.6698330529034,
+   "latency_us": {
+    "p50": 402.7499817311764,
+    "p95": 694.4169290363789,
+    "p99": 8911.249926313758,
+    "mean": 689.7734125303027,
+    "min": 2.666027285158634,
+    "max": 62671.041931025684
+   },
+   "cpu_us": {
+    "p50": 402.9170000001692,
+    "p95": 694.6249999999487,
+    "p99": 8916.042000000069,
+    "mean": 689.9280456824486
+   },
+   "throughput_sentences_per_s": 1448.76818752895,
+   "loadavg_1m": 2.95654296875,
+   "rss_kb": {
+    "before_init": 23936,
+    "after_init": 173088,
+    "after_run": 182240
+   },
+   "errors": 0,
+   "runtime": "CPython 3.14.5 (arm64)",
+   "notes": "same native library as native-c; adds ctypes marshalling + UTF-8 encode/decode",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    402.7,
+    406.9,
+    411.6
+   ]
+  },
+  {
+   "runner": "mecari-csharp",
+   "label": "mecari-csharp c078099 (pure C#, .NET 10.0.10)",
+   "output_scope": "mecari-analysis (MecariAnalyzer.Analyze: NormalizeAndRewrite -> Analyze -> PredictAccents -> AnnotatedSentence tokens with surface, pron parts, reading parts and context accent labels)",
+   "model": "readings_pitch",
+   "threads": 1,
+   "corpus_sentences": 359,
+   "iterations": 5,
+   "warmup_passes": 1,
+   "measured_calls": 1795,
+   "init_ms": 1053.009,
+   "latency_us": {
+    "p50": 538.875,
+    "p95": 2481.75,
+    "p99": 10807.709,
+    "mean": 1141.079,
+    "min": 1,
+    "max": 130037.167
+   },
+   "throughput_sentences_per_s": 876.364,
+   "rss_kb": {
+    "before_init": 42128,
+    "after_init": 211888,
+    "after_run": 307776
+   },
+   "errors": 0,
+   "runtime": ".NET 10.0.10",
+   "notes": "init breakdown: file_read_ms=2.514, xz_decompress_ms=953.522 (managed SharpCompress), model_build_ms=96.973; model file 25918132 B -> 29469600 B. latency = wall time of one Analyze(string) call incl. UTF-16->UTF-8 conversion and result construction; total measured 2.048 s; tokens produced=28075. Runtime: workstation GC, tiered JIT/PGO defaults, macOS 26.2.0 Arm64; ICU from the OS (macOS libicucore). Warm-up passes excluded from stats.",
+   "rounds": 3,
+   "p50_all_rounds_us": [
+    538.9,
+    542,
+    577.4
+   ]
+  }
+ ]
+}

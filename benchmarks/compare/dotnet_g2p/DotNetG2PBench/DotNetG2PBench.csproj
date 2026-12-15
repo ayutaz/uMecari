@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Benchmark runner for dot-net-g2p (https://github.com/ayutaz/dot-net-g2p), Japanese G2P.
+    The library is referenced from source via ProjectReference (no NuGet package is used),
+    so the clone path must be passed in:  -p:DotNetG2PRoot=/path/to/dot-net-g2p
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework Condition="'$(BenchTargetFramework)' == ''">net8.0</TargetFramework>
+    <TargetFramework Condition="'$(BenchTargetFramework)' != ''">$(BenchTargetFramework)</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <Target Name="CheckDotNetG2PRoot" BeforeTargets="CollectPackageReferences;ResolveProjectReferences">
+    <Error Condition="'$(DotNetG2PRoot)' == ''" Text="DotNetG2PRoot is not set. Pass -p:DotNetG2PRoot=/path/to/dot-net-g2p" />
+    <Error Condition="!Exists('$(DotNetG2PRoot)/src/DotNetG2P.MeCab/DotNetG2P.MeCab.csproj')" Text="DotNetG2P.MeCab.csproj not found under DotNetG2PRoot=$(DotNetG2PRoot)" />
+  </Target>
+
+  <ItemGroup Condition="'$(DotNetG2PRoot)' != ''">
+    <ProjectReference Include="$(DotNetG2PRoot)/src/DotNetG2P.Core/DotNetG2P.Core.csproj" />
+    <ProjectReference Include="$(DotNetG2PRoot)/src/DotNetG2P.MeCab/DotNetG2P.MeCab.csproj" />
+  </ItemGroup>
+
+</Project>
