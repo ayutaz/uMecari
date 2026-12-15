@@ -1,0 +1,17 @@
+{
+    "name": "UMecari.Samples.BatchAnalysis",
+    "rootNamespace": "UMecari.Samples",
+    "references": [
+        "UMecari.Core",
+        "UMecari.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

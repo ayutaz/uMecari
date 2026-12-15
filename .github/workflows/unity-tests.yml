@@ -1,0 +1,204 @@
+# Unity EditMode + PlayMode tests (GameCI unity-test-runner) with code coverage,
+# Unity 6000.0 LTS (6000.0.87f1) and 6000.3 (6000.3.30f1), real models.
+#
+# MANUAL ONLY (workflow_dispatch), on GitHub-hosted runners only (no self-hosted runner).
+# Why: the Unity Editor does not start without an activated Unity license on any runner, and
+# the license secrets (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL) are not
+# configured yet. Without them a run FAILS in the License job with "Unity license missing"; it
+# never ends green with skipped Unity jobs. The license-free checks that run on every push / PR
+# are .NET Tests, Unity Compile and Native Build. See docs/CI_SETUP.md.
+#
+# To run on pushes once the secrets exist, add under `on:`
+#   push:
+#     branches: [main, develop]
+#     paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"]
+# Do not add `pull_request`: fork / Dependabot PRs never receive secrets, so their runs would
+# always fail in the License job. Run this workflow manually for such PRs from a branch here.
+name: Unity Tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MODEL_RELEASE: models-20261212
+  MODEL_FILE: mecari_prons_pitch.bin.xz
+  MODEL_SHA256: 43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3
+  # Second model so readings-only tests (no accent phrases) run instead of being ignored.
+  READINGS_MODEL_FILE: mecari_readings.bin.xz
+  READINGS_MODEL_SHA256: 2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca
+
+jobs:
+  license:
+    name: License
+    uses: ./.github/workflows/unity-license-check.yml
+    secrets: inherit
+
+  native-lib:
+    name: Native library
+    needs: license
+    if: needs.license.outputs.available == 'true'
+    uses: ./.github/workflows/native-build.yml
+    with:
+      platforms: linux-x86_64
+
+  test:
+    name: ${{ matrix.testMode }} (Unity ${{ matrix.unityVersion }})
+    needs: [license, native-lib]
+    if: needs.license.outputs.available == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      checks: write # test result check run / annotations
+    strategy:
+      fail-fast: false
+      matrix:
+        unityVersion: ["6000.0.87f1", "6000.3.30f1"]
+        testMode: [editmode, playmode]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Download native library (linux-x86_64)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-linux-x86_64
+          path: build/native/linux-x86_64
+
+      - name: Install native library into the package
+        run: bash scripts/install_native.sh linux-x86_64 build/native/linux-x86_64
+
+      - name: Cache model
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-models-unity-${{ env.MODEL_RELEASE }}-${{ env.MODEL_SHA256 }}-${{ env.READINGS_MODEL_SHA256 }}
+          enableCrossOsArchive: true
+
+      - name: Download models
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build/models
+          for f in "$MODEL_FILE" "$READINGS_MODEL_FILE"; do
+            curl -fsSL --retry 3 -o "build/models/$f" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$f"
+          done
+
+      - name: Verify model checksums
+        run: |
+          printf '%s  %s\n' "$MODEL_SHA256" "build/models/$MODEL_FILE" "$READINGS_MODEL_SHA256" "build/models/$READINGS_MODEL_FILE" | sha256sum -c -
+
+      - name: Cache Unity Library
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Library
+          key: Library-test-${{ matrix.unityVersion }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-test-${{ matrix.unityVersion }}-
+
+      - name: Run Unity tests
+        id: tests
+        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ matrix.unityVersion }}
+          projectPath: .
+          testMode: ${{ matrix.testMode }}
+          artifactsPath: test-results
+          githubToken: ${{ github.token }}
+          checkName: Unity ${{ matrix.testMode }} (${{ matrix.unityVersion }})
+          coverageOptions: "generateAdditionalMetrics;generateHtmlReport;generateBadgeReport;assemblyFilters:+UMecari.Core,+UMecari.Runtime"
+          # The workspace is mounted at /github/workspace inside the editor container.
+          customParameters: -debugCodeOptimization -enableCodeCoverage -umecariTestModelDir /github/workspace/build/models
+
+      - name: Fix file ownership
+        if: ${{ !cancelled() }}
+        run: |
+          for d in test-results CodeCoverage; do
+            [ -d "$d" ] && sudo chown -R "$(id -u):$(id -g)" "$d"
+          done
+          true
+
+      - name: Require real-inference tests to have run
+        # TestModels.CreateNativeAnalyzerOrIgnore calls Assert.Ignore when the native library or
+        # a model is missing; the runner reports that as skipped, not failed. Skipped native
+        # tests must not pass this job.
+        if: matrix.testMode == 'playmode'
+        run: |
+          python3 -I - test-results <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          from pathlib import Path
+          files = sorted(Path(sys.argv[1]).glob("*.xml"))
+          if not files:
+              sys.exit("::error::no test result XML in test-results/")
+          native, bad = 0, []
+          for f in files:
+              for tc in ET.parse(f).getroot().iter("test-case"):
+                  name = tc.get("fullname", "")
+                  if ".NativeBackendTests." not in name:
+                      continue
+                  native += 1
+                  if tc.get("result") != "Passed":
+                      msg = tc.findtext("reason/message") or tc.findtext("failure/message") or ""
+                      bad.append(f"{name}: {tc.get('result')} {tc.get('label') or ''} {msg.strip()}")
+          print(f"NativeBackendTests: {native} run, {len(bad)} not passed")
+          for b in bad:
+              print(f"::error::{b}")
+          if native == 0:
+              sys.exit("::error::NativeBackendTests did not run")
+          sys.exit(1 if bad else 0)
+          PY
+
+      - name: Coverage report
+        if: ${{ !cancelled() && hashFiles('CodeCoverage/**/TestCoverageResults_*.xml') != '' }}
+        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+        with:
+          reports: CodeCoverage/**/TestCoverageResults_*.xml
+          targetdir: coverage-report
+          reporttypes: HtmlInline;MarkdownSummaryGithub;Cobertura
+          assemblyfilters: +UMecari.Core;+UMecari.Runtime
+
+      - name: Job summary
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.tests.outcome }}
+          MODE: ${{ matrix.testMode }}
+          VER: ${{ matrix.unityVersion }}
+        run: |
+          {
+            echo "### Unity $MODE tests ($VER): $OUTCOME"
+            if [ -f coverage-report/SummaryGithub.md ]; then cat coverage-report/SummaryGithub.md; else echo "_No coverage report generated._"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unity-test-results-${{ matrix.unityVersion }}-${{ matrix.testMode }}
+          path: test-results/
+          retention-days: 14
+
+      - name: Upload coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unity-coverage-${{ matrix.unityVersion }}-${{ matrix.testMode }}
+          path: |
+            coverage-report/
+            CodeCoverage/
+          if-no-files-found: ignore
+          retention-days: 14

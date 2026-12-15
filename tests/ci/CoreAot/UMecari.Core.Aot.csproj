@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Runs the .NET trimming / Native AOT / single-file analyzers over
+    Packages/com.ayutaz.umecari/Runtime/Core with warnings as errors (no publish, no AOT compile).
+    A license-free proxy for IL2CPP / managed code stripping hazards (reflection, dynamic code,
+    Assembly.Location). It is the .NET 8 analysis, not Unity's IL2CPP or UnityLinker: it does
+    not read link.xml and does not prove that an IL2CPP player works.
+    Run: dotnet build tests/ci/CoreAot/UMecari.Core.Aot.csproj -c Release
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>UMecari.Core</AssemblyName>
+    <RootNamespace>UMecari</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CoreDir Condition="'$(CoreDir)' == ''">$(MSBuildThisFileDirectory)../../../Packages/com.ayutaz.umecari/Runtime/Core</CoreDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(CoreDir)/**/*.cs" />
+  </ItemGroup>
+</Project>

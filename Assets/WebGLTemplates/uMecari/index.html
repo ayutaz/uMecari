@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <style>
+      body { margin: 0; background: #222; color: #eee; font-family: sans-serif; }
+      #unity-canvas { width: {{{ WIDTH }}}px; height: {{{ HEIGHT }}}px; background: #231F20; display: block; }
+      #umecari-status { padding: 8px; font-size: 14px; white-space: pre-wrap; word-break: break-all; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <!-- Smoke test status for CI (Playwright): data-status = loading | running | ok | error. -->
+    <div id="umecari-status" data-status="loading">Loading uMecari demo...</div>
+    <script>
+      (function () {
+        var statusEl = document.getElementById("umecari-status");
+        function setStatus(state, text) {
+          if (statusEl.getAttribute("data-status") === "ok" || statusEl.getAttribute("data-status") === "error") return;
+          statusEl.setAttribute("data-status", state);
+          statusEl.textContent = text;
+          if (state === "ok" || state === "error") document.title = "uMecari smoke: " + state;
+        }
+        // Mirror the smoke markers logged by MecariSmokeRunner (Debug.Log -> console) into the DOM.
+        ["log", "info", "warn", "error"].forEach(function (level) {
+          var original = console[level];
+          console[level] = function () {
+            try {
+              var text = Array.prototype.join.call(arguments, " ");
+              if (text.indexOf("UMECARI_SMOKE_OK") >= 0) setStatus("ok", text);
+              else if (text.indexOf("UMECARI_SMOKE_FAIL") >= 0) setStatus("error", text);
+            } catch (e) { /* never break logging */ }
+            return original.apply(console, arguments);
+          };
+        });
+
+        var buildUrl = "Build";
+        var config = {
+          arguments: [],
+          dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
+          frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+          workerUrl: buildUrl + "/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+          codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+          memoryUrl: buildUrl + "/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+          symbolsUrl: buildUrl + "/{{{ SYMBOLS_FILENAME }}}",
+#endif
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        };
+
+        var script = document.createElement("script");
+        script.src = buildUrl + "/{{{ LOADER_FILENAME }}}";
+        script.onload = function () {
+          setStatus("running", "Running uMecari smoke test...");
+          createUnityInstance(document.querySelector("#unity-canvas"), config).catch(function (message) {
+            setStatus("error", "UMECARI_SMOKE_FAIL createUnityInstance: " + message);
+          });
+        };
+        script.onerror = function () { setStatus("error", "UMECARI_SMOKE_FAIL failed to load the Unity loader"); };
+        document.body.appendChild(script);
+      })();
+    </script>
+  </body>
+</html>

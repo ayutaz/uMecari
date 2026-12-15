@@ -1,0 +1,212 @@
+# Builds the Mecari C ABI (pymecari mecari_capi.h v1, from the pymecari commit
+# pinned in native/upstream/PYMECARI) for mobile targets with
+# native/mobile/build_mobile.sh (see docs/MOBILE.md):
+#   - iOS arm64: static archive for devices + arm64 simulator, packaged as
+#     MecariCapi.xcframework; native/mobile/capi_smoke.c is linked against the
+#     simulator slice and run with the real model in an iOS Simulator.
+#   - Android arm64-v8a: libmecari_capi.so (NDK, API 24, c++_static, 16 KB
+#     pages); verified statically (ELF alignment, exports, dependencies). Not
+#     executed in CI: hosted runners have no arm64 Android emulator.
+#
+# Also used as a reusable workflow (workflow_call) by release.yml, which stages
+# android-arm64, ios-arm64 and ios-simulator-arm64 into the UPM package.
+#
+# Artifacts (each with a SHA256SUMS covering every file in it):
+#   native-ios-arm64            build/native/ios-arm64/            libmecari_capi.a (device) + build_info.json
+#   native-ios-simulator-arm64  build/native/ios-simulator-arm64/  libmecari_capi.a (simulator) + build_info.json
+#   native-ios-xcframework      build/native/ios/                  MecariCapi.xcframework (device + simulator)
+#   native-android-arm64        build/native/android-arm64/        libmecari_capi.so (stripped) + symbols/ + build_info.json
+name: Native Mobile
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "native/**"
+      - ".bazelversion"
+      - ".github/workflows/native-mobile.yml"
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Which targets to build"
+        type: choice
+        options: [all, ios, android]
+        default: all
+  workflow_call:
+    inputs:
+      targets:
+        description: "Which targets to build: all, ios or android"
+        type: string
+        default: all
+
+permissions:
+  contents: read
+
+# github.workflow is the caller's name under workflow_call, so a release run never shares
+# (or gets cancelled through) the group of a standalone push run; only standalone runs cancel.
+concurrency:
+  group: native-mobile-${{ github.workflow }}-${{ github.ref }}-${{ inputs.targets || 'all' }}
+  cancel-in-progress: ${{ github.workflow == 'Native Mobile' }}
+
+env:
+  USE_BAZEL_VERSION: 9.x
+  MODEL_RELEASE: models-20261212
+  MODEL_FILE: mecari_prons_pitch.bin.xz
+  MODEL_SHA256: 43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3
+  LC_ALL: C
+
+jobs:
+  ios:
+    name: iOS arm64 (device + simulator)
+    if: ${{ (inputs.targets || 'all') != 'android' }}
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun simctl list runtimes
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: native-ios
+          repository-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build (device + simulator + xcframework)
+        run: bash native/mobile/build_mobile.sh ios
+
+      - name: Inspect archives
+        run: |
+          for d in ios-arm64 ios-simulator-arm64; do
+            a="build/native/$d/libmecari_capi.a"
+            ls -la "$a"
+            lipo -info "$a"
+            # The 12 C ABI entry points must be defined (T) in the archive.
+            n="$(nm -gU "$a" 2>/dev/null | awk '$2 == "T" && $3 ~ /^_mecari_/ {print $3}' | sort -u | wc -l | tr -d ' ')"
+            echo "$d: $n mecari_* functions"
+            test "$n" = 12
+          done
+          # Platform (LC_BUILD_VERSION) of the first object: 2 = iOS, 7 = iOS simulator.
+          otool -l build/native/ios-arm64/libmecari_capi.a | grep -m1 -A3 LC_BUILD_VERSION
+          otool -l build/native/ios-simulator-arm64/libmecari_capi.a | grep -m1 -A3 LC_BUILD_VERSION
+
+      - name: Cache model
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-model-${{ env.MODEL_RELEASE }}-${{ env.MODEL_SHA256 }}
+
+      - name: Download model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build/models
+          curl -fsSL --retry 3 -o "build/models/$MODEL_FILE" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$MODEL_FILE"
+
+      - name: Verify model checksum
+        run: echo "$MODEL_SHA256  build/models/$MODEL_FILE" | shasum -a 256 -c -
+
+      - name: Smoke test in iOS Simulator
+        timeout-minutes: 20
+        run: bash native/mobile/smoke_ios_sim.sh "build/models/$MODEL_FILE"
+
+      - name: SHA256SUMS (every shipped file)
+        run: |
+          # build_mobile.sh writes SHA256SUMS for the library only; cover build_info.json and
+          # the whole xcframework too (release.yml verifies each artifact with sha256sum -c).
+          sums() { # sums <dir> <files...>
+            (cd "$1" && shift && shasum -a 256 "$@" > "$RUNNER_TEMP/SHA256SUMS" && mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS && cat SHA256SUMS)
+          }
+          sums build/native/ios-arm64 libmecari_capi.a build_info.json
+          sums build/native/ios-simulator-arm64 libmecari_capi.a build_info.json
+          # shellcheck disable=SC2046 # file names have no spaces
+          sums build/native/ios $(cd build/native/ios && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | sort)
+
+      - name: Upload iOS device archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-ios-arm64
+          path: |
+            build/native/ios-arm64/libmecari_capi.a
+            build/native/ios-arm64/build_info.json
+            build/native/ios-arm64/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Upload iOS simulator archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-ios-simulator-arm64
+          # Explicit list: the directory also holds the smoke-test executable (capi_smoke_sim).
+          path: |
+            build/native/ios-simulator-arm64/libmecari_capi.a
+            build/native/ios-simulator-arm64/build_info.json
+            build/native/ios-simulator-arm64/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Upload iOS xcframework
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-ios-xcframework
+          path: build/native/ios
+          if-no-files-found: error
+
+  android:
+    name: Android arm64-v8a
+    if: ${{ (inputs.targets || 'all') != 'ios' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select NDK
+        run: |
+          # build_mobile.sh selects the API level (24) itself.
+          # Preinstalled on GitHub-hosted Ubuntu images (r27 or later).
+          ndk="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          test -d "$ndk"
+          cat "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          clang --version | head -1
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: native-android
+          repository-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build
+        env:
+          # Host (exec) tools are built with the system clang; target code with the NDK.
+          CC: /usr/bin/clang
+        run: bash native/mobile/build_mobile.sh android-arm64
+
+      - name: Verify ELF (alignment, exports, dependencies)
+        run: bash native/mobile/verify_android.sh build/native/android-arm64
+
+      - name: SHA256SUMS (library, symbols, build_info.json)
+        working-directory: build/native/android-arm64
+        run: |
+          find . -type f ! -name SHA256SUMS | sed 's|^\./||' | sort | xargs sha256sum > "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-android-arm64
+          path: build/native/android-arm64
+          if-no-files-found: error

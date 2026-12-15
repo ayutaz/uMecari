@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    Isolates this benchmark project from any Directory.Build.props higher up in the
+    uMecari repo, and optionally redirects bin/ and obj/ out of the repo.
+    run.sh sets DotNetG2PBenchBuildDir (e.g. $BENCH_EXT_DIR/dotnet_g2p/build).
+  -->
+  <PropertyGroup Condition="'$(DotNetG2PBenchBuildDir)' != ''">
+    <BaseIntermediateOutputPath>$(DotNetG2PBenchBuildDir)/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(DotNetG2PBenchBuildDir)/bin/$(MSBuildProjectName)/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

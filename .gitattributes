@@ -1,0 +1,26 @@
+# Keep byte-exact content for patches and native sources on every OS (Windows
+# checkouts would otherwise convert to CRLF and `git apply` fails).
+*.patch -text
+*.diff -text
+*.sh text eol=lf
+*.py text eol=lf
+*.bazel text eol=lf
+*.bzl text eol=lf
+*.lds text eol=lf
+native/** text eol=lf
+tests/golden/** -text
+*.cs text eol=lf
+*.asmdef text eol=lf
+*.meta text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.unity text eol=lf
+*.asset text eol=lf
+*.prefab text eol=lf
+*.dylib binary
+*.so binary
+*.dll binary
+*.xz binary
+*.bin binary
+*.png binary

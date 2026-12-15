@@ -1,0 +1,7 @@
+<Project>
+  <!--
+    Intentionally empty: stops MSBuild from importing any Directory.Build.props
+    further up the uMecari tree, so the benchmark runner builds the same way
+    regardless of repository-level settings.
+  -->
+</Project>

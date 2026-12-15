@@ -1,0 +1,186 @@
+# Compatibility: uMecari native library (ctypes) vs the official Mecari CLI
+# (//mecari:mecari_analyze_main, ltsv) on tests/golden/test_sentences.tsv, for all four
+# analysis models.
+#
+# Mirrors pymecari's compatibility workflow (ayutaz/pymecari .github/workflows/
+# compatibility.yml): ONE job in manylinux_2_28 x86_64 builds the library and the CLI in
+# the same Bazel workspace (the CLI builds on Linux only) and compares right after the
+# build. The CLI is run from bazel-bin, because it locates its ICU data through rules_cc
+# runfiles: a copy of the binary without <cli>.runfiles crashes (SIGSEGV in
+# u_getDataDirectory), so the CLI is not passed between jobs as an artifact.
+#
+# Accepted difference (scripts/compat/compare.py, same as pymecari f64737d): CLI tokens
+# produced by one normalization edit ("㈱" -> "(株)") are one JSON token; reported as
+# "tolerated". Any other difference, error, or nothing compared fails the job.
+name: Compatibility
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "native/**"
+      - "scripts/build_native.sh"
+      - "scripts/compat/**"
+      - "tests/golden/**"
+      - ".github/actions/build-native/**"
+      - ".github/workflows/compatibility.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "native/**"
+      - "scripts/build_native.sh"
+      - "scripts/compat/**"
+      - "tests/golden/**"
+      - ".github/actions/build-native/**"
+      - ".github/workflows/compatibility.yml"
+  workflow_dispatch:
+  schedule:
+    # Weekly, Monday 04:17 UTC (catches model / runner image drift).
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  MODEL_RELEASE: models-20261212
+  PYTHONUTF8: "1"
+  # linux/ioprio.h for the CLI build (see the "Provide linux/ioprio.h" step).
+  IOPRIO_H_URL: https://raw.githubusercontent.com/torvalds/linux/v6.12/include/uapi/linux/ioprio.h
+  IOPRIO_H_SHA256: b9fbd261e2893ae568f08414300cfd8f9b1cfcd7fd83c706c81b2b0eaeda61c6
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compare:
+    name: uMecari vs mecari_analyze_main (4 models, Linux x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    # Same image digest as native-build.yml (linux-x86_64), so the Bazel disk cache of
+    # .github/actions/build-native (keyed per container / label / CLI) is shared.
+    container:
+      image: quay.io/pypa/manylinux_2_28_x86_64@sha256:a68affc83eb85ea2d53c3ae9a72166148da53633b0a0e78b09b4ada08d958f5e
+    env:
+      LABEL: linux-x86_64
+      NATIVE_DIR: build/native/linux-x86_64
+      # Workspace of scripts/build_native.sh; bazel-bin is its convenience symlink.
+      CLI: build/pymecari-ws/bazel-bin/mecari/mecari_analyze_main
+    steps:
+      - name: Install git (manylinux)
+        run: command -v git >/dev/null || dnf install -y -q git
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Mark workspace safe
+        run: git config --global --add safe.directory '*'
+
+      # gloop's io-priority.cc (needed by the CLI only) uses IOPRIO_CLASS_INVALID /
+      # IOPRIO_NR_HINTS / IOPRIO_PRIO_VALUE_HINT from the Linux 6.x UAPI header;
+      # manylinux_2_28 ships kernel-headers 4.18 without <linux/ioprio.h>. pymecari fixes
+      # this with a source patch (ci/gloop_linux_old_headers.patch in patches/0001, since
+      # pymecari 2714611d, newer than our pin). uMecari does not patch upstream sources, so
+      # the job installs the UAPI header of Linux v6.12 (pinned URL + SHA256) into the
+      # container. Only when the header is missing; harmless after a pin bump.
+      - name: Provide linux/ioprio.h (kernel UAPI v6.12)
+        run: |
+          if [ -f /usr/include/linux/ioprio.h ]; then
+            echo "/usr/include/linux/ioprio.h present; nothing to do"
+            exit 0
+          fi
+          tmp="${RUNNER_TEMP:-/tmp}/ioprio"
+          mkdir -p "$tmp"
+          curl -fsSL --retry 3 -o "$tmp/ioprio.h" "$IOPRIO_H_URL"
+          echo "$IOPRIO_H_SHA256  $tmp/ioprio.h" | sha256sum -c -
+          install -m 0644 "$tmp/ioprio.h" /usr/include/linux/ioprio.h
+          grep -E 'IOPRIO_(CLASS_INVALID|NR_HINTS|PRIO_VALUE_HINT)' /usr/include/linux/ioprio.h
+
+      - name: Build native library and official CLI
+        uses: ./.github/actions/build-native
+        with:
+          label: linux-x86_64
+          build-cli: "true"
+
+      - name: Check build output and CLI runfiles
+        run: |
+          ls -la "$NATIVE_DIR"
+          test -f "$NATIVE_DIR/libmecari_capi.so"
+          test -f "$NATIVE_DIR/build_info.json"
+          test -x "$CLI" || { echo "::error::$CLI missing (bazel-bin of build/pymecari-ws)"; ls -la build/pymecari-ws || true; exit 1; }
+          test -d "$CLI.runfiles" || { echo "::error::$CLI.runfiles missing (ICU data)"; exit 1; }
+          ls "$CLI.runfiles"
+          ldd "$CLI" || true
+
+      - name: Cache models
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-models-compat-${{ env.MODEL_RELEASE }}-v1
+
+      - name: Download and verify models
+        run: |
+          mkdir -p build/models
+          # name  sha256 (google/mecari release models-20261212)
+          cat > build/models.sha256 <<'EOF'
+          2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca  mecari_readings.bin.xz
+          dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8  mecari_readings_pitch.bin.xz
+          c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5  mecari_prons.bin.xz
+          43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3  mecari_prons_pitch.bin.xz
+          EOF
+          sed -i 's/^ *//' build/models.sha256
+          while read -r _ f; do
+            [ -f "build/models/$f" ] || curl -fsSL --retry 3 -o "build/models/$f" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$f"
+          done < build/models.sha256
+          (cd build/models && sha256sum -c ../models.sha256)
+
+      - name: Compare
+        run: |
+          mkdir -p build/compat
+          status=0
+          {
+            echo "# Compatibility: uMecari native library vs official CLI"
+            echo
+            echo "build: \`$(tr -d '\n' < "$NATIVE_DIR/build_info.json" | head -c 600)\`"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          for m in readings readings_pitch prons prons_pitch; do
+            echo "::group::$m"
+            # Corpus: compare.py default (tests/golden/test_sentences.tsv).
+            # Exit 1 = differences / errors / nothing compared, 2 = setup error (incl. CLI crash).
+            if python3 -I scripts/compat/compare.py \
+                --lib "$NATIVE_DIR/libmecari_capi.so" \
+                --cli "$CLI" \
+                --runfiles "$CLI.runfiles" \
+                --model "build/models/mecari_$m.bin.xz" \
+                --report "build/compat/compat-$m.md" \
+                --json "build/compat/compat-$m.json"; then
+              result=OK
+            else
+              result=FAILED; status=1
+              echo "::error title=compatibility::$m: uMecari output differs from the official CLI (see compatibility-report artifact)"
+            fi
+            echo "::endgroup::"
+            {
+              echo "## $m: $result"
+              echo
+              if [ -f "build/compat/compat-$m.md" ]; then head -c 150000 "build/compat/compat-$m.md"; else echo "(no report written)"; fi
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit "$status"
+
+      - name: Upload diff reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compatibility-report
+          path: build/compat/
+          if-no-files-found: warn
+          retention-days: 30

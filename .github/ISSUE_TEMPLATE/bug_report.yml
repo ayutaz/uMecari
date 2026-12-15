@@ -1,0 +1,90 @@
+name: Bug report
+description: Something in uMecari does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. uMecari is an unofficial Unity SDK for Google Mecari; please
+        report issues of the upstream analyzer itself (wrong readings that the official CLI
+        also produces) at https://github.com/google/mecari.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Input text, code snippet, or a small project. Include the exact input sentence for analysis issues.
+      render: csharp
+    validations:
+      required: true
+  - type: input
+    id: umecari-version
+    attributes:
+      label: uMecari version
+      placeholder: "e.g. 1.0.0 (package.json) or commit SHA"
+    validations:
+      required: true
+  - type: input
+    id: unity-version
+    attributes:
+      label: Unity version
+      placeholder: "e.g. 6000.0.87f1"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Editor (Windows)
+        - Editor (macOS)
+        - Editor (Linux)
+        - Standalone Windows
+        - Standalone macOS
+        - Standalone Linux
+        - Android
+        - iOS
+        - WebGL
+        - .NET (outside Unity)
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Scripting backend
+      options:
+        - Mono
+        - IL2CPP
+        - Not applicable
+  - type: dropdown
+    id: model
+    attributes:
+      label: Model
+      options:
+        - prons_pitch
+        - prons
+        - readings
+        - readings_pitch
+        - other / not sure
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / stack trace
+      description: Console output, Player.log or the exception text.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues.
+          required: true
+        - label: I removed personal data (names, paths, tokens) from the logs.
+          required: true

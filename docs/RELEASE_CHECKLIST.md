@@ -1,0 +1,250 @@
+# Release checklist (manual checks)
+
+CI covers what it can without a Unity license (.NET tests against the real native library, native
+smoke tests, the package layout of the release tarball; see [CI_SETUP.md](CI_SETUP.md)). Everything
+that needs a Unity Editor, a player or a device is checked by hand on a maintainer machine with this
+list before a draft release is published:
+
+- **Always:** players (§3–§6). Hosted CI does not run Android / iOS / macOS players, and the WebGL
+  workflow needs the Unity license secrets.
+- **Also when the draft release says "Unity install test NOT run (no license)":** Editor tests
+  (§2) and the tarball install test (§7).
+
+Record the results (OS, CPU, Unity version, backend, pass/fail) in the draft release body. Never
+mark a check as passed that was not run; write "not run" instead.
+
+## Last run (2026-12-15)
+
+macOS 26.2, Apple M4 Max; model `mecari_prons_pitch` (and `readings` for the Editor tests). The §2 Editor
+tests were re-run with the macos-arm64 library built from the current pin `b481dc9`; every other check
+(§3–§7) ran with native libraries built from the previous pin `09bec65` and has not been repeated on
+`b481dc9` yet (🚧).
+Every player printed `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
+今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL).
+<!-- TODO(verify): re-run §3–§7 (players, tarball install) with libraries built on b481dc9 -->
+
+| Check | Unity | Result |
+|---|---|---|
+| §2 Editor tests, real models, library from `b481dc9` | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §2 Editor tests, real models, library from `b481dc9` | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §3 macOS standalone player (Mono) | 6000.0.87f1 | ✅ arm64 and x86_64 (Rosetta): backend `native`, `isRealInference` true |
+| §3 macOS standalone player (Mono) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
+| §4 iOS IL2CPP player, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
+| §5 Android IL2CPP player, arm64-v8a, emulator API 36 (4 KB pages) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
+| §6 WebGL player, headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.0.87f1, 6000.3.19f1 | ✅ backend `webgl`, `isRealInference` true |
+| §7 `.tgz` (and `file:`, `git+file://`) install into a fresh project | 6000.3.19f1 | ✅ 0 compile errors, real inference; package tests EditMode 4/4, PlayMode 21/21 (counted before later test additions) |
+
+Not covered by that run: physical devices, a 16 KB-page Android image, Windows / Linux players,
+macOS IL2CPP, IL2CPP / devices on 6000.0, the tarball install on 6000.0, browsers other than
+headless Chrome. <!-- TODO(verify): re-run §7 with the current package test count -->
+
+## Pass criteria (every check)
+
+- Editor tests: **0 failed and 0 skipped / ignored**, and every `NativeBackendTests` case
+  `Passed`. A missing native library or model makes those tests *skipped*, which is a failure here.
+- Players: the smoke report has `"ok": true`, `"isRealInference": true`, `"backend": "native"`
+  (`"webgl"` for WebGL), `"model": "prons_pitch"` and `"pronunciation": "きょーわいーてんきですね"`
+  for `今日はいい天気ですね。`.
+- `MockBackend` must never appear: `isRealInference` false is a failure, whatever else passed.
+
+## 1. Preparation
+
+Paths below are relative to a checkout of the release commit. Use a separate checkout (for example
+`git worktree add ../umecari-release vX.Y.Z`) because opening the project with another Unity
+version rewrites `ProjectSettings/ProjectVersion.txt` and `Packages/packages-lock.json`.
+
+```bash
+# Unity editors: the LTS line of the release (6000.0.87f1) and the latest 6000.x you support,
+# with the iOS, Android and WebGL modules. UNITY = the editor binary, e.g.
+#   macOS: /Applications/Unity/Hub/Editor/<version>/Unity.app/Contents/MacOS/Unity
+UNITY=<path to the Unity editor binary>
+
+# Native libraries (or download the release's umecari-native-<label>-vX.Y.Z.zip files)
+bash scripts/build_native.sh macos-arm64
+bash scripts/build_native.sh macos-x86_64
+bash native/mobile/build_mobile.sh ios        # see docs/MOBILE.md
+bash native/mobile/build_mobile.sh android
+
+# Models (sha256 must match)
+mkdir -p build/models
+for f in mecari_prons_pitch.bin.xz mecari_readings.bin.xz; do
+  curl -fsSL -o "build/models/$f" "https://github.com/google/mecari/releases/download/models-20261212/$f"
+done
+cat > build/models.sha256 <<'EOF'
+43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3  mecari_prons_pitch.bin.xz
+2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca  mecari_readings.bin.xz
+EOF
+(cd build/models && shasum -a 256 -c ../models.sha256)
+
+# Install the plugins into the package (git-ignored on main/develop)
+mkdir -p build/native/macos-universal   # universal dylib, so §3 can also run the x86_64 slice
+lipo -create build/native/macos-arm64/libmecari_capi.dylib build/native/macos-x86_64/libmecari_capi.dylib \
+  -output build/native/macos-universal/libmecari_capi.dylib
+bash scripts/install_native.sh macos-universal build/native/macos-universal
+bash scripts/install_native.sh ios-arm64 build/native/ios-arm64
+bash scripts/install_native.sh ios-simulator-arm64 build/native/ios-simulator-arm64
+bash scripts/install_native.sh android-arm64 build/native/android-arm64
+
+# Every library must reproduce tests/golden byte for byte (4 models × 391 sentences at pin b481dc9;
+# checked here with prons_pitch, as in CI)
+python3 -I scripts/compat/check_golden.py --lib build/native/macos-universal/libmecari_capi.dylib \
+  --models-dir build/models --models prons_pitch
+```
+
+To check an NUnit result file (used in §2 and §7):
+
+```bash
+python3 -I - build/results/PlayMode.xml <<'PY'
+import sys, xml.etree.ElementTree as ET
+cases = list(ET.parse(sys.argv[1]).getroot().iter("test-case"))
+bad = [c.get("fullname") + ": " + c.get("result") for c in cases if c.get("result") != "Passed"]
+native = [c for c in cases if ".NativeBackendTests." in c.get("fullname", "")]
+print(f"{len(cases)} cases, {len(bad)} not passed, NativeBackendTests {len(native)}")
+print("\n".join(bad))
+sys.exit(1 if bad or (sys.argv[1].endswith("PlayMode.xml") and not native) else 0)
+PY
+```
+
+## 2. Editor tests with the real models
+
+For each Unity version:
+
+```bash
+mkdir -p build/results
+for mode in EditMode PlayMode; do
+  "$UNITY" -batchmode -nographics -projectPath "$PWD" \
+    -runTests -testPlatform "$mode" -testResults "$PWD/build/results/$mode.xml" \
+    -umecariTestModelDir "$PWD/build/models" -logFile "$PWD/build/results/$mode.log"
+done
+```
+
+Pass: both result files pass the check above (0 not passed, `NativeBackendTests` present and
+`Passed`).
+
+## 3. macOS standalone player (Mono)
+
+```bash
+"$UNITY" -batchmode -nographics -quit -projectPath "$PWD" -buildTarget OSXUniversal \
+  -executeMethod UMecari.Editor.CI.BuildScript.Build -umecariBackend Mono2x \
+  -customBuildPath "$PWD/build/players/macos/uMecariDemo.app" -logFile "$PWD/build/players/macos-build.log"
+
+app="$PWD/build/players/macos/uMecariDemo.app/Contents/MacOS/uMecariDemo"
+for arch in arm64 x86_64; do   # x86_64 runs under Rosetta and needs the universal dylib
+  arch -"$arch" "$app" -batchmode -nographics -logFile - \
+    -umecariSmoke -umecariModel "$PWD/build/models/mecari_prons_pitch.bin.xz" \
+    -umecariText 今日はいい天気ですね。 -umecariOut "$PWD/build/players/macos-$arch.json"
+  cat "$PWD/build/players/macos-$arch.json"
+done
+```
+
+Pass: exit code 0 and the report meets the pass criteria (backend `native`).
+
+## 4. iOS IL2CPP player in the iOS Simulator
+
+Details and pitfalls: [MOBILE.md](MOBILE.md) §6.
+
+1. The simulator plugin must be `ios-simulator-arm64` (CPU `ARM64Simulator`). Set
+   `PlayerSettings.iOS.sdkVersion = iOSSdkVersion.SimulatorSDK` and
+   `PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64` (Player
+   Settings, or a temporary editor script that sets them and calls `BuildScript.Build`; do not
+   commit it), then export the Xcode project:
+
+   ```bash
+   "$UNITY" -batchmode -nographics -quit -projectPath "$PWD" -buildTarget iOS \
+     -executeMethod UMecari.Editor.CI.BuildScript.Build -umecariBackend IL2CPP \
+     -customBuildPath "$PWD/build/players/ios-xcode" -logFile "$PWD/build/players/ios-build.log"
+   ```
+
+2. Build for the simulator, install and run:
+
+   ```bash
+   cd build/players/ios-xcode
+   xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release \
+     -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+     -derivedDataPath "$PWD/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+   xcrun simctl boot "<device>" || true
+   xcrun simctl install "<device>" dd/Build/Products/Release-iphonesimulator/*.app
+   data="$(xcrun simctl get_app_container "<device>" "<bundle id>" data)"
+   cp ../../models/mecari_prons_pitch.bin.xz "$data/Documents/"
+   SIMCTL_CHILD_UMECARI_SMOKE_MODEL="$data/Documents/mecari_prons_pitch.bin.xz" \
+   SIMCTL_CHILD_UMECARI_SMOKE_OUT="$data/Documents/smoke.json" \
+   SIMCTL_CHILD_UMECARI_SMOKE_TEXT=今日はいい天気ですね。 \
+     xcrun simctl launch --console "<device>" "<bundle id>"
+   cat "$data/Documents/smoke.json"
+   ```
+
+Pass: the report meets the pass criteria (backend `native`).
+
+## 5. Android IL2CPP player on an arm64 emulator
+
+Details and pitfalls: [MOBILE.md](MOBILE.md) §6.
+
+```bash
+"$UNITY" -batchmode -nographics -quit -projectPath "$PWD" -buildTarget Android \
+  -executeMethod UMecari.Editor.CI.BuildScript.Build -umecariBackend IL2CPP \
+  -customBuildPath "$PWD/build/players/android/uMecariDemo.apk" -logFile "$PWD/build/players/android-build.log"
+
+# arm64 emulator (e.g. API 36) running; <pkg> = the application identifier of the APK
+adb install -r build/players/android/uMecariDemo.apk
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell mkdir -p /sdcard/Android/data/<pkg>/files
+adb push build/models/mecari_prons_pitch.bin.xz /sdcard/Android/data/<pkg>/files/
+adb shell chmod 0666 /sdcard/Android/data/<pkg>/files/mecari_prons_pitch.bin.xz
+adb shell am start -n <pkg>/com.unity3d.player.UnityPlayerGameActivity \
+  -e unity "'-umecariSmoke -umecariModel /sdcard/Android/data/<pkg>/files/mecari_prons_pitch.bin.xz -umecariOut /sdcard/Android/data/<pkg>/files/smoke.json'"
+sleep 30
+adb pull /sdcard/Android/data/<pkg>/files/smoke.json build/players/android-smoke.json
+cat build/players/android-smoke.json
+```
+
+Pass: the report meets the pass criteria (backend `native`). A physical device (and a 16 KB-page
+image) is better when available; record which one was used.
+
+## 6. WebGL player in headless Chrome
+
+Details: [WEBGL.md](WEBGL.md). Only one archive per Emscripten line is linked; the editor's
+`emscripten-version.txt` decides which (6000.0.87f1 and 6000.3.19f1 bundle `3.1.39-git` →
+archive built with 3.1.38).
+
+```bash
+MODEL=build/models/mecari_prons_pitch.bin.xz native/webgl/build_webgl.sh build/native/webgl-em3.1.38
+UNITY_EMSCRIPTEN="$(cat "<editor>/PlaybackEngines/WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt")" \
+  bash native/webgl/install_webgl.sh build/native/webgl-em3.1.38
+mkdir -p Assets/StreamingAssets/uMecari
+cp build/models/mecari_prons_pitch.bin.xz Assets/StreamingAssets/uMecari/   # git-ignored
+
+"$UNITY" -batchmode -nographics -quit -projectPath "$PWD" -buildTarget WebGL \
+  -executeMethod UMecari.Editor.CI.BuildScript.Build -umecariBackend IL2CPP -umecariWebGLCompression Disabled \
+  -customBuildPath "$PWD/build/players/webgl" -logFile "$PWD/build/players/webgl-build.log"
+
+python3 -m http.server 8080 --bind 127.0.0.1 --directory build/players/webgl &
+```
+
+Then load `http://127.0.0.1:8080/index.html` in headless Chrome / Chromium with Playwright and wait
+for `UMECARI_SMOKE_OK` (or `#umecari-status[data-status=ok]`). The script in the "Run smoke test"
+step of `.github/workflows/webgl.yml` does exactly that and asserts the report; run it with
+`SITE`, `SHOT`, `LOG` and `REPORT` set and `GITHUB_STEP_SUMMARY=/dev/null`.
+
+Pass: the report meets the pass criteria with backend `webgl`.
+
+## 7. Install the release tarball into a fresh project
+
+Use the `com.ayutaz.umecari-X.Y.Z.tgz` attached to the draft release (check it against the
+draft's `SHA256SUMS`).
+
+```bash
+"$UNITY" -batchmode -nographics -quit -createProject "$PWD/build/consumer" -logFile "$PWD/build/consumer-create.log"
+cp com.ayutaz.umecari-X.Y.Z.tgz build/consumer/Packages/
+# In build/consumer/Packages/manifest.json add
+#   "com.ayutaz.umecari": "file:com.ayutaz.umecari-X.Y.Z.tgz"   (dependencies)
+#   "testables": ["com.ayutaz.umecari"]                          (top level)
+for mode in EditMode PlayMode; do
+  "$UNITY" -batchmode -nographics -projectPath "$PWD/build/consumer" \
+    -runTests -testPlatform "$mode" -testResults "$PWD/build/results/consumer-$mode.xml" \
+    -umecariTestModelDir "$PWD/build/models" -logFile "$PWD/build/results/consumer-$mode.log"
+done
+```
+
+Pass: 0 compile errors in the logs, and both result files pass the check in §1 (`NativeBackendTests`
+present and `Passed`). Do this at least with the LTS editor (6000.0.87f1), which is the one the
+release workflow's install test uses.

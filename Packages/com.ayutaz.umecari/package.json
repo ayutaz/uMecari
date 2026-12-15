@@ -1,0 +1,66 @@
+{
+  "name": "com.ayutaz.umecari",
+  "version": "0.1.0-preview.1",
+  "displayName": "uMecari",
+  "description": "Unofficial, community-maintained Unity SDK for Google Mecari: Japanese reading (furigana), pronunciation and lexical pitch-accent prediction. Runs the official Mecari C++ library through a native plugin and downloads the official models on demand. Not affiliated with or endorsed by Google.",
+  "unity": "6000.0",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "ayutaz",
+    "url": "https://github.com/ayutaz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ayutaz/uMecari.git"
+  },
+  "documentationUrl": "https://github.com/ayutaz/uMecari/blob/main/Packages/com.ayutaz.umecari/Documentation~/index.md",
+  "changelogUrl": "https://github.com/ayutaz/uMecari/blob/main/Packages/com.ayutaz.umecari/CHANGELOG.md",
+  "licensesUrl": "https://github.com/ayutaz/uMecari/blob/main/LICENSE",
+  "keywords": [
+    "japanese",
+    "nlp",
+    "furigana",
+    "reading",
+    "pronunciation",
+    "pitch-accent",
+    "kana",
+    "tts",
+    "g2p",
+    "mecari"
+  ],
+  "dependencies": {
+    "com.unity.modules.unitywebrequest": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Basic Analysis",
+      "description": "Download a model, analyze text and show the pronunciation, tokens and accent phrases.",
+      "path": "Samples~/BasicAnalysis"
+    },
+    {
+      "displayName": "Pitch Accent Viewer",
+      "description": "Visualize the lexical high/low pitch pattern per mora (not acoustic F0) and switch between pitch models.",
+      "path": "Samples~/PitchAccentViewer"
+    },
+    {
+      "displayName": "Furigana Demo",
+      "description": "Build ruby/furigana markup (plain, HTML and TextMeshPro rich text) from token offsets with the readings model.",
+      "path": "Samples~/FuriganaDemo"
+    },
+    {
+      "displayName": "Batch Analysis",
+      "description": "Analyze many sentences in parallel with progress reporting and cancellation.",
+      "path": "Samples~/BatchAnalysis"
+    },
+    {
+      "displayName": "Offline Demo",
+      "description": "Load a model shipped in StreamingAssets without any network access.",
+      "path": "Samples~/OfflineDemo"
+    },
+    {
+      "displayName": "uPiper Integration",
+      "description": "Use uMecari pronunciations and prosody symbols as the Japanese phonemizer front end for uPiper.",
+      "path": "Samples~/uPiperIntegration"
+    }
+  ]
+}

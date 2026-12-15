@@ -1,0 +1,9 @@
+<linker>
+  <!--
+    uMecari does not use reflection, but the native backend is reached through P/Invoke and
+    the Unity glue through [RuntimeInitializeOnLoadMethod]. Preserve both assemblies so that
+    managed code stripping (including High) never removes members that the runtime needs.
+  -->
+  <assembly fullname="UMecari.Core" preserve="all" />
+  <assembly fullname="UMecari.Runtime" preserve="all" />
+</linker>

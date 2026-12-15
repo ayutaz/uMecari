@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Benchmark runner for mecari-csharp (https://github.com/nmori/mecari-csharp),
+    a pure C#/.NET 10 port of Google Mecari. It is one comparison point of the
+    uMecari benchmark suite.
+
+    The mecari-csharp clone is NOT vendored. Pass its root (the directory that
+    contains csharp/ and origin/) with:
+      dotnet build -c Release -p:MecariCSharpRoot=/path/to/mecari-csharp
+    Use run.sh, which also redirects bin/obj out of the repository via
+    artifacts-path.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MecariCSharpBench</AssemblyName>
+    <RootNamespace>MecariCSharpBench</RootNamespace>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- Default runtime settings (workstation GC, tiered JIT + dynamic PGO) are kept on purpose. -->
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <MecariCSharpProject>$(MecariCSharpRoot)/csharp/src/Mecari/Mecari.csproj</MecariCSharpProject>
+  </PropertyGroup>
+
+  <Target Name="CheckMecariCSharpRoot" BeforeTargets="CollectPackageReferences;ResolveProjectReferences">
+    <Error Condition="'$(MecariCSharpRoot)' == ''"
+           Text="MecariCSharpRoot is not set. Build with -p:MecariCSharpRoot=/path/to/mecari-csharp (the clone root containing csharp/ and origin/)." />
+    <Error Condition="!Exists('$(MecariCSharpProject)')"
+           Text="mecari-csharp library project not found at '$(MecariCSharpProject)'." />
+  </Target>
+
+  <ItemGroup Condition="'$(MecariCSharpRoot)' != ''">
+    <ProjectReference Include="$(MecariCSharpProject)" />
+  </ItemGroup>
+</Project>

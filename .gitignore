@@ -58,3 +58,18 @@ mecari_*.bin
 *.ulf
 *.alf
 Unity_v*.alf
+
+# python
+__pycache__/
+*.pyc
+
+# native plugins are staged by scripts/install_native.sh (templates in native/unity-meta);
+# release builds publish them on the upm branch (docs/DISTRIBUTION.md)
+/Packages/com.ayutaz.umecari/Runtime/Plugins/**
+!/Packages/com.ayutaz.umecari/Runtime/Plugins/README.md
+!/Packages/com.ayutaz.umecari/Runtime/Plugins/README.md.meta
+/Packages/com.ayutaz.umecari/Runtime/Plugins.meta
+
+# crash dumps
+/core
+core.[0-9]*
