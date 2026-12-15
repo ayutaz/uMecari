@@ -9,12 +9,35 @@
 # line is installed side by side; PluginImporter define constraints pick the right one:
 #   emscripten 3.x -> Plugins/WebGL/libmecari_capi_webgl_em3.a  (!UNITY_6000_5_OR_NEWER; 6000.0-6000.3 = 3.1.38)
 #   emscripten 4.x -> Plugins/WebGL/libmecari_capi_webgl_em4.a  (UNITY_6000_5_OR_NEWER; 4.0.19)
-# Set UNITY_EMSCRIPTEN (e.g. 3.1.38) to refuse an archive built with another exact version.
+# Set UNITY_EMSCRIPTEN to the editor's Emscripten version (the content of
+#   <Editor>/PlaybackEngines/WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt)
+# to refuse an archive of the same major line built with another release. Unity ships upstream
+# development snapshots: X.Y.Z-git is a commit after release X.Y.(Z-1), so 3.1.39-git (Unity
+# 6000.0.87f1 and 6000.3.19f1, upstream a2ee372) expects an archive built with 3.1.38. Any other
+# suffix (e.g. 4.0.19-unity) is dropped; a plain X.Y.Z must match exactly.
 set -euo pipefail
 [ $# -ge 1 ] || { echo "usage: $0 <build-dir>..." >&2; exit 2; }
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 plug="$root/Packages/com.ayutaz.umecari/Runtime/Plugins"
 metas="$root/native/webgl/unity-meta"
+
+# Upstream release an editor's Emscripten version corresponds to (see above); empty if unknown.
+unity_em_release() {
+  local v="${1//[\"[:space:]]/}" base sfx a b c
+  base="${v%%-*}"; sfx="${v#"$base"}"
+  case "$base" in [0-9]*.[0-9]*.[0-9]*) ;; *) return 0 ;; esac
+  if [ "$sfx" = "-git" ]; then
+    IFS=. read -r a b c <<<"$base"
+    [ "$c" -gt 0 ] || return 0
+    base="$a.$b.$((c - 1))"
+  fi
+  echo "$base"
+}
+unity_em=""
+if [ -n "${UNITY_EMSCRIPTEN:-}" ]; then
+  unity_em="$(unity_em_release "$UNITY_EMSCRIPTEN")"
+  [ -n "$unity_em" ] || { echo "cannot map UNITY_EMSCRIPTEN=$UNITY_EMSCRIPTEN to an Emscripten release; set it to the exact release (e.g. 3.1.38)" >&2; exit 1; }
+fi
 
 mkdir -p "$plug/WebGL"
 [ -f "$plug.meta" ] || cat > "$plug.meta" <<'META'
@@ -43,8 +66,8 @@ for dir in "$@"; do
     4.*) variant=em4 ;;
     *) echo "unsupported emscripten version '$em' in $dir/build_info.json" >&2; exit 1 ;;
   esac
-  if [ -n "${UNITY_EMSCRIPTEN:-}" ] && [ "${UNITY_EMSCRIPTEN%%.*}" = "${em%%.*}" ] && [ "$em" != "$UNITY_EMSCRIPTEN" ]; then
-    echo "$a was built with emscripten $em but UNITY_EMSCRIPTEN=$UNITY_EMSCRIPTEN" >&2; exit 1
+  if [ -n "$unity_em" ] && [ "${unity_em%%.*}" = "${em%%.*}" ] && [ "$em" != "$unity_em" ]; then
+    echo "$a was built with emscripten $em but UNITY_EMSCRIPTEN=$UNITY_EMSCRIPTEN expects $unity_em" >&2; exit 1
   fi
   f="libmecari_capi_webgl_$variant.a"
   cp -f "$a" "$plug/WebGL/$f"
