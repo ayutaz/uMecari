@@ -17,8 +17,13 @@ CI is split by whether a job needs a Unity license:
     package, without starting the Unity Editor: jobs `Core (netstandard2.1, Unity defines)` and
     `Package layout and source rules`. Runs on every push / PR (no path filter, so it can be a
     required check). See the workflow header for exactly what it covers.
-  - **Native Build verify** (`native-build.yml`, `Verify <label>` jobs): exports, dependencies and a
-    ctypes smoke test with the real `prons_pitch` model for each built library.
+  - **Native Build verify** (`native-build.yml`, `Verify <label>` jobs): exports, dependencies, a
+    ctypes smoke test with the real `prons_pitch` model, and a golden check
+    (`scripts/compat/check_golden.py`: the library's analysis JSON for every corpus sentence must be
+    byte-identical to `tests/golden/prons_pitch.jsonl`) for each built library; `macos-universal`
+    runs the same golden check on the lipo'd dylib. Since pin `b481dc9` the Linux verify jobs no
+    longer tolerate the `__start_pb_defaults` / `__stop_pb_defaults` section symbols: they fail if
+    the library exports them.
 - **Unity workflows are manual-only** (`workflow_dispatch`): Unity Tests, Unity Build, Unity IL2CPP
   and WebGL. They need the Unity license secrets below. Without them a manual run **fails** in its
   `License` job with "Unity license missing"; it never ends green with skipped Unity jobs. Their
@@ -101,27 +106,33 @@ covers every label except `windows-arm64` (`windows-11-arm` runner), which is op
 requested by name (`-f platforms=windows-arm64`).
 
 The native library comes from pymecari at the commit pinned in `native/upstream/PYMECARI`
-(currently `09bec65`). Native Build, Native Mobile and Native WebGL run on a change to the pin
+(currently `b481dc9`). Native Build, Native Mobile and Native WebGL run on a change to the pin
 because it lives under `native/`.
 
 ### Current state (2026-12-15)
 
+The runs below are on the current pin **`b481dc9`** (commit `ff728ea` unless noted, GitHub-hosted
+runners). Results from the previous pin `09bec65` are kept where they are still the only data
+(history).
+
 | Workflow | State on GitHub Actions |
 |---|---|
-| .NET Tests | ✅ all jobs green on commit `6f04201` ([run 49497091090](https://github.com/ayutaz/uMecari/actions/runs/49497091090)): `dotnet format`, AOT analyzers, `Test (ubuntu-24.04)` (1981 tests: 1934 passed, 47 skipped, 0 failed) and **Native-backed tests (linux-x86_64)** — the NUnit suite against the CI-built linux-x86_64 library with the real models (1981 tests: 1979 passed, 2 skipped, 0 failed). The Windows / macOS matrix (`main` / manual) has not run yet. <!-- TODO(verify): .NET Tests on windows / macos runners and the macos-arm64 native-backed job --> |
-| Unity Compile | ✅ green on commit `6f04201` ([run 49497091001](https://github.com/ayutaz/uMecari/actions/runs/49497091001)): `Core (netstandard2.1, Unity defines)` and `Package layout and source rules`. No Unity Editor is started. |
-| Native Build | ✅ pin `09bec65`, commit `6f04201` ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)): Build + Verify (12 exports, dependency check, real-model smoke via `scripts/compat/smoke.py`) green for linux-x86_64 (5,818,264 B, max `GLIBC_2.27` / `GLIBCXX_3.4.21`), linux-aarch64 (5,990,992 B, same floors), windows-x64 (4,760,576 B; `KERNEL32`, `ADVAPI32`, `dbghelp` only, static CRT) and macos-x86_64 (5,399,072 B). macos-arm64 was built there; its Verify job (5,176,824 B) and `macos-universal` (10,599,928 B) passed in the previous run on the same pin ([run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974); that run's Linux Verify jobs failed on the export rule fixed since). Opt-in windows-arm64: ✅ ([run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)): 4,412,416 B, `KERNEL32` + `dbghelp`, smoke OK. The Linux libraries also export `__start_pb_defaults` / `__stop_pb_defaults` (lld section symbols), tolerated with a warning until the pin bump that brings pymecari's `-Wl,-z,start-stop-visibility=hidden` fix (see `docs/design/UPSTREAM_PROPOSALS.md`). |
-| Compatibility | ✅ pin `09bec65`, commit `e0179eb` ([run 49474627027](https://github.com/ayutaz/uMecari/actions/runs/49474627027), Linux x86_64, manylinux_2_28): all 4 models, 379 compared, 14 skipped by design (newline/empty), 0 differences; pron / accent nucleus / phrase boundary / normalized text 379/379, tokenization 379/379 with 2 tolerated merges (exact 377/379). The same comparison also passed locally on Linux aarch64 (manylinux_2_28 Docker container on a Mac). |
-| Native Mobile | ✅ commit `e0179eb` ([run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087)): `iOS arm64 (device + simulator)` and `Android arm64-v8a` green. No device or emulator player runs on CI. |
-| Native WebGL | ✅ commit `c7540cb` ([run 49494350269](https://github.com/ayutaz/uMecari/actions/runs/49494350269)): `wasm32 (emscripten 3.1.38)` and `wasm32 (emscripten 4.0.19)` green. |
+| .NET Tests | ✅ all jobs green on commit `ff728ea`, pin `b481dc9` ([run 49530651869](https://github.com/ayutaz/uMecari/actions/runs/49530651869)): `Test (ubuntu-24.04)` 2141 tests: 2094 passed, 47 skipped (no native library / models in that job), 0 failed; **Native-backed tests (linux-x86_64)** — the NUnit suite against the CI-built linux-x86_64 library with the real models — green, only the real-download test skipped. Previous pin `09bec65`, commit `6f04201` ([run 49497091090](https://github.com/ayutaz/uMecari/actions/runs/49497091090)): 1981 tests, 1934 passed / 47 skipped; native-backed 1979 passed / 2 skipped. The Windows / macOS matrix (`main` / manual) has not run yet. <!-- TODO(verify): .NET Tests on windows / macos runners and the macos-arm64 native-backed job --> |
+| Unity Compile | ✅ green on commit `ff728ea` ([run 49530651853](https://github.com/ayutaz/uMecari/actions/runs/49530651853)): `Core (netstandard2.1, Unity defines)` and `Package layout and source rules`. No Unity Editor is started. |
+| Native Build | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)): every default label built and verified — exactly the 12 `mecari_*` exports (strict on Linux too: no `__start_pb_defaults` / `__stop_pb_defaults` any more, the exception was removed), dependency check, real-model smoke via `scripts/compat/smoke.py`, and `scripts/compat/check_golden.py` (`prons_pitch` output byte-identical to `tests/golden/prons_pitch.jsonl`, **391/391** sentences on every label). Sizes: linux-x86_64 `libmecari_capi.so` 5,818,824 B and linux-aarch64 5,991,768 B (manylinux_2_28, both max `GLIBC_2.27` / `GLIBCXX_3.4.21`); windows-x64 `mecari_capi.dll` 4,761,088 B (clang-cl 22.1.3, static CRT); macos-arm64 5,177,128 B; macos-x86_64 5,399,384 B; `macos-universal` (lipo) 10,600,232 B (golden check on the arm64 slice). `build_info` reports `pymecari_native_version` = `0.1.dev1+gb481dc9` on every label. Opt-in windows-arm64 ✅ on the same pin, commit `6502d36` ([run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)): 4,412,928 B, 12 exports, smoke OK, golden 359/359 (the corpus had 359 sentences at that commit, including `-5度`, `03-1234-5678` and `offset_change-014` / `015`). History: on the previous pin `09bec65` ([run 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549), 359-sentence corpus) windows-x64 gave 354/359 identical because of the `subako_nlp` argument evaluation-order bug that affects only clang-cl (MSVC ABI) builds; pymecari `b481dc9` fixes it (`patches/0005`). |
+| Compatibility | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530652146](https://github.com/ayutaz/uMecari/actions/runs/49530652146), Linux x86_64): library vs the official CLI `mecari_analyze_main` on the 391-sentence corpus, all 4 models: 411 compared per model (CLI comparison units), 14 skipped by design (newline / empty), 0 differences; tokenization / pron / accent nucleus / phrase boundary / normalized text 411/411, `tokenization_exact` 409/411 (2 tolerated merges, as before). Previous pin `09bec65` ([run 49474627027](https://github.com/ayutaz/uMecari/actions/runs/49474627027)): 379 compared, 0 differences. |
+| Native Mobile | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)): the first build **without** the removed `0200` Android staging patch. `Android arm64-v8a`: ELF checks, all `LOAD` segments ≥ 16 KB aligned (static checks only; no emulator on CI). `iOS arm64 (device + simulator)`: `capi_smoke` in the iOS Simulator with the real model — `engine_create` 5039.5 ms, `analyze` 11.24 ms, 今日 → `^きょ!ー`. No device run and no Unity player on CI. |
+| Native WebGL | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)): `wasm32 (emscripten 3.1.38)` and `wasm32 (emscripten 4.0.19)` archives built (with both `subako_nlp` patches), node smoke test and the ICU `UCaseMap` symbol check (`UMecariUCaseMap`) green. |
 | Benchmark | ⏳ no run yet. <!-- TODO(verify): run URL --> |
 | Unity Tests, Unity Build, Unity IL2CPP, WebGL | ⏳ manual only; never run on GitHub. The Unity license secrets are not configured, so a manual run would fail in its `License` job by design. |
 | Release | ⏳ never run; nothing has been published (no release, no `v*` tag, no `upm` branch). See [DISTRIBUTION.md](DISTRIBUTION.md). |
 
 The rest of this page describes what the workflows are designed to do, not measured results.
 Unity tests and players were run locally, not on CI (Unity 6000.3.19f1 and 6000.0.87f1 on macOS
-arm64, including WebGL players in a local headless Chrome and IL2CPP players in the iOS Simulator
-and an Android emulator; see [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [ROADMAP.md](ROADMAP.md)
+arm64: Editor EditMode 4/4 and PlayMode 34/34 with the `b481dc9` library and real models; WebGL
+players in a local headless Chrome and IL2CPP players in the iOS Simulator and an Android emulator
+were last run on the previous pin `09bec65` and have not been re-run on `b481dc9` 🚧
+<!-- TODO(verify): Unity players (macOS Mono, iOS Simulator / Android emulator IL2CPP, WebGL in headless Chrome) on b481dc9 -->; see [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [ROADMAP.md](ROADMAP.md)
 and [WEBGL.md](WEBGL.md)). No Unity workflow has run on GitHub with the CI Unity versions
 `6000.0.87f1` / `6000.3.30f1` yet.
 
@@ -331,8 +342,9 @@ gh cache delete <key>        # or: gh cache delete --all
 | Item | Value |
 |---|---|
 | Native build | `.github/actions/build-native` (pymecari's toolchain recipe: `build/pymecari/scripts/ci/setup_toolchain.sh` + `install_bazelisk.py`, Bazel disk/repo caches) then `bash scripts/build_native.sh <label>` -> `build/native/<label>/` (`UMECARI_BUILD_CLI=1` also places `mecari_analyze_main`, Linux only); Linux in pinned manylinux_2_28 images with `--config pymecari_static_cxx` and `CC_OVERRIDE=/usr/bin/clang` / `CXX_OVERRIDE=/usr/bin/clang++` (absolute path, because Bazel's action `PATH` would otherwise break clang's resource directory) |
-| Mobile build | `native/mobile/build_mobile.sh` (iOS on `macos-15`: device + simulator archives, xcframework, C smoke in an iOS Simulator; Android on `ubuntu-24.04`: NDK, API 24, ELF checks only, not executed) with the staged patches listed in [design/UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md) |
+| Mobile build | `native/mobile/build_mobile.sh` (iOS on `macos-15`: device + simulator archives, xcframework, C smoke in an iOS Simulator; Android on `ubuntu-24.04`: NDK, API 24, ELF checks only, not executed); it applies any staged patches in `native/mobile/patches/` (none since pin `b481dc9`, see [design/UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md)) |
 | Native smoke | `bash scripts/smoke_native.sh <dir with library> <model>` (exports + `python3 -I scripts/compat/smoke.py`) |
+| Golden check | `python3 -I scripts/compat/check_golden.py --lib <library> --models-dir build/models --models prons_pitch` (byte-identical to `tests/golden/prons_pitch.jsonl`; in every Native Build verify job and `macos-universal`) |
 | Install into package | `bash scripts/install_native.sh <label> build/native/<label>` (copies `.meta` from `native/unity-meta/`); macOS uses `macos-universal` (lipo of both slices, made by `native-build.yml`) when both slices are built |
 | Unity project | repository root (`projectPath: .`) |
 | Unity build method | `UMecari.Editor.CI.BuildScript.Build`, args `-umecariBackend Mono2x\|IL2CPP`, `-umecariWebGLCompression Disabled` |

@@ -10,6 +10,16 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 
 ## 1. Status
 
+On the current pin `b481dc9`, both targets were built by GitHub Actions *Native Mobile*
+([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362), commit `ff728ea`, 2026-12-15) — the first build **without** the removed `0200` Android
+staging patch (pymecari now carries the fix). Android: static checks only (ELF checks, every `LOAD`
+segment ≥ 16 KB aligned). iOS: device + simulator libraries built and `capi_smoke` run in the iOS
+Simulator with the real model. Every **local** result on this page is from **previous pins**
+(`09bec65`, or the earlier `e574794` where stated, e.g. the Unity players). 🚧 Not repeated on
+`b481dc9`: the local rebuilds (`build_mobile.sh`, `smoke_ios_sim.sh`, `verify_android.sh --adb`), the
+Android emulator smoke and both IL2CPP players.
+<!-- TODO(verify): local iOS / Android rebuilds on pin b481dc9 (build_mobile.sh, smoke_ios_sim.sh, verify_android.sh --adb) and both IL2CPP players. -->
+
 | Label | Output | Build | Executed with the real model | Notes |
 |---|---|---|---|---|
 | `ios-arm64` | `libmecari_capi.a` (static, device) | ✅ local (Xcode 26.0.1, iOS SDK 26.0) | ❌ no device run | minos 13.0. Linked into a device executable without errors (see §4). |
@@ -18,11 +28,12 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 | `android-arm64` | `libmecari_capi.so` (arm64-v8a) | ✅ local (NDK r28c, clang 19.0.1) | ✅ arm64 emulator, Android 16 (API 36), 4 KB pages | API 24, c++_static, 16 KB-aligned. Not run on a 16 KB-page device/image or on a physical device. |
 | Unity IL2CPP player, iOS | Xcode project → Simulator app (Unity 6000.3.19f1) | ✅ local | ✅ iOS 26.0 Simulator (iPhone 17 Pro, arm64), real model | Links the `ios-simulator-arm64` slice (§5). No device run. |
 | Unity IL2CPP player, Android | APK, 19,095,589 B, arm64-v8a only, minSdk 25 / targetSdk 36 (Unity 6000.3.19f1) | ✅ local | ✅ arm64 emulator, API 36, 4 KB pages, real model | Not run on a 16 KB-page device/image or on a physical device. |
-| CI ([native-mobile.yml](../.github/workflows/native-mobile.yml)) | artifacts `native-ios-arm64`, `native-ios-xcframework`, `native-android-arm64` | ✅ GitHub Actions, [run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087) (pin `09bec65`, commit `e0179eb`) | iOS: Simulator smoke in CI. Android: static checks only | |
+| CI ([native-mobile.yml](../.github/workflows/native-mobile.yml)) | artifacts `native-ios-arm64`, `native-ios-xcframework`, `native-android-arm64` | ✅ GitHub Actions on pin `b481dc9`, [run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362) (commit `ff728ea`, without the `0200` patch); earlier ✅ [run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087) (pin `09bec65`, commit `e0179eb`) | ✅ iOS: Simulator smoke in CI (`b481dc9`: `engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー`). Android: static checks only (no emulator in CI) | GitHub-hosted runners; CI timings are not device timings. |
 | Release ([release.yml](../.github/workflows/release.yml)) | ships `android-arm64`, `ios-arm64`, `ios-simulator-arm64` in the package (calls native-mobile.yml via `workflow_call`) | ⏳ no release yet | — | Only a local dry run of the staged package exists (§5). |
 
 **Overall: 🚧.** Native builds and both IL2CPP players are verified on a simulator / emulator only:
-no physical-device run, no run on a 16 KB-page Android image, and nothing of this has completed on CI yet.
+no physical-device run, no run on a 16 KB-page Android image. On CI only the native build, static
+Android checks and the iOS Simulator C smoke run (no Unity player).
 <!-- TODO(verify): iOS device run and Android physical-device run (incl. a 16 KB-page device or image). -->
 
 Measured locally on an Apple silicon Mac (2026-12-15). The smoke test
@@ -38,7 +49,17 @@ and pitch accents (`^きょ!ー >わ ^い!ー ^て!んき >です >ね sil-m`).
 
 Emulator and simulator timings are not device timings.
 
-**Rebuild on the current pin.** After the pin moved to pymecari `09bec65` (google/mecari `8c688b8`;
+**Build on the current pin.** The pin moved to pymecari `b481dc9` (google/mecari `8c688b8`; C ABI
+header unchanged) on 2026-12-15. `b481dc9` carries the Android Bionic fix that uMecari used to stage
+(pymecari `patches/0004-gloop-android-bionic.patch`), so the Android build now applies no uMecari
+patch. ✅ GitHub Actions *Native Mobile* ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)) built both targets on it: Android arm64-v8a `.so`
+passed the ELF checks with every `LOAD` segment ≥ 16 KB aligned (static checks only); iOS device +
+simulator built, and `capi_smoke` in the iOS Simulator with the real model gave `engine_create`
+5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー` (GitHub-hosted runner; not comparable with the local
+timings above). 🚧 Not rebuilt locally, no Android emulator smoke and no IL2CPP player on `b481dc9`.
+<!-- TODO(verify): local iOS / Android build and smoke results (Simulator, emulator) on pin b481dc9. -->
+
+**Rebuild on the previous pin `09bec65`.** After the pin moved to pymecari `09bec65` (google/mecari `8c688b8`;
 the C ABI header is unchanged), both targets were rebuilt and re-checked locally on the same Mac
 (macOS 26.2, Apple M4 Max), 2026-12-15:
 
@@ -52,7 +73,7 @@ The ~0.55 ms figure is from a single smoke run, not a benchmark, and is not comp
 
 The Unity IL2CPP players (§6) were run on the same Mac (macOS 26.2, Apple M4 Max, Xcode 26.0.1) with the
 library built from pymecari `e574794` (google/mecari `8c688b8`), before the pin moved to `09bec65`.
-<!-- TODO(verify): re-run both IL2CPP players with the library built from pin 09bec65. --> Both smoke results reported
+<!-- TODO(verify): re-run both IL2CPP players with the library built from pin b481dc9. --> Both smoke results reported
 `backend = native`, `isRealInference = true`, `今日はいい天気ですね。` → `きょーわいーてんきですね`, and the accent
 phrases 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL).
 
@@ -66,8 +87,10 @@ google/mecari). [native/mobile/build_mobile.sh](../native/mobile/build_mobile.sh
 2. Calls pymecari's own `prepare_workspace()` from `scripts/build_native.py`: upstream Mecari
    (`git archive`) + pymecari `patches/*.patch` + `//pymecari_native`.
 3. Overlays the mobile parts:
-   - `native/mobile/patches/*.patch` — `0200-android-gloop-bionic.patch` adds a Gloop patch so that
-     `gloop/base/port.h` uses Bionic's `<byteswap.h>` instead of redefining `bswap_16/32`.
+   - `native/mobile/patches/*.patch` — staged patches, applied in lexical order. None at pin
+     `b481dc9` (the directory holds only a README): the former `0200-android-gloop-bionic.patch`
+     (Gloop `gloop/base/port.h` uses Bionic's `<byteswap.h>` instead of redefining `bswap_16/32`)
+     is fixed in pymecari `b481dc9` as `patches/0004-gloop-android-bionic.patch` and was removed.
    - `native/mobile/BUILD.bazel` → `//umecari_mobile`: `cc_static_library` (iOS) and the Android
      `cc_binary(linkshared)` with the version script (`mecari_*` only),
      `-z max-page-size=16384`, `-z start-stop-visibility=hidden`, `--gc-sections`.
@@ -99,7 +122,7 @@ native/mobile/verify_android.sh build/native/android-arm64 --adb model.bin.xz   
 |---|---|---|
 | `libintl.h` not found (xz) | BCR `xz` 5.4.5.bcr.9's `config.lzma-android.h` sets `ENABLE_NLS` | `--per_file_copt=external/xz.*/src/common/.*@-DTUKLIB_GETTEXT=0` (what BCR xz already does on Windows) |
 | `getgrnam_r` / `getgrgid_r` undeclared (Gloop `nsscache.cc`) | Bionic declares them from API 24 | Android API level 24 (Android 7.0) |
-| `static declaration of '__builtin_bswap16' follows non-static declaration` (Gloop `port.h`) | Bionic defines `bswap_*` as macros | `native/mobile/patches/0200-android-gloop-bionic.patch` |
+| `static declaration of '__builtin_bswap16' follows non-static declaration` (Gloop `port.h`) | Bionic defines `bswap_*` as macros | Fixed in pymecari `b481dc9` (`patches/0004-gloop-android-bionic.patch`); earlier pins used uMecari's staged `native/mobile/patches/0200-android-gloop-bionic.patch` (removed). ✅ The Android build without it succeeded in GitHub Actions ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)); not yet rebuilt locally or run on the emulator on `b481dc9` |
 | `__start_pb_defaults` / `__stop_pb_defaults` exported | lld synthesizes section start/stop symbols (upb) outside the version script | `-Wl,-z,start-stop-visibility=hidden` |
 | Simulator process hangs in `open(2)` | TCC: simulator processes cannot get access to `~/Desktop`, `~/Documents`, … | `smoke_ios_sim.sh` copies the executable and the model to `$TMPDIR` first |
 
@@ -241,4 +264,13 @@ Verified on an arm64 emulator (API 36, 4 KB pages) only; no physical device and 
 - `release.yml` calls `native-mobile.yml` (`workflow_call`, `targets: all`) and ships the
   `android-arm64`, `ios-arm64` and `ios-simulator-arm64` plugins in the UPM package.
 
-No run of `native-mobile.yml` has completed on GitHub yet. <!-- TODO(verify): first CI run URL -->
+Runs on GitHub (GitHub-hosted runners):
+
+- ✅ Pin `09bec65`, commit `e0179eb`: [run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087),
+  jobs `iOS arm64 (device + simulator)` and `Android arm64-v8a` green.
+- ✅ Pin `b481dc9`, commit `ff728ea` (2026-12-15): [run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362),
+  both jobs green — the first build **without** the removed `0200` Android patch. Android: ELF checks,
+  every `LOAD` segment ≥ 16 KB aligned (static checks only). iOS: `capi_smoke` in the Simulator with the
+  real model, `engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー`.
+
+CI does not run a Unity player, an Android emulator or a device.

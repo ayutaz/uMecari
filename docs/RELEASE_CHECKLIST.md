@@ -15,15 +15,18 @@ mark a check as passed that was not run; write "not run" instead.
 
 ## Last run (2026-12-15)
 
-macOS 26.2, Apple M4 Max; native libraries built from pymecari `09bec65` (the pin in
-`native/upstream/PYMECARI`); model `mecari_prons_pitch` (and `readings` for the Editor tests).
+macOS 26.2, Apple M4 Max; model `mecari_prons_pitch` (and `readings` for the Editor tests). The §2 Editor
+tests were re-run with the macos-arm64 library built from the current pin `b481dc9`; every other check
+(§3–§7) ran with native libraries built from the previous pin `09bec65` and has not been repeated on
+`b481dc9` yet (🚧).
 Every player printed `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
 今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL).
+<!-- TODO(verify): re-run §3–§7 (players, tarball install) with libraries built on b481dc9 -->
 
 | Check | Unity | Result |
 |---|---|---|
-| §2 Editor tests, real models | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped (`NativeBackendTests` ran) |
-| §2 Editor tests, real models | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped |
+| §2 Editor tests, real models, library from `b481dc9` | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §2 Editor tests, real models, library from `b481dc9` | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
 | §3 macOS standalone player (Mono) | 6000.0.87f1 | ✅ arm64 and x86_64 (Rosetta): backend `native`, `isRealInference` true |
 | §3 macOS standalone player (Mono) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
 | §4 iOS IL2CPP player, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
@@ -81,6 +84,11 @@ bash scripts/install_native.sh macos-universal build/native/macos-universal
 bash scripts/install_native.sh ios-arm64 build/native/ios-arm64
 bash scripts/install_native.sh ios-simulator-arm64 build/native/ios-simulator-arm64
 bash scripts/install_native.sh android-arm64 build/native/android-arm64
+
+# Every library must reproduce tests/golden byte for byte (4 models × 391 sentences at pin b481dc9;
+# checked here with prons_pitch, as in CI)
+python3 -I scripts/compat/check_golden.py --lib build/native/macos-universal/libmecari_capi.dylib \
+  --models-dir build/models --models prons_pitch
 ```
 
 To check an NUnit result file (used in §2 and §7):

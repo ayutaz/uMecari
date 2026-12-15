@@ -8,29 +8,40 @@ built from [pymecari](https://github.com/ayutaz/pymecari)'s native layer at the 
 not re-implement inference ([BUILDING.md](BUILDING.md)). This page compares ways to deliver those
 binaries and records the chosen approach.
 
-Platform patches that pymecari does not carry yet (`native/mobile/patches/`, `native/webgl/patches/`)
-are staged in this repository, applied on top of the pinned pymecari workspace at build time, and
+Platform patches that pymecari does not carry yet (`native/mobile/patches/`, `native/webgl/patches/`;
+on the current pin `b481dc9` only the WebGL clang 17 patch remains — the Android Bionic gloop patch
+`0200` was removed because pymecari now carries the fix) are staged in this repository, applied on top of the pinned pymecari workspace at build time, and
 listed as proposals for pymecari in [design/UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md); they
 are deleted once pymecari ships an equivalent. Distributed binaries therefore always come from the
 pinned pymecari commit plus, at most, those listed patches.
 
 Measured library sizes (2026-12-15, pymecari-built library; local builds on macOS 26.2, Apple M4 Max,
-unless the notes name a GitHub Actions run):
+unless the notes name a GitHub Actions run). Every desktop library and the WebGL 3.1.38 archive were
+measured on the current pin `b481dc9`. The Android, iOS and WebGL 4.0.19 sizes are from the previous
+pin `09bec65`: on `b481dc9` those libraries were built by GitHub Actions (Native Mobile [run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362),
+Native WebGL [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)), but their sizes were not recorded here and they were not rebuilt locally (🚧).
+<!-- TODO(verify): Android / iOS / WebGL 4.0.19 sizes on b481dc9 (CI artifacts or local rebuilds) -->
 
 | Library | Size (bytes) | Notes |
 |---|---:|---|
-| macOS arm64 `libmecari_capi.dylib` | 5,208,248 | pin 09bec65 |
-| macOS x86_64 `libmecari_capi.dylib` | 5,413,984 | pin 09bec65 |
-| macOS universal (lipo) `libmecari_capi.dylib` | 10,631,352 | pin 09bec65; this is what the package ships for macOS |
-| macOS arm64 / x86_64 / universal, CI | 5,176,824 / 5,399,072 / 10,599,928 | pin 09bec65, GitHub Actions Native Build ([run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974) for arm64 and universal, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980) for x86_64) |
-| Linux x86_64 `libmecari_capi.so` | 5,818,264 | pin 09bec65, GitHub Actions Native Build ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)), manylinux_2_28; max `GLIBC_2.27`, `GLIBCXX_3.4.21` |
-| Linux aarch64 `libmecari_capi.so` | 5,990,992 | pin 09bec65, GitHub Actions Native Build ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)), manylinux_2_28 (same size as the earlier local Docker build on the old pin e5747941); not shipped in the package |
-| Windows x64 `mecari_capi.dll` | 4,760,576 | pin 09bec65, GitHub Actions Native Build ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)), clang-cl, static CRT |
-| Windows arm64 `mecari_capi.dll` | 4,412,416 | pin 09bec65, GitHub Actions Native Build, opt-in label ([run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)); not staged by `release.yml` |
-| Android arm64-v8a `libmecari_capi.so` (stripped) | 4,117,216 | NDK 28.2, API 24 |
-| iOS device `libmecari_capi.a` | 19,691,136 | static archive |
-| iOS Simulator `libmecari_capi.a` | 19,721,768 | static archive |
-| WebGL `libmecari_capi_webgl.a` (Emscripten 3.1.38 / 4.0.19) | 19,214,148 / 19,392,198 | linked into the player, not staged by `release.yml` ([WEBGL.md](WEBGL.md)) |
+| macOS arm64 `libmecari_capi.dylib` | 5,208,552 | b481dc9, local (12 exports, smoke OK, output byte-identical to `tests/golden`) |
+| macOS x86_64 `libmecari_capi.dylib` | 5,414,288 | b481dc9, local (output byte-identical to `tests/golden` under Rosetta) |
+| macOS universal (lipo) `libmecari_capi.dylib` | 10,631,656 | b481dc9, local; this is what the package ships for macOS |
+| macOS arm64 / x86_64 / universal, CI | 5,177,128 / 5,399,384 / 10,600,232 | b481dc9, GitHub Actions Native Build ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)); golden 391/391 on each |
+| Linux x86_64 `libmecari_capi.so` | 5,818,824 | b481dc9, GitHub Actions Native Build ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)), manylinux_2_28; max `GLIBC_2.27`, `GLIBCXX_3.4.21`; exactly 12 exports; golden 391/391 |
+| Linux aarch64 `libmecari_capi.so` | 5,991,768 | b481dc9, GitHub Actions Native Build ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)), manylinux_2_28; max `GLIBC_2.27`, `GLIBCXX_3.4.21`; exactly 12 exports; golden 391/391; not shipped in the package |
+| Windows x64 `mecari_capi.dll` | 4,761,088 | b481dc9, GitHub Actions Native Build ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)), clang-cl 22.1.3, static CRT; golden 391/391 (evaluation-order bug fixed, see below) |
+| Windows arm64 `mecari_capi.dll` | 4,412,928 | b481dc9, GitHub Actions Native Build, opt-in label ([run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942), commit `6502d36`); golden 359/359 (359-sentence corpus at that commit); not staged by `release.yml` |
+| Android arm64-v8a `libmecari_capi.so` (stripped) | 4,117,216 | previous pin 09bec65, local; NDK 28.2, API 24 |
+| iOS device `libmecari_capi.a` | 19,691,136 | previous pin 09bec65, local; static archive |
+| iOS Simulator `libmecari_capi.a` | 19,721,768 | previous pin 09bec65, local; static archive |
+| WebGL `libmecari_capi_webgl.a` (Emscripten 3.1.38) | 19,217,190 | b481dc9, local (with `-DUCaseMap=UMecariUCaseMap`), node smoke OK; linked into the player, not staged by `release.yml` ([WEBGL.md](WEBGL.md)) |
+| WebGL `libmecari_capi_webgl.a` (Emscripten 3.1.38 / 4.0.19) | 19,214,148 / 19,392,198 | previous pin 09bec65, local (before the `UCaseMap` rename) |
+
+Previous pin `09bec65`, for comparison: macOS arm64 5,208,248 / x86_64 5,413,984 / universal
+10,631,352 (local); Linux x86_64 5,818,264, Linux aarch64 5,990,992, Windows x64 4,760,576,
+Windows arm64 4,412,416 (GitHub Actions, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980) /
+[run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)).
 
 Static archives (iOS, WebGL) are linked into the player, so their file size is not the size added
 to an app.
@@ -171,9 +182,11 @@ ios-simulator-arm64` (`INSTALL_LABELS`, installed with `scripts/install_native.s
 `macos-universal` artifact is produced by the `macos-universal` job of `native-build.yml`, which
 runs `lipo -create` on the arm64 and x86_64 slices, checks that exactly those two slices are present
 and smoke-tests the arm64 slice. It goes to `Plugins/macOS/libmecari_capi.dylib`. The same `lipo`
-step was done locally (✅ 2026-12-15; x86_64 slice smoke-tested under Rosetta), and the CI job passed
-on pin `09bec65` (✅ [run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974): slices `x86_64 arm64`, 10,599,928 bytes, smoke OK). No release has been
-built from it yet (🚧).
+step was done locally (✅ 2026-12-15, pin `b481dc9`, 10,631,656 bytes; output byte-identical to
+`tests/golden` for 4 models × 391 on the arm64 slice and, under Rosetta, on the x86_64 library). The CI
+job passed on the previous pin `09bec65` (✅ [run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974): slices `x86_64 arm64`, 10,599,928 bytes, smoke OK)
+and, with `scripts/compat/check_golden.py` added, on `b481dc9` (✅ [run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185): 10,600,232 bytes, smoke OK,
+golden 391/391 on the arm64 slice). No release has been built from it yet (🚧).
 <!-- TODO(verify): lipo -info of the released dylib -->
 
 **Android and iOS are part of the release.** `release.yml` calls `native-mobile.yml` and stages
@@ -181,25 +194,41 @@ built from it yet (🚧).
 and the iOS Simulator library (`Plugins/iOS/Simulator/`, CPU `ARM64Simulator`) next to the desktop
 plugins ([MOBILE.md](MOBILE.md)). The local dry run above already contained these plugins. Unity 6000.3.19f1
 IL2CPP players ran in the iOS Simulator and on an Android arm64 emulator (API 36); no physical device
-has been tested. On GitHub, `native-mobile.yml` is green ([run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087), jobs
-`iOS arm64 (device + simulator)` and `Android arm64-v8a`); the release has not run yet (🚧).
+has been tested; those players ran with a library from the earlier pin `e574794` and have not been
+re-run on `b481dc9` (🚧). On GitHub, `native-mobile.yml` is green on the previous pin `09bec65` ([run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087), jobs
+`iOS arm64 (device + simulator)` and `Android arm64-v8a`) and on `b481dc9` (✅ [run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362), the first build
+**without** the removed `0200` Android patch: Android ELF checks with every `LOAD` segment ≥ 16 KB
+aligned — static checks only —, and `capi_smoke` in the iOS Simulator with the real model:
+`engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー`). The release has not run yet (🚧).
+<!-- TODO(verify): Unity IL2CPP players (iOS Simulator, Android emulator) on b481dc9 -->
 <!-- TODO(verify): release.yml run URL with the mobile artifacts staged -->
 
 Desktop CI status: `linux-x86_64`, `windows-x64` and `windows-arm64` have not been built locally.
-✅ GitHub Actions Native Build built and verified them on pin `09bec65` (2026-12-15; 12 exports,
-dependency check, `scripts/compat/smoke.py` with the real `prons_pitch` model): linux-x86_64,
-linux-aarch64 and windows-x64 in [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), windows-arm64 (opt-in) in [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593); sizes in the table above.
-The Linux libraries also export the lld section symbols `__start_pb_defaults` /
-`__stop_pb_defaults`, which CI tolerates with a warning until the pin bump that brings pymecari's
-fix (`-Wl,-z,start-stop-visibility=hidden`; see `docs/design/UPSTREAM_PROPOSALS.md`). No Unity
-Editor or player has loaded the Linux or Windows plugin yet (🚧).
+✅ GitHub Actions Native Build built and verified them on the current pin `b481dc9` (2026-12-15, commit
+`ff728ea`, [run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185); exactly the 12 exports, dependency check, `scripts/compat/smoke.py` with the real
+`prons_pitch` model and `scripts/compat/check_golden.py`): linux-x86_64, linux-aarch64 and windows-x64
+each 391/391 byte-identical to `tests/golden`; windows-arm64 (opt-in) in [run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942) (commit `6502d36`)
+359/359. Sizes in the table above. On the previous pin `09bec65` (runs
+[49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980) and
+[49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593), before the golden check)
+the Linux libraries also exported the lld section symbols `__start_pb_defaults` /
+`__stop_pb_defaults`; pymecari `b481dc9` links with `-Wl,-z,start-stop-visibility=hidden`, and the
+`b481dc9` Linux libraries export exactly the 12 functions under the strict check (see
+`docs/design/UPSTREAM_PROPOSALS.md`). The Windows DLLs built on `09bec65` were affected by an argument
+evaluation-order bug in `subako_nlp` that only shows with clang-cl (MSVC ABI): some secondary
+dictionary entries were decoded from the wrong offset, and the windows-x64 golden comparison in
+[run 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549) gave 354/359
+`prons_pitch` sentences identical. pymecari `b481dc9` contains the fix (`patches/0005`), confirmed
+by the golden checks above; Linux, macOS, Android, iOS and WebGL were not affected. No Unity Editor
+or player has loaded the Linux or Windows plugin yet (🚧).
 <!-- TODO(verify): Unity Editor / player on Windows and Linux with the CI-built plugins -->
 
-`linux-aarch64` is built by `native-build.yml` (✅ on pin `09bec65`; earlier also built locally in a
+`linux-aarch64` is built by `native-build.yml` (✅ on `b481dc9`; earlier also built locally in a
 manylinux_2_28 Docker container on the old pin) but has no Plugins folder (`install_native.sh` has no label for it).
 `windows-arm64` is opt-in in `native-build.yml` and not staged. WebGL is not staged by `release.yml`
-yet (🚧): its static archive was verified in node, and Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds
-with the locally built 3.1.38 archive ran in headless Chrome on macOS ([WEBGL.md](WEBGL.md)), but CI
+yet (🚧): its static archive was verified in node (and built by `native-webgl.yml` on `b481dc9`,
+[run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245), without packaging), and Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds
+with the locally built 3.1.38 archive (previous pin `09bec65`) ran in headless Chrome on macOS ([WEBGL.md](WEBGL.md)), but CI
 does not build or package the archive for a release.
 
 ---
@@ -212,10 +241,10 @@ does not build or package the archive for a release.
   combined `SHA256SUMS` for all assets.
 - At run time `mecari_build_info()` reports the library's own view (`abi_version`,
   `pymecari_native_version`, `upstream_commit`, compiler, C++ standard library, ICU data embedded or
-  external) — shown in **Tools > uMecari > Native Status**. With the pinned pymecari,
-  `pymecari_native_version` reads `0.0.0+unknown` (pymecari fills it only in its wheel build;
-  requested upstream in [design/UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md)), so use the
-  pymecari commit in `build_info.json` to identify a binary.
+  external) — shown in **Tools > uMecari > Native Status**. Since pin `b481dc9`,
+  `pymecari_native_version` is set outside pymecari's wheel build too (for example
+  `0.1.dev1+gb481dc9`; libraries from the previous pin `09bec65` read `0.0.0+unknown`). The
+  pymecari commit in `build_info.json` remains the authoritative way to identify a binary.
 - GitHub artifact attestations / signed binaries: ⏳. macOS binaries are not code-signed or
   notarized ([TROUBLESHOOTING.md](TROUBLESHOOTING.md)).
   <!-- TODO(verify): attestation / code-signing plan -->

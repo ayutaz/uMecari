@@ -10,22 +10,27 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 | Same with Emscripten 4.0.19 (Unity 6000.5+) | ✅ built locally from scratch (macOS arm64) |
 | Archive linked with `emcc` into a node test, real model, output byte-identical to the native library | ✅ 3.1.38 and 4.0.19 (both `EH_MODE=portable`): 16/16 model × sentence pairs identical to `libmecari_capi.dylib` (`native/webgl/test/compare_native.py`) |
 | One archive per Emscripten line works with every exception link mode (none / JS / wasm EH) | ✅ in `emcc` links + node |
-| Rebuilt on the current pin (pymecari `09bec65`, google/mecari `8c688b8`) | ✅ both archives rebuilt locally: sizes unchanged (3.1.38: 19,214,148 B, 4.0.19: 19,392,198 B), node smoke OK, 16/16 byte-identical to native. These sizes are from before the `UCaseMap` rename (§4); the 3.1.38 archive was rebuilt with it (node smoke OK) <!-- TODO(verify): archive sizes with -DUCaseMap=UMecariUCaseMap; em4 archive not yet rebuilt with it. --> |
+| Rebuilt on the current pin (pymecari `b481dc9`, google/mecari `8c688b8`) | ✅ 3.1.38 archive rebuilt locally (macOS 26.2, Apple M4 Max, with `-DUCaseMap=UMecariUCaseMap`): `libmecari_capi_webgl.a` 19,217,190 B; node smoke OK (今朝の気温は-5度まで下がった。 → けさのきおんわまいなすごどまでさがった). ✅ Both the 3.1.38 and the 4.0.19 archive built on GitHub Actions on `b481dc9` (`native-webgl.yml`, [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245), with both `subako_nlp` patches; node smoke test and `UCaseMap` symbol check green). 🚧 The 4.0.19 archive was not rebuilt locally on `b481dc9`, and the local 16/16 `compare_native.py` comparison was not re-run on this pin <!-- TODO(verify): local em4 (4.0.19) archive rebuild and size on b481dc9; 16/16 compare_native.py (em3 + em4) on b481dc9 --> |
+| Rebuilt on the previous pin (pymecari `09bec65`) | ✅ both archives rebuilt locally: 3.1.38: 19,214,148 B, 4.0.19: 19,392,198 B, node smoke OK, 16/16 byte-identical to native. These sizes are from before the `UCaseMap` rename (§4); the 3.1.38 archive was then rebuilt with it (node smoke OK) |
 | C# backend (`MecariWebGLBackend`) marshalling code run against the same C ABI | ✅ via a test define against the macOS dylib, and in browser players (below) |
-| **Unity 6000.3.19f1 WebGL player** (IL2CPP, no threads, em3 archive) built and run in **headless Chrome 159** on macOS (local server), real model | ✅ backend `webgl`, `IsRealInference == true`, output identical to the native golden data (§6) |
-| **Unity 6000.0.87f1 WebGL player**, same settings and browser | ✅ same output as 6000.3.19f1 (2 runs, §6) |
+| **Unity 6000.3.19f1 WebGL player** (IL2CPP, no threads, em3 archive) built and run in **headless Chrome 159** on macOS (local server), real model | ✅ on the previous pin `09bec65`: backend `webgl`, `IsRealInference == true`, output identical to the native golden data (§6). 🚧 not rebuilt on `b481dc9` <!-- TODO(verify): Unity WebGL builds (6000.0.87f1 / 6000.3.19f1) + headless Chrome on b481dc9 --> |
+| **Unity 6000.0.87f1 WebGL player**, same settings and browser | ✅ on the previous pin `09bec65`: same output as 6000.3.19f1 (2 runs, §6); 🚧 not rebuilt on `b481dc9` |
 | Model loaded from StreamingAssets in the browser (`CreateFromStreamingAssetsAsync`) | ✅ (the path used by the runs above) |
 | Core `*Async` APIs run inline on WebGL (`MecariTaskRunner`) | ✅ for the StreamingAssets path in the players above; 🚧 paths with real asynchronous work (model download through the model manager, `Task.Delay` retries) were not run on WebGL |
 | Model download (`MecariModelManager`) and IndexedDB cache in a browser | 🚧 not run; ship the model in StreamingAssets (§5) |
 | Other browsers (Firefox, Safari, headed Chrome), mobile browsers, real devices | 🚧 not run |
 | Unity builds with Unity-side compression (gzip / Brotli), threads, other exception settings | 🚧 not run (the runs above use *Compression Format: Disabled*) |
 | Unity 6000.5+ (em4 archive) WebGL player | 🚧 not run |
-| CI workflow `native-webgl.yml` (em3 archive, node smoke test, ICU `UCaseMap` symbol check) | ✅ GitHub Actions, [run 49494350269](https://github.com/ayutaz/uMecari/actions/runs/49494350269) (commit `c7540cb`) |
+| CI workflow `native-webgl.yml` (em3 + em4 archives, node smoke test, ICU `UCaseMap` symbol check) | ✅ GitHub Actions on the current pin `b481dc9`, commit `ff728ea`, [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245): Emscripten 3.1.38 and 4.0.19 archives built (with both `subako_nlp` patches), node smoke test and the `UMecariUCaseMap` symbol check green. Previous pin `09bec65`: [run 49494350269](https://github.com/ayutaz/uMecari/actions/runs/49494350269) (commit `c7540cb`) |
 | CI workflow `webgl.yml` (Unity WebGL build + browser test) | 🚧 manual-only; not run on GitHub (needs the Unity license secrets, which are not configured) |
 
 **Overall: ✅ for a Unity WebGL build + headless Chrome on Unity 6000.0.87f1 and 6000.3.19f1
-(macOS 26.2, Apple M4 Max, local server); 🚧 for everything else** (model download on WebGL, other
-browsers and devices, Unity-side compression, 6000.5 / em4, CI).
+(macOS 26.2, Apple M4 Max, local server), measured on the previous pin `09bec65`; on the current pin
+`b481dc9` the em3 archive + node smoke test were redone locally and both archives (em3 / em4) were
+built and smoke-tested by `native-webgl.yml` on GitHub Actions; the Unity WebGL players were not
+re-run on `b481dc9`. 🚧 for everything else** (Unity WebGL players on `b481dc9`, model download on
+WebGL, other browsers and devices, Unity-side compression, 6000.5 / em4 in Unity, the Unity
+`webgl.yml` workflow).
 
 ### Experiments (all with the real `mecari_prons_pitch.bin.xz`, macOS arm64; node 25 unless a Unity build is named)
 
@@ -141,7 +146,9 @@ native/webgl/install_webgl.sh build/native/webgl-em3.1.38 build/native/webgl-em4
 2. prepares the Bazel workspace with **pymecari's own** `prepare_workspace` (pinned upstream +
    pymecari patches + pymecari `native/`), exactly as the native build does;
 3. adds the WebGL overlay: `emscripten_deps.config(version = ...)`, the clang-17 patch for
-   subako_nlp, and a `cc_static_library` target over pymecari's `capi_impl`;
+   subako_nlp (added to the `patches` list of subako_nlp's `git_override`, which since pin `b481dc9`
+   already carries pymecari's `patches/0005` evaluation-order fix; the two patches touch different
+   files), and a `cc_static_library` target over pymecari's `capi_impl`;
 4. builds with `--platforms=@emsdk//:platform_wasm` (for 3.x the installed emsdk is injected with
    `--override_repository`, see §4) and, with `EH_MODE=portable`,
    `--per_file_copt=external/.*marisa.*@-fignore-exceptions`; checks the 12 exported `mecari_*`
@@ -181,7 +188,7 @@ artifact's `SHA256SUMS`, runs `install_webgl.sh` (with `UNITY_EMSCRIPTEN=3.1.39-
 6000.3.19f1; other editors must pass `unityEmscripten`, 6000.5+ is refused because it needs em4),
 stages the model in StreamingAssets, builds the player, checks that the archive was linked, and
 fails the browser smoke unless the page reports `backend` `webgl` and `isRealInference` true.
-Neither workflow has run on GitHub yet (🚧); the Unity jobs need the license secrets.
+`native-webgl.yml` ✅ ran on GitHub on pin `b481dc9` ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245), em3 + em4). `webgl.yml` has not run on GitHub yet (🚧); its Unity jobs need the license secrets.
 
 ## 4. Toolchain findings
 
@@ -256,7 +263,8 @@ Environment: macOS 26.2, Apple M4 Max; the build served from `127.0.0.1` by a lo
 opened in **headless Chrome 159.0.8154.59** (driven by playwright-core, SwiftShader rendering). Player
 settings: WebGL, IL2CPP, threads off, WebGL template `uMecari` (`Assets/WebGLTemplates/uMecari`),
 *Compression Format: Disabled*. The em3 archive was built with upstream emsdk 3.1.38 on pymecari
-`09bec65` with `-DUCaseMap=UMecariUCaseMap`. The page runs the smoke runner with the real
+`09bec65` (the previous pin; these builds have not been redone on `b481dc9`) with
+`-DUCaseMap=UMecariUCaseMap`. The page runs the smoke runner with the real
 `mecari_prons_pitch.bin.xz`, loaded from StreamingAssets with `CreateFromStreamingAssetsAsync`.
 
 | Unity | Result |

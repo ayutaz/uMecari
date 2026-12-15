@@ -30,13 +30,13 @@ Packages/com.ayutaz.umecari/
   Tests/{Editor,Runtime}/  Unity Test Framework
   Samples~/            Package Manager samples
 native/
-  upstream/PYMECARI    pinned pymecari commit (09bec65a...) + the google/mecari commit it pins (8c688b8...)
+  upstream/PYMECARI    pinned pymecari commit (b481dc94...) + the google/mecari commit it pins (8c688b8...)
   include/mecari_capi/mecari_capi.h   C ABI v1 (copy of pymecari's header at the pinned commit)
   capi/exported_symbols.txt           the 12 ABI v1 functions (smoke check)
   mobile/              Android / iOS build helpers
   unity-meta/          PluginImporter .meta templates for Runtime/Plugins
 scripts/               build_native.sh (runs pymecari's scripts/build_native.py), smoke_native.sh,
-                       install_native.sh, compat/*.py (smoke.py, make_golden.py, compare.py)
+                       install_native.sh, compat/*.py (smoke.py, make_golden.py, check_golden.py, compare.py)
 tests/dotnet/          NUnit tests of UMecari.Core (net8.0, LangVersion 9)
 tests/golden/          corpus + JSON lines from the REAL pymecari-built library (macOS arm64)
 docs/                  user docs; docs/design/ = internal contracts
@@ -152,26 +152,38 @@ python3 -I scripts/compat/make_golden.py --lib build/native/macos-arm64/libmecar
 - With pymecari's implementation, `mecari_engine_analyze_corpus` is implemented (CLI-compatible
   `mcorpus` / `ltsv` output) and `semiotic_type` is reported when upstream provides it, otherwise
   `null`.
-- Verified locally on 2026-12-15 (macOS 26.2, Apple M4 Max) with the pymecari-built library:
-  macOS arm64 / x86_64 (Rosetta) smoke and universal dylib; Linux aarch64 library + official CLI in a
-  manylinux_2_28 Docker container (CLI comparison: pron / accent / boundaries 379/379 on 4 models);
-  .NET tests; Unity 6000.3.19f1 Editor EditMode + PlayMode; Unity 6000.0.87f1 Editor EditMode +
-  PlayMode; macOS Mono player smoke (6000.3.19f1, and 6000.0.87f1 on arm64 + Rosetta); IL2CPP players in
-  the iOS Simulator and on an arm64 Android emulator (6000.3.19f1); WebGL static archive in node; Unity
-  WebGL builds on 6000.0.87f1 and 6000.3.19f1 run with real inference in headless Chrome 159 (local
-  server).
-- Verified on GitHub Actions (GitHub-hosted runners, pin 09bec65, 2026-12-15): Native Build (run
-  49497090980) built + verified (12 exports, dependency check, real-model ctypes smoke) Linux x86_64 /
-  aarch64 (manylinux_2_28, GLIBC ≤ 2.27), Windows x64 (clang-cl, static CRT) and macOS x86_64; macOS
-  arm64 + universal in run 49480536974; Windows arm64 (opt-in) in run 49480540593. .NET Tests (run
-  49497091090) incl. the native-backed job on the CI-built linux-x86_64 library; Unity Compile
-  (license-free, run 49497091001); Native WebGL (run 49494350269); Compatibility (run 49474627027: CLI comparison
-  379/379 on 4 models, Linux x86_64) and Native Mobile (run 49474627087). The Linux libraries also export
-  `__start_pb_defaults` / `__stop_pb_defaults` (tolerated with a warning; fix accepted in pymecari,
-  pending a pin bump).
-- Not verified yet: any Unity Editor or player on Windows / Linux (only the native library, ctypes smoke
-  and .NET tests ran there), desktop IL2CPP players, physical devices, other browsers, Unity 6000.5
-  (em4) WebGL, and the Unity Editor workflows on GitHub
+- Current pin: pymecari `b481dc9` (google/mecari `8c688b8`, C ABI header unchanged). Re-run on it locally
+  (2026-12-15, macOS 26.2, Apple M4 Max): macOS arm64 / x86_64 (Rosetta) / universal builds, output
+  byte-identical to `tests/golden` (4 models × 391) and mcorpus output to pymecari's `tests/data/golden`;
+  .NET tests (2141 total, 2139 passed, 2 skipped, 0 failed); pymecari parity data; WebGL em3 (3.1.38) archive +
+  node smoke; Unity 6000.0.87f1 and 6000.3.19f1 Editor with real models (EditMode 4/4, PlayMode 34/34 incl.
+  NativeBackendTests 4/4, 0 skipped).
+- Verified on GitHub Actions on `b481dc9` (GitHub-hosted runners, 2026-12-15, commit `ff728ea`): Native Build
+  (run 49530652185) built + verified every label — exactly the 12 exports (strict; Linux exports nothing else),
+  dependency check, real-model ctypes smoke and `check_golden.py` 391/391 — Linux x86_64 / aarch64
+  (manylinux_2_28, GLIBC ≤ 2.27), Windows x64 (clang-cl 22.1.3, static CRT), macOS arm64 / x86_64 and universal;
+  Windows arm64 (opt-in) in run 49529555942 (commit `6502d36`, golden 359/359, the corpus size then). .NET Tests
+  (run 49530651869) incl. the native-backed job on the CI-built linux-x86_64 library; Compatibility (run
+  49530652146: library vs official CLI on Linux x86_64, 391-sentence corpus, 4 models, 411/411, 0 differences);
+  Native Mobile (run 49530804362: Android arm64-v8a static ELF / 16 KB checks, iOS Simulator `capi_smoke` with a
+  real model); Native WebGL (run 49530809245: em 3.1.38 + 4.0.19 archives, node smoke); Unity Compile (run
+  49530651853).
+- Not re-run on `b481dc9` (results from the previous pin `09bec65`; say which pin a result is from): macOS Mono
+  player smoke (6000.3.19f1, and 6000.0.87f1 on arm64 + Rosetta); IL2CPP players in the iOS Simulator and on an
+  arm64 Android emulator (6000.3.19f1); Unity WebGL builds on 6000.0.87f1 and 6000.3.19f1 in headless Chrome 159
+  (local server); the em4 node 16/16 comparison; local Android / iOS rebuilds. Older: Linux aarch64 library +
+  official CLI in a manylinux_2_28 Docker container (pin `e574794`, CLI comparison 379/379 on 4 models).
+- Windows (history): the `09bec65` Windows DLLs (clang-cl, right-to-left argument evaluation) decoded secondary
+  dictionary entries from the wrong offset (subako_nlp `EntryDecoder` evaluation order): run 49521927549
+  (windows-x64 golden comparison) had prons_pitch 354/359 identical (e.g. 今朝の気温は-5度まで下がった。
+  → のごど instead of まいなすごど). pymecari `b481dc9` fixes it (its `patches/0005`): windows-x64 391/391,
+  windows-arm64 359/359. Linux / macOS / Android / iOS / WebGL were not affected.
+- Every Native Build verify job (and macos-universal) runs `scripts/compat/check_golden.py`: the analysis
+  JSON must be byte-identical to `tests/golden/prons_pitch.jsonl`. Regenerate `tests/golden/` (real
+  library) whenever the corpus or the pin changes output.
+- Not verified yet: any Unity Editor or player on Windows / Linux (only the native library, ctypes smoke,
+  golden check, .NET tests and the CLI comparison ran there), desktop IL2CPP players, physical devices, other
+  browsers, Unity 6000.5 (em4) WebGL, and the Unity Editor workflows on GitHub
   (manual-only; no Unity license secret configured, by the maintainer's decision). The full list lives
   in the docs' status tables.
 - `tests/golden/` is generated from the pymecari-built library (never with `MockBackend`).

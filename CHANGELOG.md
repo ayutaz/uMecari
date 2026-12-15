@@ -16,15 +16,17 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 - **Native**: the `mecari_capi` shared library (C ABI v1, `native/include/mecari_capi/mecari_capi.h`) is
   built from pymecari's native layer at the commit pinned in `native/upstream/PYMECARI`
-  (pymecari `09bec65`, which pins `google/mecari@8c688b8`). uMecari reuses pymecari's native layer and
+  (pymecari `b481dc9`, which pins `google/mecari@8c688b8`). uMecari reuses pymecari's native layer and
   does not re-implement inference; the library is the same as in pymecari's wheels.
 - **Scripts**: `scripts/build_native.sh` (fetches the pinned pymecari, checks its upstream pin and runs
   pymecari's `scripts/build_native.py` per platform label; writes `build_info.json` and `SHA256SUMS`),
   `scripts/smoke_native.sh` (exports, dependencies, then `scripts/compat/smoke.py` via ctypes with a real model),
   `scripts/install_native.sh` (copy into `Runtime/Plugins/<platform>`), `scripts/compat/*`
-  (golden data generation, comparison with the official CLI).
+  (golden data generation, comparison with the official CLI, `check_golden.py`: the library's analysis JSON must be
+  byte-identical to `tests/golden/prons_pitch.jsonl`; run in every Native Build verify job and in macos-universal).
 - **Golden data**: `tests/golden/` — shared corpus from pymecari and JSON output of the pymecari-built native
-  library for `readings`, `readings_pitch`, `prons`, `prons_pitch` (359 sentences per model, macOS arm64).
+  library for `readings`, `readings_pitch`, `prons`, `prons_pitch` (391 sentences per model, macOS arm64; corpus
+  synced with pymecari `b481dc9`).
 - **UPM package** `com.ayutaz.umecari` `0.1.0-preview.1`: see the
   [package changelog](Packages/com.ayutaz.umecari/CHANGELOG.md).
 - **Tests**: `tests/dotnet/UMecari.Core.Tests` (.NET 8, NUnit) compiling `Runtime/Core`; Unity EditMode / PlayMode tests.
@@ -35,9 +37,10 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 - **Mobile**: `native/mobile/` builds for iOS (device + simulator static libraries / xcframework) and Android
   arm64-v8a ([docs/MOBILE.md](docs/MOBILE.md)). `release.yml` also ships `android-arm64`, `ios-arm64` and
   `ios-simulator-arm64` (via `native-mobile.yml`) and its install test fails if the native backend tests are skipped.
-- **Staged platform patches** for pymecari (Android gloop/Bionic, subako_nlp with clang < 18) and one WebGL build
+- **Staged platform patch** for pymecari (subako_nlp with clang < 18, WebGL) and one WebGL build
   flag (`-DUCaseMap=UMecariUCaseMap`), listed as proposals in
-  [docs/design/UPSTREAM_PROPOSALS.md](docs/design/UPSTREAM_PROPOSALS.md).
+  [docs/design/UPSTREAM_PROPOSALS.md](docs/design/UPSTREAM_PROPOSALS.md). The Android gloop/Bionic patch staged
+  earlier (`native/mobile/patches/0200-android-gloop-bionic.patch`) was removed: pymecari `b481dc9` carries it.
 - **WebGL fixes found by the first Unity WebGL build** ([docs/WEBGL.md](docs/WEBGL.md) §6):
   - `native/webgl/build_webgl.sh` compiles the archive with `-DUCaseMap=UMecariUCaseMap`: Unity's WebGL player
     links its own ICU 73, and ICU's unversioned C++ struct `UCaseMap` caused `wasm-ld: duplicate symbol`.
@@ -54,34 +57,62 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 ### Verified
 
-Locally on 2026-12-15, macOS 26.2, Apple M4 Max, library built from pymecari `09bec65` (google/mecari `8c688b8`),
-unless stated otherwise. Full list: [README — Status](README.md#status).
+On 2026-12-15, locally on macOS 26.2 (Apple M4 Max) or on GitHub-hosted runners where a run is linked. Items marked
+**(b481dc9)** were run with the library built from the current pin, pymecari `b481dc9` (google/mecari `8c688b8`);
+the others with the previous pin `09bec65`, unless stated otherwise. Full list: [README — Status](README.md#status).
 
-- Native library: `macos-arm64` (5,208,248 B, 12 exports, minimum macOS 11.0) + smoke test; `macos-x86_64`
-  (5,413,984 B) + smoke test under Rosetta; universal dylib (`lipo`, 10,631,352 B). Identical results after the pin bump.
-- Native library, Linux aarch64 (Docker `manylinux_2_28_aarch64` on the Mac, previous pin `e574794`):
+- **(b481dc9)** Native library `macos-arm64` (5,208,552 B, 12 exports, minimum macOS 11.0) + smoke test; output
+  byte-identical to `tests/golden` (4 models × 391) and its `mcorpus` output to pymecari's `tests/data/golden`
+  (4 models × 391).
+- **(b481dc9)** Native library `macos-x86_64` (5,414,288 B) and universal dylib (`lipo`, 10,631,656 B): output
+  byte-identical to `tests/golden` (4 models × 391), x86_64 under Rosetta and the universal dylib's arm64 slice.
+- **(b481dc9)** GitHub Actions *Native Build* ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185),
+  commit `ff728ea`): every label built and verified — exactly the 12 exports (strict; Linux exports nothing else),
+  dependency check, real-model ctypes smoke and `check_golden.py` (`prons_pitch` byte-identical to `tests/golden`,
+  391/391): Linux x86_64 5,818,824 B / aarch64 5,991,768 B (`manylinux_2_28`, at most GLIBC_2.27 / GLIBCXX_3.4.21),
+  Windows x64 4,761,088 B (clang-cl 22.1.3, static CRT), macOS arm64 5,177,128 B, macOS x86_64 5,399,384 B,
+  universal 10,600,232 B (arm64 slice checked). Windows arm64 (opt-in,
+  [run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942), commit `6502d36`, same pin):
+  4,412,928 B, 12 exports, smoke OK, golden 359/359 (the corpus had 359 sentences then). `mecari_build_info` reports
+  `0.1.dev1+gb481dc9` on every label.
+- Native library, Linux aarch64, locally (Docker `manylinux_2_28_aarch64` on the Mac, earlier pin `e574794`):
   5,990,992 B, 12 exports, GLIBC 2.27 / GLIBCXX 3.4.21, smoke test OK.
 - Android arm64-v8a `.so` (4,117,216 B, NDK 28.2, API 24, 16 KB alignment) emulator smoke test; iOS device / simulator
-  static libraries + xcframework, iOS Simulator C smoke test.
-- Golden data: 4 models × 359 sentences, byte-identical between the previous and the current pin.
-- Compatibility with the official CLI (Linux aarch64, Docker): all 4 models, 379 lines compared, pronunciation /
-  accent nucleus / phrase boundaries / normalized text 379/379, exact tokenization 377/379 (2 tolerated
-  normalization-expanded merges, `㈱`).
-- Parity with pymecari's Python conversion: 1,443 cases identical.
-- .NET tests (real library + models): 1,980 tests, 1,978 passed, 2 skipped, 0 failed. GitHub Actions ".NET Tests"
-  (ubuntu-24.04) and `dotnet format` succeeded once (commit `4ea2797`).
-- Unity 6000.3.19f1 Editor (macOS arm64, Mono): EditMode 4/4, PlayMode 34/34 (including real native inference),
-  0 skipped. Five code samples compile without errors or warnings (not run).
-- Unity 6000.0.87f1 Editor (macOS arm64, Mono; Test Framework 1.6.0): project, tests and five samples compile with
-  0 errors / 0 warnings (samples not run); EditMode 4/4, PlayMode 34/34 (including real native inference), 0 skipped.
-  macOS standalone Mono player (universal) on arm64 and on x86_64 under Rosetta: native backend, real inference,
-  same output as on 6000.3.19f1.
-- Players (Unity 6000.3.19f1, real `prons_pitch` model, native backend): macOS standalone (Mono), iOS IL2CPP in the
-  iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64), Android IL2CPP (APK 19,095,589 B, arm64-v8a, minSdk 25 / target 36)
-  on an arm64 emulator (API 36, 4 KB pages): `今日はいい天気ですね。` → `きょーわいーてんきですね`.
-  See [docs/MOBILE.md](docs/MOBILE.md).
-- WebGL static wasm archive (upstream Emscripten 3.1.38 / 4.0.19): node output byte-identical to native (16/16).
-- Unity WebGL players (IL2CPP, no threads, em3 archive, compression disabled) on Unity 6000.3.19f1 and 6000.0.87f1,
+  static libraries + xcframework, iOS Simulator C smoke test (earlier pins, local). **(b481dc9)** GitHub Actions
+  *Native Mobile* ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)), the first build
+  without the removed 0200 staging patch: Android arm64-v8a `.so` ELF checks with every LOAD segment aligned to at
+  least 16 KB (static checks only); iOS arm64 device + simulator, `capi_smoke` in the iOS Simulator with the real model
+  (`engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → ^きょ!ー). Not rebuilt locally on `b481dc9`.
+- **(b481dc9)** Golden data: 4 models × 391 sentences (+32 number / dash sentences); the first 359 records are
+  unchanged from the previous pin.
+- **(b481dc9)** Compatibility with the official CLI (GitHub Actions *Compatibility*,
+  [run 49530652146](https://github.com/ayutaz/uMecari/actions/runs/49530652146), Linux x86_64, 391-sentence corpus):
+  all 4 models, 411 comparison units per model, 0 differences; tokenization / pronunciation / accent nucleus / phrase
+  boundaries / normalized text 411/411, exact tokenization 409/411 (2 tolerated normalization-expanded merges, `㈱`),
+  14 skipped. Earlier (Linux aarch64, Docker, pin `e574794`): 379/379, exact tokenization 377/379.
+- **(b481dc9)** Parity with pymecari's Python conversion: 1,584 cases identical (pymecari unit data 4 + golden
+  391 × 4 models + 16 accent-information edge cases); the only difference left is representational
+  ([docs/PHONEMES.md](docs/PHONEMES.md#differences-from-pymecari)).
+- **(b481dc9)** .NET tests (real library + models): 2,141 tests, 2,139 passed, 2 skipped, 0 failed. GitHub Actions
+  *.NET Tests* ([run 49530651869](https://github.com/ayutaz/uMecari/actions/runs/49530651869)): green; *Test
+  (ubuntu-24.04)* 2,141 total, 2,094 passed, 47 skipped (no native library / models), 0 failed; *Native-backed tests
+  (linux-x86_64)* against the CI-built library with real models green (only the real-download test skipped).
+  *Unity Compile* ([run 49530651853](https://github.com/ayutaz/uMecari/actions/runs/49530651853)) green.
+- **(b481dc9)** Unity 6000.3.19f1 and 6000.0.87f1 Editor (macOS arm64, Mono, real models, `macos-arm64` library
+  from `b481dc9`): EditMode 4/4, PlayMode 34/34 (including `NativeBackendTests` 4/4 with real native inference),
+  0 skipped, no `error CS`. On the previous pin: five code samples compile without errors or warnings on both
+  editors (not run); Test Framework 1.6.0 on 6000.0.87f1.
+- Players (previous pin `09bec65`; not re-run on `b481dc9`), Unity 6000.3.19f1, real `prons_pitch` model, native
+  backend: macOS standalone (Mono), iOS IL2CPP in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64), Android IL2CPP
+  (APK 19,095,589 B, arm64-v8a, minSdk 25 / target 36) on an arm64 emulator (API 36, 4 KB pages):
+  `今日はいい天気ですね。` → `きょーわいーてんきですね`. Unity 6000.0.87f1: macOS standalone Mono player (universal) on
+  arm64 and on x86_64 under Rosetta, same output. See [docs/MOBILE.md](docs/MOBILE.md).
+- WebGL static wasm archive (upstream Emscripten 3.1.38 / 4.0.19): node output byte-identical to native (16/16)
+  (previous pin). **(b481dc9)** 3.1.38 archive rebuilt locally (`libmecari_capi_webgl.a` 19,217,190 B), node smoke OK
+  (今朝の気温は-5度まで下がった。 → けさのきおんわまいなすごどまでさがった). GitHub Actions *Native WebGL*
+  ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)) built the 3.1.38 and 4.0.19 archives
+  and passed the node smoke test and the `UCaseMap` symbol check. The 16/16 comparison was not repeated on `b481dc9`.
+- Unity WebGL players (previous pin `09bec65`; IL2CPP, no threads, em3 archive, compression disabled) on Unity 6000.3.19f1 and 6000.0.87f1,
   served locally and run in headless Chrome 159 on macOS: backend `webgl`, real inference, output identical to the
   native golden data; model loaded from StreamingAssets. Both editors bundle Emscripten 3.1.39-git (not
   "3.1.38-unity" as earlier docs said); the archive built with upstream emsdk 3.1.38 links. Sizes and timings:
@@ -93,27 +124,51 @@ unless stated otherwise. Full list: [README — Status](README.md#status).
 
 ### Changed
 
-- The native pin moved from pymecari `e5747941` to `09bec65` (Windows support; the C ABI header is identical;
-  google/mecari stays at `8c688b8`).
+- The native pin moved from pymecari `e5747941` to `09bec65` (Windows support) and then to `b481dc9`
+  (the C ABI header is identical; google/mecari stays at `8c688b8`). pymecari `b481dc9` contains uMecari's
+  proposals ([docs/design/UPSTREAM_PROPOSALS.md](docs/design/UPSTREAM_PROPOSALS.md)): the Android gloop/Bionic fix,
+  `pymecari_native_version` filled outside wheels, the phoneme rules for unknown accent / extra kana / marks of
+  phoneme-less moras, and `-Wl,-z,start-stop-visibility=hidden` on Linux (the `__start_pb_defaults` /
+  `__stop_pb_defaults` exports are gone; the Native Build verify no longer tolerates them).
+- `native/webgl/build_webgl.sh` adds its `subako_nlp_clang17.patch` to the subako_nlp `git_override` patch list
+  that pymecari `b481dc9` already sets (its `patches/0005`) instead of adding a second `patches` keyword.
+- `tests/golden` corpus synced with pymecari `b481dc9` (359 → 391 sentences) and regenerated from the real
+  library; pymecari parity data regenerated.
 - The earlier uMecari-only proof-of-concept native library was removed before any release and replaced by
   pymecari's native layer. With it, `mecari_engine_analyze_corpus` is implemented and `semiotic_type` is
   reported when upstream provides it. Golden data was regenerated with the pymecari-built library.
 
+### Fixed
+
+- **Windows native library**: subako_nlp's `EntryDecoder` depended on the evaluation order of function arguments;
+  with clang-cl (MSVC ABI, right to left) secondary dictionary entries were decoded from the wrong offset. The
+  Windows DLLs built from the previous pin `09bec65` were affected: the golden comparison on Windows x64
+  ([run 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549)) found 354/359 `prons_pitch`
+  sentences identical (e.g. 今朝の気温は-5度まで下がった。 gave のごど instead of まいなすごど; `03-1234-5678` lost its
+  pauses; ™ was read とれーどまーく instead of とーろくしょーひょー; 東京―大阪 gave no pron). Fixed by pymecari
+  `b481dc9` (its `patches/0005`): on `b481dc9` windows-x64 is 391/391
+  ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)) and windows-arm64 359/359
+  ([run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)). Linux, macOS, Android, iOS and
+  WebGL (Itanium C++ ABI) were not affected.
+
 ### Known limitations
 
 - The official Mecari CLI does not build on macOS (gloop fibers).
-- `mecari_build_info` reports `pymecari_native_version: 0.0.0+unknown` (pymecari limitation).
-- Not built yet: Linux x86_64, Windows x64, Windows arm64; Linux aarch64 not rebuilt on `09bec65`.
+- Linux x86_64 / aarch64 and Windows x64 / arm64 were built and verified (smoke + golden) only on GitHub Actions;
+  no Unity Editor or player has run there. Android and iOS were built on `b481dc9` only on GitHub Actions (Android:
+  static checks, no emulator run); not rebuilt locally.
+- The Unity players (macOS Mono, iOS Simulator IL2CPP, Android emulator IL2CPP, WebGL in headless Chrome) were run on
+  the previous pin `09bec65` and have not been re-run on `b481dc9`.
+  <!-- TODO(verify): re-run the players on b481dc9; local Android / iOS rebuild + Android emulator smoke; em4 node 16/16 comparison. -->
 - CI: the Unity Editor workflows are manual-only (they need the Unity license secrets, not configured); push / PR
-  run license-free checks only;
-  Native Build, Compatibility and Native Mobile have not completed on GitHub yet.
+  run license-free checks only.
 - Not verified yet: IL2CPP players other than WebGL on Unity 6000.0.x, standalone IL2CPP (macOS / Windows / Linux),
-  Windows / Linux Editor and players, physical iOS / Android devices, 16 KB-page Android devices,
+  Windows / Linux Editor and players, physical iOS / Android devices, 16 KB-page Android devices, Unity 6000.5,
   compatibility with OpenJTalk full-context labels.
 - WebGL, not verified yet: browsers other than headless Chrome, mobile browsers and real devices, Unity-side gzip /
   Brotli builds, model download and caching through the model manager in a browser (ship the model in
   StreamingAssets), Unity 6000.5+ (em4 archive), and `webgl.yml` on GitHub (not run yet; needs the Unity license secrets).
-  <!-- TODO(verify): fill in the CI run URLs and any newly verified platforms before tagging the release. -->
+  <!-- TODO(verify): add any newly verified platforms (and the release workflow run) before tagging the release. -->
 
 [Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.1...HEAD
 [0.1.0-preview.1]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1

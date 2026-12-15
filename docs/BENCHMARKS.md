@@ -21,10 +21,10 @@ Raw reports of this run:
 | OS | macOS 26.2 (25C56), arm64 |
 | .NET | `UMecari.Benchmarks` targets net8.0 with `RollForward=Major`; it ran on .NET 10.0.10 (CoreCLR, workstation GC, tiered PGO) because only the .NET 10 SDK is installed |
 | Python | CPython 3.14.5 |
-| Native library | `build/native/macos-arm64/libmecari_capi.dylib` (5,208,248 B, arm64), built from pymecari `e574794` (the pin before the current `09bec65`; same C ABI header) over upstream Mecari `8c688b8`, Apple clang 17, ICU data embedded. `build_info`: `pymecari_native_version` `0.0.0+unknown` (a pymecari limitation) |
+| Native library | `build/native/macos-arm64/libmecari_capi.dylib` (5,208,248 B, arm64), built from pymecari `e574794` (an earlier pin, two before the current `b481dc9`; same C ABI header) over upstream Mecari `8c688b8`, Apple clang 17, ICU data embedded. `build_info`: `pymecari_native_version` `0.0.0+unknown` (a limitation of that pymecari version) |
 | Date / commit | 2026-12-15 (03:44 UTC), uMecari `4ea2797` |
 | Models | `mecari_{readings,readings_pitch,prons,prons_pitch}.bin.xz` (release `models-20261212`, sha256-verified) |
-| Corpus | `tests/golden/test_sentences.tsv`: 359 sentences in 22 categories, 25,411 UTF-8 bytes (incl. 2 empty strings and 4 long texts of 1.1–6.5 KB) |
+| Corpus | `tests/golden/test_sentences.tsv` as of that run (it has 391 sentences since pin `b481dc9`): 359 sentences in 22 categories, 25,411 UTF-8 bytes (incl. 2 empty strings and 4 long texts of 1.1–6.5 KB) |
 | Protocol | 1 warm-up pass over the corpus (excluded), then 5 measured passes (1,795 calls) per runner and model, single thread unless stated. Model load measured separately and excluded from latency. |
 
 ### Measurement conditions (important)
@@ -199,9 +199,10 @@ Notes on the external runners:
   macOS 26.2, Apple M4 Max) created the `prons_pitch` analyzer from bytes in about 1.0 s and analyzed
   one sentence in about 10 ms (Unity 6000.3.19f1; 11.7 / 10.7 ms in two runs with Unity 6000.0.87f1).
   These are single-run page measurements, not benchmarks.
-- **Library version.** The run used the library built from the previous pin (`e574794`). It was not
-  repeated with the library built from the current pin (`09bec65`).
-  <!-- TODO(verify): rerun on the current pin if the native sources change. -->
+- **Library version.** The run used the library built from an earlier pin (`e574794`). It was not
+  repeated with libraries built from the later pins (`09bec65`, then the current `b481dc9`) or with
+  the 391-sentence corpus.
+  <!-- TODO(verify): rerun on the current pin b481dc9 (391-sentence corpus). -->
   <!-- TODO(verify): benchmark.yml CI results (Linux / Windows) and on-device numbers (Android / iOS / WebGL). -->
 
 ## Reproduce

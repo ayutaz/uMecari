@@ -11,7 +11,7 @@ uMecari is an unofficial, community-maintained SDK for Google Mecari. It is not 
 ## [0.1.0-preview.1] - 2026-12-15
 
 First preview of the unofficial Unity SDK for Google Mecari (models release `models-20261212`,
-native layer from pymecari `09bec65` (pinned in `native/upstream/PYMECARI`, google/mecari `8c688b8`), C ABI v1).
+native layer from pymecari `b481dc9` (pinned in `native/upstream/PYMECARI`, google/mecari `8c688b8`), C ABI v1).
 
 ### Added
 
@@ -44,22 +44,40 @@ native layer from pymecari `09bec65` (pinned in `native/upstream/PYMECARI`, goog
   (`MecariMainThread.ContinueOnCapturedContext`, `true` only in WebGL players). With `ConfigureAwait(false)` the
   continuation went to the ThreadPool, which never runs on WebGL, and `CreateFromStreamingAssetsAsync` hung after
   fetching the model.
+- Windows native library: with clang-cl, subako_nlp decoded secondary dictionary entries from the wrong offset
+  (it depended on the evaluation order of function arguments), so the DLLs built from the previous pin `09bec65`
+  gave wrong pronunciations for a few sentences (354/359 identical to the golden data, e.g. 今朝の気温は-5度まで
+  下がった。 → のごど instead of まいなすごど). Fixed in pymecari `b481dc9`: the Windows DLLs built from it are
+  byte-identical to the golden data on GitHub Actions (windows-x64 391/391, windows-arm64 359/359). Other platforms
+  were not affected.
+
+### Changed
+
+- Native layer: pymecari `b481dc9` (was `09bec65`; C ABI unchanged). `mecari_build_info` now reports a real
+  `pymecari_native_version` (e.g. `0.1.dev1+gb481dc9`, was `0.0.0+unknown`). pymecari's phonemes now follow the
+  same unknown-accent and kana rules as `MecariPhonemizer`.
+- Golden test data: 391 sentences per model (was 359).
 
 ### Known limitations
 
 - Verified (locally, 2026-12-15, macOS 26.2, Apple M4 Max, real inference):
-  - Unity 6000.3.19f1: macOS arm64 Editor (Mono; EditMode 4/4, PlayMode 34/34) and a macOS standalone player
-    (Mono); IL2CPP players in the iOS Simulator (iOS 26.0, arm64) and on an Android arm64 emulator (API 36,
-    4 KB pages); a WebGL player in headless Chrome 159. The five code samples compile (not run).
-  - Unity 6000.0.87f1: macOS arm64 Editor (Mono; 0 compile errors / warnings, EditMode 4/4, PlayMode 34/34);
-    macOS standalone Mono player on arm64 and on x86_64 under Rosetta; a WebGL player in headless Chrome 159.
-    The five code samples compile (not run).
+  - Editor, library built from `b481dc9`: Unity 6000.3.19f1 and 6000.0.87f1 macOS arm64 Editor (Mono; EditMode 4/4,
+    PlayMode 34/34 including `NativeBackendTests` 4/4, 0 skipped, no `error CS`).
+  - Players, library built from the previous pin `09bec65` (not re-run on `b481dc9` yet): Unity 6000.3.19f1 macOS
+    standalone player (Mono), IL2CPP players in the iOS Simulator (iOS 26.0, arm64) and on an Android arm64 emulator
+    (API 36, 4 KB pages), a WebGL player in headless Chrome 159; Unity 6000.0.87f1 macOS standalone Mono player on
+    arm64 and on x86_64 under Rosetta, a WebGL player in headless Chrome 159.
+  - The five code samples compile on both editors (0 errors / warnings on 6000.0.87f1; checked on the previous pin;
+    not run).
+  <!-- TODO(verify): re-run the players on b481dc9. -->
 - WebGL: ship the model in StreamingAssets and load it with `MecariUnityAnalyzer.CreateFromStreamingAssetsAsync`
   (the verified path). Model download through `MecariModelManager` has not been run in a browser.
 - `MecariToken.SemioticType` is filled when Mecari reports a semiotic class (e.g. `INTEGER`), otherwise `null`.
-- Not verified yet: Windows and Linux x86_64 (native libraries not built yet), standalone IL2CPP, IL2CPP players
+- Not verified yet: Windows and Linux (native libraries built and verified — smoke test and golden data — only on
+  GitHub Actions, on `b481dc9`; no Unity Editor or player), standalone IL2CPP, IL2CPP players
   other than WebGL on Unity 6000.0.x, physical iOS / Android devices, 16 KB-page Android devices; for WebGL:
-  browsers other than headless Chrome, real devices, Unity-side compression, Unity 6000.5+ (em4 archive).
+  browsers other than headless Chrome, real devices, Unity-side compression, Unity 6000.5+ (em4 archive; the
+  archive builds on GitHub Actions, but no Unity 6000.5 player has run).
   <!-- TODO(verify): update this list with the platforms verified before the release. -->
 
 [Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.1...HEAD

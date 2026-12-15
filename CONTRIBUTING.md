@@ -111,8 +111,8 @@ and ABI as pymecari's Python wheels.
   patches are changed and reviewed in pymecari. Do not vendor or copy pymecari or upstream sources
   into this repository.
 - **Staged platform patches are the only exception.** A port that pymecari does not support yet
-  (today: the Android Bionic gloop fix in `native/mobile/patches/` and the clang < 18 fix for WebGL in
-  `native/webgl/patches/`) may be staged as a patch file that the mobile / WebGL build applies on top
+  (today: only the clang < 18 fix for WebGL in `native/webgl/patches/`; `native/mobile/patches/` is
+  empty since pymecari `b481dc9` carries the Android Bionic gloop fix) may be staged as a patch file that the mobile / WebGL build applies on top
   of the pinned pymecari workspace. Every staged patch must have an entry in
   [docs/design/UPSTREAM_PROPOSALS.md](docs/design/UPSTREAM_PROPOSALS.md) (target, reason, where it was
   verified) and is handed to the pymecari maintainers as a proposal; delete it when pymecari ships an
@@ -120,7 +120,7 @@ and ABI as pymecari's Python wheels.
 - **Bump the pin deliberately**, as its own change: update `native/upstream/PYMECARI` (pymecari
   commit and the google/mecari commit it pins), rebuild, run the smoke test, regenerate the golden
   data from the real library, re-apply (rebase) the staged patches, and attach the compatibility
-  results. The current pin is pymecari `09bec65` (google/mecari `8c688b8`); see
+  results. The current pin is pymecari `b481dc9` (google/mecari `8c688b8`); see
   [docs/BUILDING.md](docs/BUILDING.md) for why it was bumped.
 - Exported symbols are limited to the 12 ABI v1 functions (`native/capi/exported_symbols.txt`).
   `scripts/smoke_native.sh` fails on missing or extra exports, then runs `scripts/compat/smoke.py`
@@ -163,7 +163,9 @@ bash scripts/smoke_native.sh build/native/macos-arm64 build/models/mecari_prons_
   with `scripts/compat/make_golden.py` (see [tests/golden/README.md](tests/golden/README.md)).
   Commit regenerated golden files together with the reason (pymecari pin change, ABI change, ...).
   The files currently in `tests/golden/` were generated with the pymecari-built library on macOS arm64
-  (4 models × 359 sentences; byte-identical between the previous pin `e5747941` and `09bec65`).
+  at pin `b481dc9` (4 models × 391 sentences, corpus synced with pymecari; the first 359 records are
+  unchanged from the previous pin `09bec65`). CI's Native Build verify jobs compare each built
+  library with `tests/golden/prons_pitch.jsonl` (`scripts/compat/check_golden.py`).
 - Tests must not download models unless they are clearly marked as needing the network and a model.
 
 <!-- TODO(verify): Unity test categories / filters for tests that need the native library and a model, and how they are skipped when absent. -->

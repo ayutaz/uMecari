@@ -66,70 +66,111 @@ The pitch accent is the **lexical** (dictionary-style) accent, **not** an acoust
 
 ### What has been verified
 
-Unless stated otherwise, everything below was run locally on 2026-12-15 on macOS 26.2 (Apple M4 Max)
-with the library built from pymecari `09bec65` (which pins google/mecari `8c688b8`; see
-`native/upstream/PYMECARI`). "Local" means the maintainer's machine, not CI.
+The current pin is pymecari `b481dc9` (which pins google/mecari `8c688b8`; see `native/upstream/PYMECARI`;
+the C ABI header is unchanged from the previous pin `09bec65`). Everything below was run on 2026-12-15, either
+locally on macOS 26.2 (Apple M4 Max) — "local" means the maintainer's machine, not CI — or on GitHub-hosted
+runners where a run is linked. Items marked **(b481dc9)** were re-run on the current pin; everything else, unless
+stated otherwise, was run with a library built from an earlier pin (mostly `09bec65`) and has not been repeated on
+`b481dc9` yet.
 
 **Native library**
 
-- ✅ **macOS:** `macos-arm64` (5,208,248 B, exactly the 12 ABI v1 exports, minimum macOS 11.0) and
-  `macos-x86_64` (5,413,984 B, smoke test under Rosetta); universal dylib (`lipo`, 10,631,352 B).
-  Rebuilt on the current pin with identical results.
-- ✅ **Linux aarch64:** built in Docker (`manylinux_2_28_aarch64` container on the Mac, clang 22.1.8 with
-  gcc-toolset-15 libstdc++, statically linked C++ runtime) at the **previous** pin `e574794` (the C ABI header
+- ✅ **macOS arm64 (b481dc9):** `libmecari_capi.dylib` 5,208,552 B (local), exactly the 12 ABI v1 exports, minimum
+  macOS 11.0, smoke test OK; its output is byte-identical to `tests/golden` (4 models × 391 sentences) and its
+  `mcorpus` output to pymecari's `tests/data/golden` (4 models × 391).
+- ✅ **macOS x86_64 / universal (b481dc9):** local `macos-x86_64` 5,414,288 B and universal dylib (`lipo`) 10,631,656 B;
+  output byte-identical to `tests/golden` for all 4 models × 391 sentences, for x86_64 under Rosetta and for the
+  universal dylib (arm64 slice).
+- ✅ **Linux aarch64:** built locally in Docker (`manylinux_2_28_aarch64` container on the Mac, clang 22.1.8 with
+  gcc-toolset-15 libstdc++, statically linked C++ runtime) at the earlier pin `e574794` (the C ABI header
   is identical): `libmecari_capi.so` 5,990,992 B, 12 exports, requires GLIBC 2.27 / GLIBCXX 3.4.21, smoke test OK.
-  Rebuilt on `09bec65` on GitHub Actions (see below); not rebuilt locally.
-- ✅ **Android arm64-v8a:** `.so` 4,117,216 B (stripped; NDK 28.2, API 24, 16 KB LOAD alignment, 12 exports),
-  smoke test on an emulator. **iOS:** device and simulator static libraries and an xcframework; C smoke test in
-  the iOS Simulator. See [docs/MOBILE.md](docs/MOBILE.md).
+  **(b481dc9)** Rebuilt and verified on GitHub Actions (see below); not rebuilt locally.
+- ✅ **Android arm64-v8a** (earlier pins, local; built with uMecari's former staging patch for gloop on Bionic, which
+  pymecari `b481dc9` now carries itself): `.so` 4,117,216 B (stripped; NDK 28.2, API 24, 16 KB LOAD alignment,
+  12 exports), smoke test on an emulator. **iOS** (earlier pins, local): device and simulator static libraries and an
+  xcframework; C smoke test in the iOS Simulator. See [docs/MOBILE.md](docs/MOBILE.md).
+  **(b481dc9)** GitHub Actions *Native Mobile*
+  ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)) built both without the removed
+  0200 staging patch: Android arm64-v8a `.so` passed the ELF checks with every LOAD segment aligned to at least 16 KB
+  (static checks only, not run); iOS arm64 device + simulator libraries built and `capi_smoke` ran in the iOS Simulator
+  with the real model (`engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → ^きょ!ー).
+  <!-- TODO(verify): local Android / iOS rebuild on b481dc9 and an Android emulator smoke test with the b481dc9 .so. -->
 - ✅ **WebGL static archive:** built with upstream emsdk 3.1.38 (for Unity 6000.0–6000.3; 6000.0.87f1 and 6000.3.19f1
   bundle Emscripten 3.1.39-git, upstream `a2ee372` with a Unity clang 17 fork; the 3.1.38 archive links fine) and 4.0.19;
-  in a node test its output is byte-identical to the native library (16/16: 4 models × 4 sentences).
+  in a node test its output is byte-identical to the native library (16/16: 4 models × 4 sentences) (earlier pin
+  `09bec65`). **(b481dc9)** The 3.1.38 archive was rebuilt locally on the current pin (`libmecari_capi_webgl.a`
+  19,217,190 B); node smoke OK (今朝の気温は-5度まで下がった。 → けさのきおんわまいなすごどまでさがった). GitHub Actions
+  *Native WebGL* ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)) built the 3.1.38 and
+  4.0.19 archives (with both subako_nlp patches) and passed the node smoke test and the `UCaseMap` symbol check.
   Unity WebGL players: see *Players* below and [docs/WEBGL.md](docs/WEBGL.md).
-- ✅ **GitHub Actions *Native Build*** (GitHub-hosted runners, pin `09bec65`, 2026-12-15,
-  [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), commit `6f04201`): built and
-  verified — exactly the 12 ABI v1 exports, dependency check, and a real-model smoke test (`scripts/compat/smoke.py`,
-  ctypes, `prons_pitch`: 今日はいい天気ですね → きょー わ いー てんき です ね):
-  - **Linux x86_64** and **Linux aarch64** (`manylinux_2_28`): `libmecari_capi.so` 5,818,264 B / 5,990,992 B,
-    requires at most GLIBC_2.27 / GLIBCXX_3.4.21.
-  - **Windows x64** (clang-cl): `mecari_capi.dll` 4,760,576 B, depends only on KERNEL32, ADVAPI32 and dbghelp (static CRT).
-  - **Windows arm64** (opt-in label, [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)):
-    `mecari_capi.dll` 4,412,416 B, depends on KERNEL32 and dbghelp.
-  - **macOS x86_64:** 5,399,072 B. `macos-arm64` was built in the same run; its verification and the universal dylib
-    passed in [run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974) on the same pin.
-  - The Linux libraries also export `__start_pb_defaults` / `__stop_pb_defaults` (lld section symbols); CI tolerates
-    them with a warning. The fix (`-Wl,-z,start-stop-visibility=hidden`) is accepted in pymecari and waits for a pin bump.
+  <!-- TODO(verify): the 16/16 node comparison (3.1.38 and 4.0.19 archives) repeated locally on b481dc9. -->
+- ✅ **GitHub Actions *Native Build* (b481dc9)** (GitHub-hosted runners, 2026-12-15,
+  [run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185), commit `ff728ea`): every label built
+  and verified — exactly the 12 ABI v1 exports (strict; Linux exports nothing else), dependency check, a real-model
+  smoke test (`scripts/compat/smoke.py`, ctypes) and `scripts/compat/check_golden.py` (the library's `prons_pitch`
+  analysis JSON must be byte-identical to `tests/golden/prons_pitch.jsonl`). `mecari_build_info` reports
+  `pymecari_native_version` `0.1.dev1+gb481dc9` on every label.
+  - **Linux x86_64** and **Linux aarch64** (`manylinux_2_28`): `libmecari_capi.so` 5,818,824 B / 5,991,768 B,
+    requires at most GLIBC_2.27 / GLIBCXX_3.4.21; golden 391/391.
+  - **Windows x64** (clang-cl 22.1.3, static CRT): `mecari_capi.dll` 4,761,088 B; golden 391/391.
+  - **macOS arm64** 5,177,128 B and **macOS x86_64** 5,399,384 B, golden 391/391 each; **universal** dylib (`lipo`)
+    10,600,232 B, golden 391/391 (arm64 slice).
+  - **Windows arm64** (opt-in label, [run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942),
+    commit `6502d36`, same pin): `mecari_capi.dll` 4,412,928 B, 12 exports, smoke OK, golden 359/359 (the corpus had
+    359 sentences at that commit, including the sentences that exposed the Windows bug below).
+  - History — **Windows DLLs of the previous pin `09bec65` produced wrong output for a few sentences** (fixed).
+    subako_nlp's `EntryDecoder` depended on the order in which function arguments are evaluated; with clang-cl (MSVC
+    ABI, right to left) secondary dictionary entries were decoded from the wrong offset. The golden comparison on
+    Windows x64 ([run 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549), pin `09bec65`) found
+    354/359 `prons_pitch` sentences identical, e.g. 今朝の気温は-5度まで下がった。 gave のごど instead of まいなすごど,
+    `03-1234-5678` lost its pauses, ™ was read とれーどまーく instead of とーろくしょーひょー, 東京―大阪 gave no
+    pron. pymecari `b481dc9` contains the fix (its `patches/0005`); on `b481dc9` Windows x64 is 391/391 and Windows
+    arm64 359/359. Linux, macOS, Android, iOS and WebGL (Itanium C++ ABI) were not affected.
+  - On the previous pin the Linux libraries also exported `__start_pb_defaults` / `__stop_pb_defaults` (lld section
+    symbols), tolerated with a warning. pymecari `b481dc9` links with `-Wl,-z,start-stop-visibility=hidden`; the
+    verify job no longer tolerates them, and on `b481dc9` Linux exports exactly the 12 functions.
 
-  On Linux and Windows only the native library was run (Python ctypes smoke; .NET tests on Linux x86_64) — no Unity
-  Editor or player.
+  On Linux and Windows only the native library was run (Python ctypes smoke and golden check; .NET tests and the
+  CLI comparison on Linux x86_64) — no Unity Editor or player.
 
 **Correctness**
 
-- ✅ **Golden data:** 4 models × 359 sentences generated with the pymecari-built library; byte-identical
-  between the previous and the current pin.
-- ✅ **Compatibility with the official CLI** (Linux aarch64, Docker, `scripts/compat/compare.py`): for all 4 models,
-  379 lines compared (14 empty / newline lines skipped by design); pronunciation, accent nucleus, phrase
-  boundaries and normalized text 379/379; tokenization 377/379 exact, the other 2 differ only because the
-  CLI prints one line per pronunciation part of a normalization-expanded token (`㈱` → `(株)`).
-- ✅ **Parity with pymecari's Python conversion:** 1,443 cases identical (tokens, offsets, pronunciation parts,
-  accent phrases, pitch, phonemes, prosody symbols). uMecari's intentional deviations (e.g. unknown accent
-  is `null`, never `0`) are listed in [docs/PHONEMES.md](docs/PHONEMES.md).
+- ✅ **Golden data (b481dc9):** 4 models × 391 sentences (corpus synced with pymecari `b481dc9`, +32 number / dash
+  sentences) generated with the pymecari-built library on macOS arm64; the first 359 records are unchanged from the
+  previous pin.
+- ✅ **Compatibility with the official CLI (b481dc9)** (GitHub Actions *Compatibility*,
+  [run 49530652146](https://github.com/ayutaz/uMecari/actions/runs/49530652146), Linux x86_64, library vs
+  `mecari_analyze_main`, 391-sentence corpus, all 4 models): 411 comparison units per model, 0 differences;
+  tokenization, pronunciation, accent nucleus, phrase boundaries and normalized text 411/411; exact tokenization
+  409/411 (the 2 tolerated cases are the CLI printing one line per pronunciation part of a normalization-expanded
+  token, e.g. `㈱` → `(株)`); 14 empty / newline lines skipped by design. Earlier, locally on Linux aarch64 (Docker,
+  pin `e574794`, `scripts/compat/compare.py`, 379 lines): the same result, 379/379 and exact tokenization 377/379.
+- ✅ **Parity with pymecari's Python conversion (b481dc9):** 1,584 cases identical (pymecari unit data 4 + golden
+  391 × 4 models + 16 accent-information edge cases; tokens, offsets, pronunciation parts, accent phrases, pitch,
+  phonemes, prosody symbols, mora prosody). pymecari `b481dc9` adopted uMecari's rules for unknown accent and extra
+  kana; the only remaining difference is representational (see
+  [docs/PHONEMES.md](docs/PHONEMES.md#differences-from-pymecari)).
 - ✅ The SHA256 values of the four required model files (release `models-20261212`) match `MecariModelCatalog`.
 
 **Tests**
 
-- ✅ **.NET** (net8.0, real library + models, macOS arm64): 1,980 tests, 1,978 passed, 2 skipped (opt-in real
+- ✅ **.NET (b481dc9)** (net8.0, real library + models, macOS arm64): 2,141 tests, 2,139 passed, 2 skipped (opt-in real
   download test; missing-library test when `UMECARI_NATIVE_LIB` is set), 0 failed.
-- ✅ **GitHub Actions *.NET Tests*** ([run 49497091090](https://github.com/ayutaz/uMecari/actions/runs/49497091090),
-  commit `6f04201`): all jobs green, including *Native-backed tests (linux-x86_64)* — the `UMecari.Core` NUnit tests
-  against the CI-built Linux x86_64 library with real models.
-- ✅ **Unity 6000.3.19f1 Editor** (macOS arm64, Mono): EditMode 4/4, PlayMode 34/34 (including real native
-  inference), 0 skipped. The 5 code samples compile without errors or warnings (not run).
-- ✅ **Unity 6000.0.87f1 Editor** (macOS arm64, Mono): 0 compile errors / 0 warnings (project, tests and the
-  5 samples; samples not run), EditMode 4/4, PlayMode 34/34 (including real native inference), 0 skipped.
+- ✅ **GitHub Actions *.NET Tests* (b481dc9)** ([run 49530651869](https://github.com/ayutaz/uMecari/actions/runs/49530651869),
+  commit `ff728ea`): all jobs green. *Test (ubuntu-24.04)*: 2,141 tests, 2,094 passed, 47 skipped (no native library /
+  models in that job), 0 failed. *Native-backed tests (linux-x86_64)* — the `UMecari.Core` NUnit tests against the
+  CI-built Linux x86_64 library with real models — green; only the real-download test was skipped.
+- ✅ **Unity 6000.3.19f1 Editor (b481dc9)** (macOS arm64, Mono, real models, `macos-arm64` library built from
+  `b481dc9`): EditMode 4/4, PlayMode 34/34 (including `NativeBackendTests` 4/4 with real native inference),
+  0 skipped, no `error CS`. The 5 code samples compile without errors or warnings (checked on the previous pin; not run).
+- ✅ **Unity 6000.0.87f1 Editor (b481dc9)** (same setup): EditMode 4/4, PlayMode 34/34 (including `NativeBackendTests`
+  4/4), 0 skipped, no `error CS`. On the previous pin: 0 compile errors / 0 warnings for the project, the tests and the
+  5 samples (samples not run).
 
 **Players** (Unity 6000.3.19f1 unless stated, smoke runner, real `prons_pitch` model, native backend
-except on WebGL, `IsRealInference == true`). Each returned `今日はいい天気ですね。` → `きょーわいーてんきですね`,
+except on WebGL, `IsRealInference == true`). All were run with the library of the **previous pin `09bec65`** and
+have not been re-run on `b481dc9` (the native output for these platforms is byte-identical between the two pins,
+but that does not replace a player run). Each returned `今日はいい天気ですね。` → `きょーわいーてんきですね`,
 accent phrases 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL):
 
 - ✅ macOS standalone player, Mono (6000.3.19f1; and 6000.0.87f1 as a universal player, run on arm64 and on
@@ -143,35 +184,39 @@ accent phrases 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLL
   gzip / brotli builds, model download on WebGL, Unity 6000.5 (Emscripten 4) and the GitHub `webgl.yml`
   workflow are 🚧. Sizes and timings: [docs/WEBGL.md](docs/WEBGL.md).
 
+<!-- TODO(verify): re-run the players on b481dc9 (macOS Mono player, iOS Simulator IL2CPP, Android emulator IL2CPP, WebGL in headless Chrome on 6000.0.87f1 / 6000.3.19f1). -->
+
 IL2CPP overall is 🚧: outside WebGL it is verified only in the two mobile runs above. Steps and pitfalls:
 [docs/MOBILE.md](docs/MOBILE.md).
 
-**Not verified yet:** non-WebGL IL2CPP players, mobile players and devices on Unity 6000.0.x (only the Editor,
-the macOS Mono player and the WebGL player were run there), standalone IL2CPP on macOS / Windows / Linux,
-any Windows or Linux player or Editor, physical iOS / Android devices, 16 KB-page Android devices, WebGL in browsers other than headless Chrome
-and on real devices, any Unity workflow on CI (see [CI](#ci)), compatibility with OpenJTalk full-context labels.
+**Not verified yet:** any player on `b481dc9` (see above), non-WebGL IL2CPP players, mobile players and devices on
+Unity 6000.0.x (only the Editor, the macOS Mono player and the WebGL player were run there), standalone IL2CPP on
+macOS / Windows / Linux, any Windows or Linux player or Editor, physical iOS / Android devices, 16 KB-page Android
+devices, WebGL in browsers other than headless Chrome and on real devices, Unity 6000.5, any Unity workflow on CI
+(see [CI](#ci)), compatibility with OpenJTalk full-context labels.
 
-Known limitations: the official Mecari CLI does not build on macOS (gloop fibers); `mecari_build_info`
-reports `pymecari_native_version: 0.0.0+unknown` (a pymecari limitation).
+Known limitations: the official Mecari CLI does not build on macOS (gloop fibers). (Since `b481dc9`,
+`mecari_build_info` reports a real `pymecari_native_version`, e.g. `0.1.dev1+gb481dc9`, instead of `0.0.0+unknown`.)
 
 ### Platforms
 
+"GHA" = GitHub Actions on GitHub-hosted runners. "golden" = output byte-identical to `tests/golden` (`prons_pitch`).
+
 | Platform | Native library build | Native smoke / real inference | Unity Editor | Player (Mono) | Player (IL2CPP) |
 |---|---|---|---|---|---|
-| macOS arm64 | ✅ local, GitHub Actions | ✅ | ✅ 6000.0.87f1, 6000.3.19f1 | ✅ 6000.0.87f1, 6000.3.19f1 | 🚧 not run |
-| macOS x86_64 / universal | ✅ local, GitHub Actions | ✅ x86_64 under Rosetta | 🚧 | ✅ 6000.0.87f1 universal player, x86_64 under Rosetta | 🚧 |
-| Linux aarch64 | ✅ GitHub Actions (`09bec65`); local Docker (previous pin `e574794`) | ✅ smoke (CI, local) + CLI comparison (local) | ⏳ | ⏳ | ⏳ |
-| Linux x86_64 | ✅ GitHub Actions (`09bec65`) | ✅ smoke + .NET tests (CI) | 🚧 | 🚧 | 🚧 |
-| Windows x64 | ✅ GitHub Actions (`09bec65`, clang-cl) | ✅ smoke (CI) | 🚧 | 🚧 | 🚧 |
-| Windows arm64 | ✅ GitHub Actions (`09bec65`, opt-in) | ✅ smoke (CI) | ⏳ | ⏳ | ⏳ |
-| Android arm64-v8a | ✅ local | ✅ emulator | – | 🚧 | ✅ emulator (API 36, 4 KB pages) |
-| iOS (static library) | ✅ local | ✅ Simulator | – | – | ✅ Simulator (iOS 26.0) |
-| WebGL (static wasm archive) | ✅ local (emsdk 3.1.38 / 4.0.19) | ✅ node; ✅ headless Chrome 159 (macOS) | – | – | ✅ 6000.0.87f1, 6000.3.19f1 in headless Chrome; 🚧 other browsers, devices, 6000.5 |
+| macOS arm64 | ✅ local, GHA (`b481dc9`) | ✅ smoke + golden 4 × 391 (local) / 391 (GHA) (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1 (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1 (`09bec65`) | 🚧 not run |
+| macOS x86_64 / universal | ✅ local, GHA (`b481dc9`) | ✅ golden (`b481dc9`: 4 × 391 locally, x86_64 under Rosetta; 391/391 in GHA) | 🚧 | ✅ 6000.0.87f1 universal player, x86_64 under Rosetta (`09bec65`) | 🚧 |
+| Linux aarch64 | ✅ GHA (`b481dc9`); local Docker (`e574794`) | ✅ smoke + golden 391/391 (GHA, `b481dc9`); CLI comparison (local, `e574794`) | ⏳ | ⏳ | ⏳ |
+| Linux x86_64 | ✅ GHA (`b481dc9`) | ✅ smoke + golden 391/391, .NET tests, CLI comparison 411/411 (GHA, `b481dc9`) | 🚧 | 🚧 | 🚧 |
+| Windows x64 | ✅ GHA (`b481dc9`, clang-cl) | ✅ smoke + golden 391/391 (GHA, `b481dc9`; was 354/359 on `09bec65`, evaluation-order bug, fixed) | 🚧 | 🚧 | 🚧 |
+| Windows arm64 | ✅ GHA (`b481dc9`, opt-in) | ✅ smoke + golden 359/359 (GHA, `b481dc9`, corpus of 359 at that commit) | ⏳ | ⏳ | ⏳ |
+| Android arm64-v8a | ✅ GHA (`b481dc9`, static ELF / 16 KB checks); local (earlier pins) | ✅ emulator (earlier pins) | – | 🚧 | ✅ emulator (API 36, 4 KB pages; `09bec65`) |
+| iOS (static library) | ✅ GHA (`b481dc9`); local (earlier pins) | ✅ Simulator (GHA `b481dc9`; local earlier pins) | – | – | ✅ Simulator (iOS 26.0; `09bec65`) |
+| WebGL (static wasm archive) | ✅ local (emsdk 3.1.38) and GHA (3.1.38 + 4.0.19) on `b481dc9` | ✅ node (smoke on `b481dc9`; 16/16 comparison on `09bec65`); ✅ headless Chrome 159 (macOS, `09bec65`) | – | – | ✅ 6000.0.87f1, 6000.3.19f1 in headless Chrome (`09bec65`); 🚧 other browsers, devices, 6000.5 |
 
 Per-OS build notes: [docs/BUILDING.md](docs/BUILDING.md). Android / iOS: [docs/MOBILE.md](docs/MOBILE.md).
 WebGL: [docs/WEBGL.md](docs/WEBGL.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-<!-- TODO(verify): Native Build re-run with macos-arm64 verify + universal in the same run as the other targets; Linux libraries without the pb_defaults section symbols after the pymecari pin bump. -->
 <!-- TODO(verify): Unity Editor / players (Mono, IL2CPP) on Linux x86_64 / aarch64, Windows x64 / arm64 and macOS x86_64; standalone IL2CPP players (macOS / Windows / Linux). -->
 <!-- TODO(verify): WebGL in other browsers / on devices, WebGL model download, Unity 6000.5 (Emscripten 4) WebGL build; iOS / Android physical-device runs (including a 16 KB-page Android device). -->
 
@@ -184,16 +229,20 @@ when started by hand with the license secrets set, and fail (never pass silently
 Unity-side checks are run locally before each release ([docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)).
 No Unity license secret is configured (maintainer's decision), so no Unity Editor workflow has run on GitHub.
 
-Green on GitHub-hosted runners (2026-12-15, pin `09bec65`):
-[*Native Build*](https://github.com/ayutaz/uMecari/actions/runs/49497090980) (Linux x86_64 / aarch64, Windows x64,
-macOS; Windows arm64 in [an opt-in run](https://github.com/ayutaz/uMecari/actions/runs/49480540593)),
-[*.NET Tests*](https://github.com/ayutaz/uMecari/actions/runs/49497091090) (including the native-backed job on Linux x86_64),
-[*Unity Compile*](https://github.com/ayutaz/uMecari/actions/runs/49497091001) (license-free) and
-[*Native WebGL*](https://github.com/ayutaz/uMecari/actions/runs/49494350269) (wasm archive + node smoke test).
-[*Compatibility*](https://github.com/ayutaz/uMecari/actions/runs/49474627027) (library vs official CLI on Linux x86_64:
-pron / accent / phrase boundaries 379/379 on all 4 models) and
-[*Native Mobile*](https://github.com/ayutaz/uMecari/actions/runs/49474627087) (iOS arm64 + simulator, Android arm64-v8a)
-also succeeded on the same pin (commit `e0179eb`). See [docs/CI_SETUP.md](docs/CI_SETUP.md).
+Green on GitHub-hosted runners on the current pin **`b481dc9`** (2026-12-15, commit `ff728ea`):
+[*Native Build*](https://github.com/ayutaz/uMecari/actions/runs/49530652185) (Linux x86_64 / aarch64, Windows x64,
+macOS arm64 / x86_64 / universal, each with the golden check 391/391; Windows arm64 in
+[an opt-in run](https://github.com/ayutaz/uMecari/actions/runs/49529555942) at commit `6502d36`, golden 359/359),
+[*.NET Tests*](https://github.com/ayutaz/uMecari/actions/runs/49530651869) (including the native-backed job on Linux x86_64),
+[*Unity Compile*](https://github.com/ayutaz/uMecari/actions/runs/49530651853) (license-free),
+[*Compatibility*](https://github.com/ayutaz/uMecari/actions/runs/49530652146) (library vs official CLI on Linux x86_64:
+411/411 on all 4 models, 0 differences),
+[*Native WebGL*](https://github.com/ayutaz/uMecari/actions/runs/49530809245) (emsdk 3.1.38 + 4.0.19 archives, node smoke test) and
+[*Native Mobile*](https://github.com/ayutaz/uMecari/actions/runs/49530804362) (iOS arm64 + simulator with a Simulator
+smoke test, Android arm64-v8a with static checks). See [docs/CI_SETUP.md](docs/CI_SETUP.md).
+On the previous pin `09bec65`, the Windows x64 verify with the golden comparison
+([run 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549)) found the evaluation-order bug
+described above (354/359); it is fixed in `b481dc9`.
 
 ## Requirements
 
@@ -465,7 +514,7 @@ not been run yet.
         │
         ▼
  mecari_capi (libmecari_capi.dylib / .so / mecari_capi.dll; static .a on iOS and WebGL)
-   = pymecari's C ABI implementation, built at the commit pinned in native/upstream/PYMECARI (09bec65)
+   = pymecari's C ABI implementation, built at the commit pinned in native/upstream/PYMECARI (b481dc9)
         │
         ▼
  Official Mecari C++ core (google/mecari @ 8c688b8, pinned by pymecari):
@@ -483,8 +532,8 @@ layer is reused from pymecari: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   native library from pymecari's C ABI implementation at a pinned commit (`native/upstream/PYMECARI`), so both
   projects share the same binary, the same C ABI v1 (`native/include/mecari_capi/mecari_capi.h` is a copy of
   pymecari's header) and the same test corpus. Changes to the native layer are made in pymecari first.
-  Platform patches that pymecari does not carry yet (Android, WebGL) are staged in this repository and listed
-  as proposals for pymecari in [docs/design/UPSTREAM_PROPOSALS.md](docs/design/UPSTREAM_PROPOSALS.md).
+  Platform patches that pymecari does not carry yet (currently WebGL only; the Android patch was adopted in pymecari
+  `b481dc9`) are staged in this repository and listed as proposals for pymecari in [docs/design/UPSTREAM_PROPOSALS.md](docs/design/UPSTREAM_PROPOSALS.md).
 - **[uPiper](https://github.com/ayutaz/uPiper)** — Unity TTS based on piper / piper-plus. uMecari can provide
   its Japanese pronunciations and prosody symbols (🚧).
 - **[google/mecari](https://github.com/google/mecari)** — the upstream project. Report model or analysis

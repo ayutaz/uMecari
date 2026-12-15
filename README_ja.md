@@ -66,70 +66,111 @@ Mecari は品詞や原形を出力しません。そのため uMecari にも、�
 
 ### 確認できていること
 
-特に断りがなければ、2026-12-15 に macOS 26.2（Apple M4 Max）上で、pymecari `09bec65` からビルドしたライブラリで
-確かめました（pymecari 側で google/mecari `8c688b8` を固定しています。`native/upstream/PYMECARI` を参照）。
-「ローカル」は、メンテナの手元のマシンで行ったという意味で、CI ではありません。
+現在の固定コミットは pymecari `b481dc9` です（pymecari 側で google/mecari `8c688b8` を固定しています。
+`native/upstream/PYMECARI` を参照。C ABI のヘッダは、ひとつ前の固定コミット `09bec65` から変わっていません）。
+下の確認はどれも 2026-12-15 に行いました。場所は、macOS 26.2（Apple M4 Max）のローカル（「ローカル」はメンテナの手元のマシンで、
+CI ではありません）か、実行へのリンクを付けた GitHub ホストのランナーです。**（b481dc9）** と書いた項目は現在の固定コミットで
+やり直したものです。それ以外は、特に断りがなければ、以前の固定コミット（主に `09bec65`）からビルドしたライブラリで確かめたもので、
+`b481dc9` ではまだやり直していません。
 
 **ネイティブライブラリ**
 
-- ✅ **macOS**：`macos-arm64`（5,208,248 バイト、ABI v1 の 12 関数だけを公開、最小 macOS 11.0）と
-  `macos-x86_64`（5,413,984 バイト、Rosetta 上で smoke テスト）。`lipo` でまとめた universal 版は 10,631,352 バイトです。
-  現在の固定コミットでビルドし直しても、結果は同じでした。
+- ✅ **macOS arm64（b481dc9）**：`libmecari_capi.dylib` は 5,208,552 バイト（ローカル）、ABI v1 の 12 関数だけを公開、最小 macOS 11.0、
+  smoke テストも通りました。出力は `tests/golden`（4 モデル × 391 文）とバイト単位で一致し、`mcorpus` 形式の出力も
+  pymecari の `tests/data/golden`（4 モデル × 391 文）と一致しました。
+- ✅ **macOS x86_64 / universal（b481dc9）**：ローカルの `macos-x86_64` は 5,414,288 バイト、`lipo` でまとめた universal 版は
+  10,631,656 バイトです。Rosetta 上の x86_64 版と universal 版（arm64 のスライス）の両方で、4 モデル × 391 文の出力が
+  `tests/golden` とバイト単位で一致しました。
 - ✅ **Linux aarch64**：Mac 上の Docker（`manylinux_2_28_aarch64` コンテナ、clang 22.1.8 と gcc-toolset-15 の libstdc++、
-  C++ ランタイムは静的リンク）で、**ひとつ前の**固定コミット `e574794` からビルドしました（C ABI のヘッダは同一です）。
+  C++ ランタイムは静的リンク）で、以前の固定コミット `e574794` からローカルでビルドしました（C ABI のヘッダは同一です）。
   `libmecari_capi.so` は 5,990,992 バイト、12 関数を公開、必要なのは GLIBC 2.27 / GLIBCXX 3.4.21 で、smoke テストも通りました。
-  `09bec65` では GitHub Actions でビルドし直しました（下を参照）。ローカルではまだビルドし直していません。
-- ✅ **Android arm64-v8a**：`.so` は 4,117,216 バイト（strip 済み。NDK 28.2、API 24、LOAD セグメントは 16 KB 境界、12 関数を公開）で、
-  エミュレータで smoke テストが通りました。**iOS**：実機用とシミュレータ用の静的ライブラリ、xcframework をビルドし、
-  iOS シミュレータで C の smoke テストが通りました。[docs/MOBILE.md](docs/MOBILE.md) を見てください。
+  **（b481dc9）** GitHub Actions でビルドし直して検証しました（下を参照）。ローカルではまだビルドし直していません。
+- ✅ **Android arm64-v8a**（以前の固定コミット、ローカル。Bionic 上の gloop 用に uMecari が置いていた仮のパッチを使ってビルドしました。
+  このパッチと同じ修正は pymecari `b481dc9` に入っています）：`.so` は 4,117,216 バイト（strip 済み。NDK 28.2、API 24、
+  LOAD セグメントは 16 KB 境界、12 関数を公開）で、エミュレータで smoke テストが通りました。**iOS**（以前の固定コミット、ローカル）：
+  実機用とシミュレータ用の静的ライブラリ、xcframework をビルドし、iOS シミュレータで C の smoke テストが通りました。
+  [docs/MOBILE.md](docs/MOBILE.md) を見てください。
+  **（b481dc9）** GitHub Actions の *Native Mobile*（[実行 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)）で、
+  削除した 0200 の仮のパッチなしで両方をビルドしました。Android arm64-v8a の `.so` は ELF の検査を通り、すべての LOAD セグメントが
+  16 KB 以上の境界にそろっていました（静的な検査だけで、実行はしていません）。iOS は実機用とシミュレータ用のライブラリをビルドし、
+  iOS シミュレータで実モデルを使った `capi_smoke` が通りました（`engine_create` 5039.5 ms、解析 11.24 ms、今日 → ^きょ!ー）。
+  <!-- TODO(verify): b481dc9 で Android / iOS をローカルでビルドし直し、b481dc9 の .so で Android エミュレータの smoke テストを通す。 -->
 - ✅ **WebGL の静的アーカイブ**：上流の emsdk 3.1.38 と 4.0.19 でビルドしました。3.1.38 版は Unity 6000.0〜6000.3 向けです
   （6000.0.87f1 と 6000.3.19f1 が同梱する Emscripten は 3.1.39-git（上流 `a2ee372`、Unity 版の clang 17）ですが、3.1.38 のアーカイブで
-  問題なくリンクできます）。node でのテストでは、出力がネイティブ版とバイト単位で一致しました（16/16：4 モデル × 4 文）。
+  問題なくリンクできます）。node でのテストでは、出力がネイティブ版とバイト単位で一致しました（16/16：4 モデル × 4 文、
+  以前の固定コミット `09bec65`）。**（b481dc9）** 3.1.38 版のアーカイブは現在の固定コミットでローカルにビルドし直しました
+  （`libmecari_capi_webgl.a` 19,217,190 バイト）。node の smoke テストも通りました（今朝の気温は-5度まで下がった。 →
+  けさのきおんわまいなすごどまでさがった）。GitHub Actions の *Native WebGL*
+  （[実行 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)）では、3.1.38 版と 4.0.19 版のアーカイブ
+  （subako_nlp 用の 2 つのパッチ入り）をビルドし、node の smoke テストと `UCaseMap` のシンボル検査が通りました。
   Unity の WebGL プレイヤーは、下の「プレイヤー」と [docs/WEBGL.md](docs/WEBGL.md) を見てください。
-- ✅ **GitHub Actions の *Native Build***（GitHub ホストのランナー、固定コミット `09bec65`、2026-12-15、
-  [実行 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)、コミット `6f04201`）：ビルドと検証が通りました。
-  検証の内容は、ABI v1 の 12 関数だけを公開していること、依存ライブラリの確認、実モデルでの smoke テスト
-  （`scripts/compat/smoke.py`、ctypes、`prons_pitch`：今日はいい天気ですね → きょー わ いー てんき です ね）です。
-  - **Linux x86_64** と **Linux aarch64**（`manylinux_2_28`）：`libmecari_capi.so` は 5,818,264 バイト / 5,990,992 バイト、
-    必要なのは最大で GLIBC_2.27 / GLIBCXX_3.4.21 です。
-  - **Windows x64**（clang-cl）：`mecari_capi.dll` は 4,760,576 バイト、依存は KERNEL32、ADVAPI32、dbghelp だけです（CRT は静的リンク）。
-  - **Windows arm64**（opt-in のラベル、[実行 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)）：
-    `mecari_capi.dll` は 4,412,416 バイト、依存は KERNEL32 と dbghelp です。
-  - **macOS x86_64**：5,399,072 バイト。`macos-arm64` も同じ実行でビルドしました。その検証と universal 版は、同じ固定コミットの
-    [実行 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974) で通っています。
-  - Linux 版のライブラリは、`__start_pb_defaults` / `__stop_pb_defaults`（lld のセクション用シンボル）も公開しています。CI では
-    警告にとどめています。修正（`-Wl,-z,start-stop-visibility=hidden`）は pymecari に受け入れられており、固定コミットの更新待ちです。
+  <!-- TODO(verify): b481dc9 で、node での 16/16 の比較（3.1.38 版と 4.0.19 版）をローカルでやり直す。 -->
+- ✅ **GitHub Actions の *Native Build*（b481dc9）**（GitHub ホストのランナー、2026-12-15、
+  [実行 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)、コミット `ff728ea`）：すべてのラベルでビルドと検証が
+  通りました。検証の内容は、ABI v1 の 12 関数だけを公開していること（厳密な検査。Linux 版もほかには何も公開していません）、
+  依存ライブラリの確認、実モデルでの smoke テスト（`scripts/compat/smoke.py`、ctypes）、`scripts/compat/check_golden.py`
+  （ライブラリが出す `prons_pitch` の解析結果の JSON が `tests/golden/prons_pitch.jsonl` とバイト単位で一致すること）です。
+  `mecari_build_info` の `pymecari_native_version` は、どのラベルでも `0.1.dev1+gb481dc9` でした。
+  - **Linux x86_64** と **Linux aarch64**（`manylinux_2_28`）：`libmecari_capi.so` は 5,818,824 バイト / 5,991,768 バイト、
+    必要なのは最大で GLIBC_2.27 / GLIBCXX_3.4.21、golden は 391/391 です。
+  - **Windows x64**（clang-cl 22.1.3、CRT は静的リンク）：`mecari_capi.dll` は 4,761,088 バイト、golden は 391/391 です。
+  - **macOS arm64** は 5,177,128 バイト、**macOS x86_64** は 5,399,384 バイトで、golden はどちらも 391/391 です。`lipo` でまとめた
+    **universal** 版は 10,600,232 バイトで、golden は 391/391（arm64 のスライス）です。
+  - **Windows arm64**（opt-in のラベル、[実行 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)、
+    コミット `6502d36`、同じ固定コミット）：`mecari_capi.dll` は 4,412,928 バイト、12 関数を公開、smoke テストは通過、
+    golden は 359/359 です（このコミットの時点ではコーパスが 359 文でした。下の Windows のバグが出た文も含みます）。
+  - これまでの経緯：**ひとつ前の固定コミット `09bec65` の Windows 版 DLL は、一部の文で誤った結果を返していました**（修正済み）。
+    subako_nlp の `EntryDecoder` が関数の引数を評価する順番に依存していて、clang-cl（MSVC ABI、右から左へ評価）では、辞書の
+    2 つ目以降のエントリを誤った位置から読んでいました。Windows x64 で golden データと比べた
+    [実行 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549)（固定コミット `09bec65`）では、
+    `prons_pitch` の 359 文のうち一致したのは 354 文でした。例：今朝の気温は-5度まで下がった。 が まいなすごど ではなく のごど に
+    なる、`03-1234-5678` のポーズが消える、™ が とーろくしょーひょー ではなく とれーどまーく と読まれる、東京―大阪 の読みが空になる。
+    pymecari `b481dc9` には修正が入っており（pymecari の `patches/0005`）、`b481dc9` では Windows x64 が 391/391、Windows arm64 が
+    359/359 です。Linux、macOS、Android、iOS、WebGL（Itanium C++ ABI）は影響を受けていませんでした。
+  - ひとつ前の固定コミットでは、Linux 版のライブラリが `__start_pb_defaults` / `__stop_pb_defaults`（lld のセクション用シンボル）も
+    公開しており、CI では警告にとどめていました。pymecari `b481dc9` は `-Wl,-z,start-stop-visibility=hidden` でリンクするので、
+    検証ジョブはもうこれらを許しません。`b481dc9` の Linux 版が公開するのは、ちょうど 12 関数です。
 
-  Linux と Windows で動かしたのはネイティブライブラリだけです（Python の ctypes での smoke テストと、Linux x86_64 での .NET テスト）。
-  Unity エディタやプレイヤーは動かしていません。
+  Linux と Windows で動かしたのはネイティブライブラリだけです（Python の ctypes での smoke テストと golden との比較、Linux x86_64 での
+  .NET テストと CLI との比較）。Unity エディタやプレイヤーは動かしていません。
 
 **正しさ**
 
-- ✅ **golden データ**：4 モデル × 359 文を pymecari 版のライブラリで作りました。ひとつ前の固定コミットと現在の固定コミットで、
-  バイト単位で同じです。
-- ✅ **公式 CLI との互換**（Linux aarch64、Docker、`scripts/compat/compare.py`）：4 モデルすべてで 379 行を比べました
-  （空行・改行だけの 14 行は仕様どおり対象外）。発音・アクセント核・アクセント句の区切り・正規化後の文は 379/379 で一致しました。
-  トークン分割は 377/379 が完全に一致し、残る 2 件は、正規化で展開されるトークン（`㈱` → `(株)`）を CLI が発音パーツごとに
-  別の行で出すための違いだけです。
-- ✅ **pymecari の Python 側の変換との一致**：1,443 件がすべて同じでした（トークン、位置、発音パーツ、アクセント句、高低、
-  音素、韻律記号）。uMecari が意図して変えている点（例：アクセント不明は `null` で、`0` にはしない）は
-  [docs/PHONEMES.md](docs/PHONEMES.md) にまとめています。
+- ✅ **golden データ（b481dc9）**：4 モデル × 391 文を、macOS arm64 の pymecari 版ライブラリで作りました（コーパスは
+  pymecari `b481dc9` に合わせ、数字とダッシュの文を 32 文足しました）。最初の 359 件は、ひとつ前の固定コミットのものと同じです。
+- ✅ **公式 CLI との互換（b481dc9）**（GitHub Actions の *Compatibility*、
+  [実行 49530652146](https://github.com/ayutaz/uMecari/actions/runs/49530652146)、Linux x86_64、ライブラリと `mecari_analyze_main` を比較、
+  391 文のコーパス、4 モデルすべて）：モデルごとに 411 単位を比べ、違いは 0 でした。トークン分割・発音・アクセント核・アクセント句の
+  区切り・正規化後の文は 411/411 で一致し、トークン分割の完全一致は 409/411 です（許容している 2 件は、正規化で展開されるトークン
+  （例：`㈱` → `(株)`）を CLI が発音パーツごとに別の行で出すための違いです）。空行・改行だけの 14 行は仕様どおり対象外です。
+  それ以前には、ローカルの Linux aarch64（Docker、固定コミット `e574794`、`scripts/compat/compare.py`、379 行）でも同じ結果
+  （379/379、トークン分割の完全一致は 377/379）でした。
+- ✅ **pymecari の Python 側の変換との一致（b481dc9）**：1,584 件がすべて同じでした（pymecari のユニットテストのデータ 4 件、
+  golden 391 文 × 4 モデル、アクセント情報の境界のケース 16 件。トークン、位置、発音パーツ、アクセント句、高低、音素、韻律記号、
+  モーラごとの韻律）。pymecari `b481dc9` は、アクセント不明と追加のかなについて uMecari と同じ規則を採り入れました。残る違いは
+  表し方だけです（[docs/PHONEMES.md](docs/PHONEMES.md#differences-from-pymecari) を参照）。
 - ✅ 必須の 4 モデル（リリース `models-20261212`）の SHA256 は、`MecariModelCatalog` に埋め込んだ値と一致しています。
 
 **テスト**
 
-- ✅ **.NET**（net8.0、実ライブラリとモデルを使用、macOS arm64）：1,980 件中 1,978 件が成功、2 件スキップ
+- ✅ **.NET（b481dc9）**（net8.0、実ライブラリとモデルを使用、macOS arm64）：2,141 件中 2,139 件が成功、2 件スキップ
   （opt-in の実ダウンロードのテストと、`UMECARI_NATIVE_LIB` を指定したときのライブラリ欠落のテスト）、失敗 0。
-- ✅ **GitHub Actions の *.NET Tests***（[実行 49497091090](https://github.com/ayutaz/uMecari/actions/runs/49497091090)、
-  コミット `6f04201`）：すべてのジョブが成功しました。*Native-backed tests (linux-x86_64)* も含みます。これは、CI でビルドした
-  Linux x86_64 のライブラリと実モデルを使って、`UMecari.Core` の NUnit テストを動かすジョブです。
-- ✅ **Unity 6000.3.19f1 エディタ**（macOS arm64、Mono）：EditMode 4/4、PlayMode 34/34（実際のネイティブ推論を含む）、スキップ 0。
-  コードを含むサンプル 5 つは、エラーも警告もなくコンパイルできます（実行はまだです）。
-- ✅ **Unity 6000.0.87f1 エディタ**（macOS arm64、Mono）：コンパイルはエラー 0・警告 0（プロジェクト、テスト、サンプル 5 つ。
-  サンプルは実行していません）、EditMode 4/4、PlayMode 34/34（実際のネイティブ推論を含む）、スキップ 0。
+- ✅ **GitHub Actions の *.NET Tests*（b481dc9）**（[実行 49530651869](https://github.com/ayutaz/uMecari/actions/runs/49530651869)、
+  コミット `ff728ea`）：すべてのジョブが成功しました。*Test (ubuntu-24.04)* は 2,141 件中 2,094 件が成功、47 件スキップ
+  （このジョブにはネイティブライブラリとモデルがありません）、失敗 0。*Native-backed tests (linux-x86_64)*（CI でビルドした
+  Linux x86_64 のライブラリと実モデルを使って `UMecari.Core` の NUnit テストを動かすジョブ）も成功し、スキップは実ダウンロードの
+  テストだけでした。
+- ✅ **Unity 6000.3.19f1 エディタ（b481dc9）**（macOS arm64、Mono、実モデル、`b481dc9` からビルドした `macos-arm64` のライブラリ）：
+  EditMode 4/4、PlayMode 34/34（実際のネイティブ推論を行う `NativeBackendTests` 4/4 を含む）、スキップ 0、`error CS` なし。
+  コードを含むサンプル 5 つは、エラーも警告もなくコンパイルできます（ひとつ前の固定コミットで確認。実行はまだです）。
+- ✅ **Unity 6000.0.87f1 エディタ（b481dc9）**（同じ条件）：EditMode 4/4、PlayMode 34/34（`NativeBackendTests` 4/4 を含む）、
+  スキップ 0、`error CS` なし。ひとつ前の固定コミットでは、プロジェクト、テスト、サンプル 5 つのコンパイルがエラー 0・警告 0 でした
+  （サンプルは実行していません）。
 
 **プレイヤー**（特に書かない限り Unity 6000.3.19f1、smoke 用のランナー、実モデル `prons_pitch`、WebGL 以外は
-ネイティブバックエンド、`IsRealInference == true`）。どれも `今日はいい天気ですね。` → `きょーわいーてんきですね`、アクセント句は
+ネイティブバックエンド、`IsRealInference == true`）。どれも**ひとつ前の固定コミット `09bec65`** のライブラリで動かしたもので、
+`b481dc9` ではまだやり直していません（これらのプラットフォームのネイティブの出力は 2 つの固定コミットでバイト単位で同じですが、
+プレイヤーで動かした代わりにはなりません）。どれも `今日はいい天気ですね。` → `きょーわいーてんきですね`、アクセント句は
 今日は（1, HLL）・いい（1, HL）・天気ですね（1, HLLLLL）でした。
 
 - ✅ macOS のスタンドアロンプレイヤー（Mono）。6000.3.19f1 に加え、6000.0.87f1 でも universal のプレイヤーを作り、
@@ -143,34 +184,37 @@ Mecari は品詞や原形を出力しません。そのため uMecari にも、�
   モデルのダウンロード、Unity 6000.5（Emscripten 4）、GitHub の `webgl.yml` ワークフローは 🚧 です。
   サイズと時間は [docs/WEBGL.md](docs/WEBGL.md) にあります。
 
+<!-- TODO(verify): b481dc9 でプレイヤーを動かし直す（macOS の Mono プレイヤー、iOS シミュレータの IL2CPP、Android エミュレータの IL2CPP、6000.0.87f1 / 6000.3.19f1 の WebGL を headless Chrome で）。 -->
+
 IL2CPP 全体としては 🚧 です。WebGL 以外で確認できているのは、上のモバイルの 2 つだけです。手順と注意点は [docs/MOBILE.md](docs/MOBILE.md) にあります。
 
-**まだ確認していないこと**：Unity 6000.0.x での WebGL 以外の IL2CPP プレイヤーとモバイルのプレイヤー・実機（6000.0 で動かしたのは、エディタ、
-macOS の Mono プレイヤー、WebGL だけです）、macOS / Windows / Linux のスタンドアロンでの IL2CPP、Windows と Linux の
-プレイヤーとエディタ、iOS / Android の実機、16 KB ページの Android 端末、headless Chrome 以外のブラウザと実機での WebGL、
-CI 上の Unity ワークフロー（[CI](#ci) を参照）、OpenJTalk のフルコンテキストラベルとの互換。
+**まだ確認していないこと**：`b481dc9` でのプレイヤー（上を参照）、Unity 6000.0.x での WebGL 以外の IL2CPP プレイヤーとモバイルのプレイヤー・実機
+（6000.0 で動かしたのは、エディタ、macOS の Mono プレイヤー、WebGL だけです）、macOS / Windows / Linux のスタンドアロンでの IL2CPP、
+Windows と Linux のプレイヤーとエディタ、iOS / Android の実機、16 KB ページの Android 端末、headless Chrome 以外のブラウザと実機での WebGL、
+Unity 6000.5、CI 上の Unity ワークフロー（[CI](#ci) を参照）、OpenJTalk のフルコンテキストラベルとの互換。
 
-既知の制限：公式の Mecari CLI は macOS ではビルドできません（gloop のファイバーが原因）。`mecari_build_info` は
-`pymecari_native_version: 0.0.0+unknown` を返します（pymecari 側の制限です）。
+既知の制限：公式の Mecari CLI は macOS ではビルドできません（gloop のファイバーが原因）。（`b481dc9` からは、`mecari_build_info` が
+`0.0.0+unknown` ではなく、`0.1.dev1+gb481dc9` のような実際の `pymecari_native_version` を返します。）
 
 ### プラットフォーム
 
+「GHA」は GitHub ホストのランナーでの GitHub Actions、「golden」は出力が `tests/golden`（`prons_pitch`）とバイト単位で一致したことを表します。
+
 | プラットフォーム | ネイティブのビルド | ネイティブの smoke / 実推論 | Unity エディタ | プレイヤー（Mono） | プレイヤー（IL2CPP） |
 |---|---|---|---|---|---|
-| macOS arm64 | ✅ ローカル、GitHub Actions | ✅ | ✅ 6000.0.87f1、6000.3.19f1 | ✅ 6000.0.87f1、6000.3.19f1 | 🚧 未実行 |
-| macOS x86_64 / universal | ✅ ローカル、GitHub Actions | ✅ x86_64 は Rosetta で | 🚧 | ✅ 6000.0.87f1 の universal プレイヤー、x86_64 は Rosetta で | 🚧 |
-| Linux aarch64 | ✅ GitHub Actions（`09bec65`）、ローカルの Docker（ひとつ前の固定コミット `e574794`） | ✅ smoke（CI とローカル）、CLI との比較（ローカル） | ⏳ | ⏳ | ⏳ |
-| Linux x86_64 | ✅ GitHub Actions（`09bec65`） | ✅ smoke と .NET テスト（CI） | 🚧 | 🚧 | 🚧 |
-| Windows x64 | ✅ GitHub Actions（`09bec65`、clang-cl） | ✅ smoke（CI） | 🚧 | 🚧 | 🚧 |
-| Windows arm64 | ✅ GitHub Actions（`09bec65`、opt-in） | ✅ smoke（CI） | ⏳ | ⏳ | ⏳ |
-| Android arm64-v8a | ✅ ローカル | ✅ エミュレータ | – | 🚧 | ✅ エミュレータ（API 36、4 KB ページ） |
-| iOS（静的ライブラリ） | ✅ ローカル | ✅ シミュレータ | – | – | ✅ シミュレータ（iOS 26.0） |
-| WebGL（wasm の静的アーカイブ） | ✅ ローカル（emsdk 3.1.38 / 4.0.19） | ✅ node、✅ headless Chrome 159（macOS） | – | – | ✅ 6000.0.87f1、6000.3.19f1 を headless Chrome で。🚧 ほかのブラウザ、実機、6000.5 |
+| macOS arm64 | ✅ ローカル、GHA（`b481dc9`） | ✅ smoke と golden。ローカルは 4 × 391、GHA は 391（`b481dc9`） | ✅ 6000.0.87f1、6000.3.19f1（`b481dc9`） | ✅ 6000.0.87f1、6000.3.19f1（`09bec65`） | 🚧 未実行 |
+| macOS x86_64 / universal | ✅ ローカル、GHA（`b481dc9`） | ✅ golden（`b481dc9`。ローカルは x86_64 を Rosetta で 4 × 391、GHA は 391/391） | 🚧 | ✅ 6000.0.87f1 の universal プレイヤー、x86_64 は Rosetta で（`09bec65`） | 🚧 |
+| Linux aarch64 | ✅ GHA（`b481dc9`）、ローカルの Docker（`e574794`） | ✅ smoke と golden 391/391（GHA、`b481dc9`）、CLI との比較（ローカル、`e574794`） | ⏳ | ⏳ | ⏳ |
+| Linux x86_64 | ✅ GHA（`b481dc9`） | ✅ smoke と golden 391/391、.NET テスト、CLI との比較 411/411（GHA、`b481dc9`） | 🚧 | 🚧 | 🚧 |
+| Windows x64 | ✅ GHA（`b481dc9`、clang-cl） | ✅ smoke と golden 391/391（GHA、`b481dc9`。`09bec65` では引数の評価順のバグで 354/359、修正済み） | 🚧 | 🚧 | 🚧 |
+| Windows arm64 | ✅ GHA（`b481dc9`、opt-in） | ✅ smoke と golden 359/359（GHA、`b481dc9`。このコミットの時点のコーパスは 359 文） | ⏳ | ⏳ | ⏳ |
+| Android arm64-v8a | ✅ GHA（`b481dc9`、ELF と 16 KB 境界の静的な検査）、ローカル（以前の固定コミット） | ✅ エミュレータ（以前の固定コミット） | – | 🚧 | ✅ エミュレータ（API 36、4 KB ページ。`09bec65`） |
+| iOS（静的ライブラリ） | ✅ GHA（`b481dc9`）、ローカル（以前の固定コミット） | ✅ シミュレータ（GHA は `b481dc9`、ローカルは以前の固定コミット） | – | – | ✅ シミュレータ（iOS 26.0。`09bec65`） |
+| WebGL（wasm の静的アーカイブ） | ✅ `b481dc9` でローカル（emsdk 3.1.38）と GHA（3.1.38 と 4.0.19） | ✅ node（`b481dc9` で smoke、16/16 の比較は `09bec65`）、✅ headless Chrome 159（macOS、`09bec65`） | – | – | ✅ 6000.0.87f1、6000.3.19f1 を headless Chrome で（`09bec65`）。🚧 ほかのブラウザ、実機、6000.5 |
 
 OS ごとのビルド手順は [docs/BUILDING.md](docs/BUILDING.md)、Android / iOS は [docs/MOBILE.md](docs/MOBILE.md)、
 WebGL は [docs/WEBGL.md](docs/WEBGL.md)、今後の予定は [docs/ROADMAP.md](docs/ROADMAP.md) にあります（いずれも英語）。
 
-<!-- TODO(verify): macos-arm64 の検証と universal 版を、ほかのターゲットと同じ Native Build の実行で通す。pymecari の固定コミットを更新したあと、Linux 版から pb_defaults のセクション用シンボルが消えたことを確かめる。 -->
 <!-- TODO(verify): Linux x86_64 / aarch64、Windows x64 / arm64、macOS x86_64 での Unity エディタとプレイヤー（Mono、IL2CPP）。macOS / Windows / Linux のスタンドアロン IL2CPP プレイヤー。 -->
 <!-- TODO(verify): ほかのブラウザ・実機での WebGL、WebGL でのモデルのダウンロード、Unity 6000.5（Emscripten 4）での WebGL ビルド。iOS / Android の実機での実行（16 KB ページの Android 端末を含む）。 -->
 
@@ -183,14 +227,20 @@ Unity Compile、ネイティブビルド）。Unity エディタを使うワー�
 Unity 側の確認は、リリースのたびにローカルで行います（[docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)）。
 Unity のライセンス用シークレットは設定していない（メンテナの判断です）ため、Unity エディタを使うワークフローは GitHub 上で一度も動いていません。
 
-GitHub ホストのランナーで成功したもの（2026-12-15、固定コミット `09bec65`）：
-[*Native Build*](https://github.com/ayutaz/uMecari/actions/runs/49497090980)（Linux x86_64 / aarch64、Windows x64、macOS。
-Windows arm64 は [opt-in の実行](https://github.com/ayutaz/uMecari/actions/runs/49480540593)）、
-[*.NET Tests*](https://github.com/ayutaz/uMecari/actions/runs/49497091090)（Linux x86_64 で実ネイティブライブラリを使うジョブを含む）、
-[*Unity Compile*](https://github.com/ayutaz/uMecari/actions/runs/49497091001)（ライセンス不要）、
-[*Native WebGL*](https://github.com/ayutaz/uMecari/actions/runs/49494350269)（wasm のアーカイブと node での smoke テスト）。
-同じ固定コミットで、[*Compatibility*](https://github.com/ayutaz/uMecari/actions/runs/49474627027)（Linux x86_64 でライブラリと公式 CLI を比較。4 モデルすべてで、読み・アクセント・句境界が 379/379 一致）と
-[*Native Mobile*](https://github.com/ayutaz/uMecari/actions/runs/49474627087)（iOS arm64 とシミュレーター、Android arm64-v8a）も成功しています（コミット `e0179eb`）。[docs/CI_SETUP.md](docs/CI_SETUP.md) を見てください。
+GitHub ホストのランナーで、現在の固定コミット **`b481dc9`** で成功したもの（2026-12-15、コミット `ff728ea`）：
+[*Native Build*](https://github.com/ayutaz/uMecari/actions/runs/49530652185)（Linux x86_64 / aarch64、Windows x64、
+macOS arm64 / x86_64 / universal。どれも golden との比較が 391/391。Windows arm64 はコミット `6502d36` での
+[opt-in の実行](https://github.com/ayutaz/uMecari/actions/runs/49529555942) で、golden は 359/359）、
+[*.NET Tests*](https://github.com/ayutaz/uMecari/actions/runs/49530651869)（Linux x86_64 で実ネイティブライブラリを使うジョブを含む）、
+[*Unity Compile*](https://github.com/ayutaz/uMecari/actions/runs/49530651853)（ライセンス不要）、
+[*Compatibility*](https://github.com/ayutaz/uMecari/actions/runs/49530652146)（Linux x86_64 でライブラリと公式 CLI を比較。4 モデルすべてで
+411/411、違いは 0）、
+[*Native WebGL*](https://github.com/ayutaz/uMecari/actions/runs/49530809245)（emsdk 3.1.38 と 4.0.19 のアーカイブ、node での smoke テスト）、
+[*Native Mobile*](https://github.com/ayutaz/uMecari/actions/runs/49530804362)（iOS arm64 とシミュレータ。シミュレータでの smoke テスト付き。
+Android arm64-v8a は静的な検査）。[docs/CI_SETUP.md](docs/CI_SETUP.md) を見てください。
+ひとつ前の固定コミット `09bec65` では、Windows x64 の検証に golden との比較を足した
+[実行 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549) で、上に書いた引数の評価順のバグ（354/359）が見つかりました。
+`b481dc9` で修正されています。
 
 ## 動作要件
 
@@ -462,7 +512,7 @@ uMecari はモデルを同梱しません。公式リリース
         │
         ▼
  mecari_capi（libmecari_capi.dylib / .so / mecari_capi.dll。iOS と WebGL は静的な .a）
-   = pymecari の C ABI 実装を、native/upstream/PYMECARI のコミット（09bec65）でビルドしたもの
+   = pymecari の C ABI 実装を、native/upstream/PYMECARI のコミット（b481dc9）でビルドしたもの
         │
         ▼
  公式 Mecari C++ 本体（google/mecari 8c688b8。pymecari 側で固定）：
@@ -480,7 +530,7 @@ uMecari はモデルを同梱しません。公式リリース
   uMecari は pymecari の C ABI 実装を固定コミット（`native/upstream/PYMECARI`）からビルドして使うので、
   バイナリ・C ABI v1（`native/include/mecari_capi/mecari_capi.h` は pymecari のヘッダの写しです）・テスト用コーパスが共通です。
   ネイティブ層を変えるときは、先に pymecari を直します。pymecari にまだ入っていないプラットフォーム向けのパッチ
-  （Android、WebGL）はこのリポジトリに置き、pymecari への提案として [docs/design/UPSTREAM_PROPOSALS.md](docs/design/UPSTREAM_PROPOSALS.md) に一覧しています。
+  （現在は WebGL のみ。Android 向けは pymecari `b481dc9` に取り込まれました）はこのリポジトリに置き、pymecari への提案として [docs/design/UPSTREAM_PROPOSALS.md](docs/design/UPSTREAM_PROPOSALS.md) に一覧しています。
 - **[uPiper](https://github.com/ayutaz/uPiper)**：piper / piper-plus をもとにした Unity 向け音声合成です。
   uMecari は、その日本語の発音と韻律記号を提供できます（🚧）。
 - **[google/mecari](https://github.com/google/mecari)**：上流のプロジェクトです。モデルや解析の品質に関する問題は上流へ、

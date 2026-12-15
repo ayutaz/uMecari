@@ -62,8 +62,9 @@ match the C# package (for example an old copy elsewhere on the search path, or a
 from another commit). Reinstall the binaries that belong to the package version. Check the
 `build_info` in Native Status: `abi_version`, `pymecari_native_version`, `upstream_commit`
 (the library is built from pymecari's native layer; compare with `native/upstream/PYMECARI` and the
-`build_info.json` next to the binary). `pymecari_native_version` currently reads `0.0.0+unknown` for
-every build (a pymecari limitation); identify the build by `upstream_commit` and the
+`build_info.json` next to the binary). Since pin `b481dc9`, `pymecari_native_version` carries a
+version with the pymecari commit (for example `0.1.dev1+gb481dc9`); libraries built from the previous
+pin `09bec65` read `0.0.0+unknown`. In that case identify the build by `upstream_commit` and the
 `pymecari_commit` in `build_info.json` instead.
 
 ### `BadImageFormatException` ("wrong architecture or format for this process")
@@ -71,10 +72,11 @@ every build (a pymecari limitation); identify the build by `upstream_commit` and
 The library's CPU architecture does not match the process: for example an arm64 dylib in an
 Intel (or Rosetta) Editor, or an x64 DLL in an ARM64 Windows Editor. Use the binary for the
 Editor's architecture. A universal (arm64 + x86_64) macOS dylib built with `lipo` works for both
-(✅ built locally on macOS 26.2 / Apple M4 Max: 10,631,352 B; the x86_64 slice passed its smoke test
-under Rosetta; [BUILDING.md](BUILDING.md#6-install-into-the-upm-package)). Release packages are meant to
-contain it; the CI job that produces it (`macos-universal` in `native-build.yml`) passed on pin
-`09bec65` ([run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974), 10,599,928 B), but no release has been built yet (🚧).
+(✅ built locally on macOS 26.2 / Apple M4 Max from pin `b481dc9`: 10,631,656 B; output of all 4 models ×
+391 sentences byte-identical to `tests/golden/` for the arm64 slice and for x86_64 under Rosetta;
+[BUILDING.md](BUILDING.md#6-install-into-the-upm-package)). Release packages are meant to contain it; the CI job
+that produces it (`macos-universal` in `native-build.yml`) passed on `b481dc9` ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185),
+10,600,232 B, golden 391/391 on the arm64 slice), but no release has been built yet (🚧).
 
 ### macOS: "cannot be opened because the developer cannot be verified" / Gatekeeper
 
@@ -96,17 +98,24 @@ Linux binaries are built in a `manylinux_2_28` container, so they should run on 
 newer** (RHEL/Alma/Rocky 8+, Debian 10+, Ubuntu 18.10+). `scripts/smoke_native.sh` prints the
 highest `GLIBC_` / `GLIBCXX_` versions the library needs. Measured once locally: `linux-aarch64`, built in
 the `manylinux_2_28_aarch64` container (Docker on an Apple silicon Mac, static libstdc++, previous pin
-`e574794`), needs at most `GLIBC_2.27`, `GLIBCXX_3.4.21`, `CXXABI_1.3.11`. On the current pin `09bec65`
+`e574794`), needs at most `GLIBC_2.27`, `GLIBCXX_3.4.21`, `CXXABI_1.3.11`. On the previous pin `09bec65`
 the CI-built libraries (GitHub Actions Native Build, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)) need at most `GLIBC_2.27` and
-`GLIBCXX_3.4.21` for both `linux-x86_64` and `linux-aarch64`. No Unity Editor or player has been run on
-Linux yet.
+`GLIBCXX_3.4.21` for both `linux-x86_64` and `linux-aarch64`. ✅ On the current pin `b481dc9` the CI-built
+libraries ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185), manylinux_2_28) need the same: at most `GLIBC_2.27` and
+`GLIBCXX_3.4.21` for both `linux-x86_64` (5,818,824 B) and `linux-aarch64` (5,991,768 B). No Unity Editor or
+player has been run on Linux yet (🚧).
+<!-- TODO(verify): Unity Editor / player on Linux with the CI-built library -->
 
 ### Windows: the DLL is present but does not load
 
 Make sure the DLL is x64 (or ARM64 for an ARM64 Editor/player) and that no other
-`mecari_capi.dll` is found first on `PATH`. No Windows build has been made or run yet (the CI build is
-pending), so whether the Visual C++ runtime must be installed separately has not been checked.
-<!-- TODO(verify): Windows dependencies of mecari_capi.dll (dumpbin /dependents) and whether the VC++ runtime is required -->
+`mecari_capi.dll` is found first on `PATH`. The Windows DLLs have only been built and tested by GitHub
+Actions: on the current pin `b481dc9` windows-x64 (clang-cl 22.1.3, static CRT) passed the export,
+dependency, smoke and golden checks ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)), windows-arm64 likewise
+([run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)); on the previous pin `09bec65`
+`dumpbin /dependents` listed only `KERNEL32`, `ADVAPI32` (x64) and `dbghelp`. No Unity Editor or player has run on
+Windows yet, so whether anything else must be installed has not been checked on a real Windows machine.
+<!-- TODO(verify): Unity Editor / player on Windows; whether the VC++ runtime is required on a clean machine -->
 
 ### Editor crash or leak after script recompilation / leaving Play Mode
 
@@ -238,7 +247,8 @@ issue. IL2CPP status (🚧 overall): verified locally with Unity 6000.3.19f1 in 
 player (iPhone 17 Pro, iOS 26.0, arm64) and an **Android** player on an arm64 emulator (API 36), both
 with real native inference ([MOBILE.md](MOBILE.md#6-unity-player-smoke-test-il2cpp)), and with Unity
 6000.0.87f1 and 6000.3.19f1 in **WebGL** players run in headless Chrome 159 on macOS
-([WEBGL.md](WEBGL.md) §6). On Unity 6000.0.87f1 no IL2CPP player other than WebGL has been run. Standalone IL2CPP
+([WEBGL.md](WEBGL.md) §6); these players ran with libraries built from earlier pins (WebGL `09bec65`, iOS /
+Android `e574794`) and have not been re-run on `b481dc9` yet. On Unity 6000.0.87f1 no IL2CPP player other than WebGL has been run. Standalone IL2CPP
 players (macOS, Windows, Linux) have not been run (the Mac IL2CPP module is not installed), and
 `unity-il2cpp.yml` has not run on CI (the Unity license secrets are not configured).
 <!-- TODO(verify): standalone IL2CPP player results (macOS/Windows/Linux) and the managed stripping level tested -->
@@ -247,7 +257,9 @@ players (macOS, Windows, Linux) have not been run (the Mac IL2CPP module is not 
 
 🚧 Verified in the iOS Simulator only: the native static library / XCFramework passes its smoke test,
 and a Unity 6000.3.19f1 IL2CPP player ran real inference in the Simulator (iPhone 17 Pro, iOS 26.0,
-arm64). No device run yet ([MOBILE.md](MOBILE.md)). iOS links the library statically (`__Internal`).
+arm64; library from the earlier pin `e574794`). On `b481dc9` the GitHub Actions Native Mobile run built the
+device and simulator libraries and passed `capi_smoke` in the iOS Simulator with the real model ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362));
+the Unity player has not been re-run on `b481dc9`. No device run yet ([MOBILE.md](MOBILE.md)). iOS links the library statically (`__Internal`).
 
 ### iOS Simulator: undefined `_mecari_*` symbols, `EntryPointNotFoundException` or `DllNotFoundException`
 
@@ -267,8 +279,10 @@ StreamingAssets.
 
 🚧 Verified on an emulator only: `libmecari_capi.so` (arm64-v8a, API 24, 16 KB-aligned) passes its smoke
 test, and a Unity 6000.3.19f1 IL2CPP player (minSdk 25, targetSdk 36) ran real inference on an arm64
-emulator (API 36, 4 KB pages). No physical-device run and no 16 KB-page device/image yet
-([MOBILE.md](MOBILE.md)). For models in StreamingAssets see
+emulator (API 36, 4 KB pages) — the player with the library from the earlier pin `e574794`. On `b481dc9` the
+GitHub Actions Native Mobile run built the `.so` without the former `0200` staging patch and passed the ELF /
+16 KB `LOAD` alignment checks ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362); static checks only); emulator and player not re-run. No
+physical-device run and no 16 KB-page device/image yet ([MOBILE.md](MOBILE.md)). For models in StreamingAssets see
 [the section above](#android-model-in-streamingassets-is-not-found).
 
 ### Android: `UnauthorizedAccessException` when loading a model pushed with `adb`
@@ -297,6 +311,7 @@ player use the `unity` extra of the default activity `com.unity3d.player.UnityPl
 | `は` is read as `は` instead of `わ`, no long vowels | You use a `readings` model (furigana style). Use `prons` / `prons_pitch` for TTS-style pronunciations. |
 | A special token such as `sil-m` for `。` | Special pronunciations (`IsSpecial == true`) are skipped by `Pronunciation`; filter them when you iterate `PronParts`. |
 | Pitch pattern differs from recorded speech | Mecari predicts **lexical** (Tokyo-dialect) pitch accent, not acoustic F0 / intonation. |
+| Windows only: some sentences get wrong readings or lose pauses that other platforms produce (for example `今朝の気温は-5度まで下がった。` gives `のごど` instead of `まいなすごど`) | Windows DLLs built from the previous pin `09bec65` decode some secondary dictionary entries from the wrong offset (an argument evaluation-order bug in `subako_nlp` that shows up only with clang-cl's MSVC ABI; GitHub Actions [run 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549): 354/359 sentences identical to the golden data). Other platforms are not affected. Rebuild the DLL from the current pin `b481dc9`, which contains pymecari's fix, and check `pymecari_commit` in `build_info.json`. ✅ Fixed on `b481dc9`: windows-x64 391/391 identical to the golden data ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)), windows-arm64 359/359 ([run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942), corpus of that commit). |
 
 ---
 

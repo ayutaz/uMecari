@@ -287,22 +287,28 @@ been run as part of verification. uPiper Integration was not part of that check.
 
 ## Platforms
 
-Legend: ✅ Verified · 🚧 In progress · ❌ Not supported · ⏳ Planned. Verified results were measured locally on
-2026-12-15 on macOS 26.2 (Apple M4 Max) with the library built from pymecari `09bec65`
-(google/mecari `8c688b8`) and Unity 6000.3.19f1, unless stated otherwise. Unity 6000.0.87f1 was run on the same
-machine: compile 0 errors / 0 warnings, EditMode 4/4, PlayMode 34/34 (real native inference), macOS Mono player
-and WebGL player as noted below.
+Legend: ✅ Verified · 🚧 In progress · ❌ Not supported · ⏳ Planned. The current native pin is pymecari `b481dc9`
+(google/mecari `8c688b8`; C ABI unchanged). Results were measured on 2026-12-15, locally on macOS 26.2 (Apple M4 Max)
+or on GitHub Actions (GitHub-hosted runners) where a run is linked. On `b481dc9`: macOS arm64 / x86_64 (Rosetta) /
+universal builds with output byte-identical to the golden data (4 models × 391 sentences), the `UMecari.Core` .NET
+tests (2,139 passed, 2 skipped, 0 failed), the em3 WebGL archive + node smoke, the Unity 6000.0.87f1 and 6000.3.19f1
+Editor tests (EditMode 4/4, PlayMode 34/34 incl. real native inference, 0 skipped), and on GitHub Actions the native
+builds of every platform ([Native Build run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185):
+12 exports, real-model smoke, golden 391/391), the official-CLI comparison, Native Mobile and Native WebGL. The
+**players** (Mono, IL2CPP, WebGL) were run with the library built from the previous pin `09bec65` and have not been
+re-run on `b481dc9`.
+<!-- TODO(verify): re-run the players (macOS Mono, iOS Simulator / Android emulator IL2CPP, WebGL in headless Chrome) on b481dc9. -->
 
 | Platform | Native backend | Verification status |
 |---|---|---|
-| macOS Apple silicon | `libmecari_capi.dylib` (universal) | ✅ Native build + smoke; Unity Editor (Mono) on 6000.0.87f1 and 6000.3.19f1: EditMode 4/4, PlayMode 34/34 incl. real native inference; standalone player (Mono) smoke with real inference on both versions. 🚧 macOS IL2CPP player not run |
-| macOS Intel | `libmecari_capi.dylib` (universal) | ✅ Native build + smoke under Rosetta; Unity 6000.0.87f1 universal Mono player smoke with real inference as x86_64 under Rosetta. 🚧 Unity Editor not run as x86_64; no Intel Mac run |
-| Windows x64 / arm64 | `mecari_capi.dll` | ✅ Native build + real-model smoke (Python ctypes) on GitHub Actions, pin `09bec65` (x64: clang-cl, static CRT, [run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980); arm64: opt-in, [run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)). 🚧 Unity Editor and players not run |
-| Linux x86_64 | `libmecari_capi.so` | ✅ Native build (`manylinux_2_28`, GLIBC ≤ 2.27) + real-model smoke + `UMecari.Core` .NET tests against it on GitHub Actions, pin `09bec65` ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), [.NET Tests](https://github.com/ayutaz/uMecari/actions/runs/49497091090)). 🚧 Unity Editor and players not run |
-| Linux aarch64 | `libmecari_capi.so` | ✅ Native build + real-model smoke on GitHub Actions, pin `09bec65` ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980)); earlier local Docker build (previous pin `e574794`) + comparison with the official CLI. ⏳ Unity not run |
-| Android arm64-v8a | `libmecari_capi.so` | ✅ Native build + emulator smoke; **IL2CPP** player ✅ on an arm64 emulator (API 36, 4 KB pages). 🚧 No physical device, no 16 KB-page device ([MOBILE.md](https://github.com/ayutaz/uMecari/blob/main/docs/MOBILE.md)) |
-| iOS | static library / xcframework (`__Internal`); simulator library needs PluginImporter CPU `ARM64Simulator` | ✅ Native build + Simulator smoke; **IL2CPP** player ✅ in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64). 🚧 No device run ([MOBILE.md](https://github.com/ayutaz/uMecari/blob/main/docs/MOBILE.md)) |
-| WebGL | `MecariWebGLBackend` + static wasm archive | ✅ Archive built (upstream emsdk 3.1.38 and 4.0.19), node smoke byte-identical to native (16/16); Unity WebGL player (IL2CPP, no threads) built with 6000.0.87f1 and 6000.3.19f1 and run in headless Chrome 159 on macOS from a local server: real inference, model from StreamingAssets, output identical to the golden data. 🚧 Other browsers, real devices, model download on WebGL, Unity 6000.5 (Emscripten 4) ([WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)) |
+| macOS Apple silicon | `libmecari_capi.dylib` (universal) | ✅ Native build + smoke (`b481dc9`, local and GitHub Actions: output byte-identical to the golden data); Unity Editor (Mono) on 6000.0.87f1 and 6000.3.19f1: EditMode 4/4, PlayMode 34/34 incl. real native inference (`b481dc9`); standalone player (Mono) smoke with real inference on both versions (`09bec65`). 🚧 macOS IL2CPP player not run |
+| macOS Intel | `libmecari_capi.dylib` (universal) | ✅ Native build, output byte-identical to the golden data (`b481dc9`: locally under Rosetta, and on GitHub Actions); Unity 6000.0.87f1 universal Mono player smoke with real inference as x86_64 under Rosetta (`09bec65`). 🚧 Unity Editor not run as x86_64; no Intel Mac run |
+| Windows x64 / arm64 | `mecari_capi.dll` | ✅ Native build + real-model smoke (Python ctypes) + golden data on GitHub Actions on `b481dc9` (x64: clang-cl 22.1.3, static CRT, golden 391/391, [run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185); arm64: opt-in, golden 359/359 — the corpus size at that commit —, [run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)). The previous pin `09bec65` decoded some dictionary entries wrongly with clang-cl (354/359 in [run 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549)); fixed in `b481dc9`. 🚧 Unity Editor and players not run |
+| Linux x86_64 | `libmecari_capi.so` | ✅ Native build (`manylinux_2_28`, GLIBC ≤ 2.27, exactly 12 exports) + real-model smoke + golden 391/391 + `UMecari.Core` .NET tests against it + comparison with the official CLI (411/411, 4 models) on GitHub Actions, `b481dc9` ([Native Build](https://github.com/ayutaz/uMecari/actions/runs/49530652185), [.NET Tests](https://github.com/ayutaz/uMecari/actions/runs/49530651869), [Compatibility](https://github.com/ayutaz/uMecari/actions/runs/49530652146)). 🚧 Unity Editor and players not run |
+| Linux aarch64 | `libmecari_capi.so` | ✅ Native build (exactly 12 exports) + real-model smoke + golden 391/391 on GitHub Actions, `b481dc9` ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)); earlier local Docker build (pin `e574794`) + comparison with the official CLI. ⏳ Unity not run |
+| Android arm64-v8a | `libmecari_capi.so` | ✅ Native build + emulator smoke (earlier pins, local); `b481dc9` built on GitHub Actions with static ELF / 16 KB-alignment checks only ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)); **IL2CPP** player ✅ on an arm64 emulator (API 36, 4 KB pages; `09bec65`). 🚧 No physical device, no 16 KB-page device ([MOBILE.md](https://github.com/ayutaz/uMecari/blob/main/docs/MOBILE.md)) |
+| iOS | static library / xcframework (`__Internal`); simulator library needs PluginImporter CPU `ARM64Simulator` | ✅ Native build + Simulator smoke (earlier pins, local; `b481dc9` on GitHub Actions, [run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)); **IL2CPP** player ✅ in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64; `09bec65`). 🚧 No device run ([MOBILE.md](https://github.com/ayutaz/uMecari/blob/main/docs/MOBILE.md)) |
+| WebGL | `MecariWebGLBackend` + static wasm archive | ✅ Archive built (upstream emsdk 3.1.38 and 4.0.19), node output byte-identical to native (16/16, `09bec65`); on `b481dc9` the 3.1.38 archive was rebuilt locally and both archives on GitHub Actions ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)), node smoke OK; Unity WebGL player (IL2CPP, no threads) built with 6000.0.87f1 and 6000.3.19f1 and run in headless Chrome 159 on macOS from a local server (`09bec65`): real inference, model from StreamingAssets, output identical to the golden data. 🚧 Other browsers, real devices, model download on WebGL, Unity 6000.5 (Emscripten 4) ([WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)) |
 
 IL2CPP overall is 🚧: it is verified only in the iOS Simulator, on an Android arm64 emulator and in WebGL players
 in headless Chrome. On Linux and Windows only the native library has run (GitHub Actions); no Unity Editor or
@@ -412,6 +418,6 @@ Shipping the models in your app means redistributing them: follow the model lice
   license of the models, and include the required notices when you redistribute the models
   with your application.
 - The native library (`mecari_capi`, C ABI v1) is built from the pymecari project (Apache-2.0) at the commit
-  pinned in `native/upstream/PYMECARI` (`09bec65`); uMecari does not re-implement inference.
+  pinned in `native/upstream/PYMECARI` (`b481dc9`); uMecari does not re-implement inference.
 - Third-party components linked into the native library (e.g. Abseil) are distributed under
   their own licenses; see the notices shipped with the native binaries.
