@@ -4,6 +4,8 @@
 # builds stage all platforms and publish them (see docs/DISTRIBUTION.md).
 # Usage: scripts/install_native.sh <platform-label> <dir-with-library>
 #   labels: macos-arm64 | macos-x86_64 | macos-universal | linux-x86_64 | windows-x64 | android-arm64
+#           ios-arm64 (device, CPU ARM64) | ios-simulator-arm64 (CPU ARM64Simulator; Unity 6000.3 drops a
+#           CPU: ARM64 plugin from Simulator SDK builds without an error)
 set -euo pipefail
 label="$1"; dir="$2"
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,6 +16,8 @@ case "$label" in
   linux-x86_64) rel="Linux/x86_64"; f=libmecari_capi.so ;;
   windows-x64) rel="Windows/x86_64"; f=mecari_capi.dll ;;
   android-arm64) rel="Android/arm64-v8a"; f=libmecari_capi.so ;;
+  ios-arm64) rel="iOS"; f=libmecari_capi.a ;;
+  ios-simulator-arm64) rel="iOS/Simulator"; f=libmecari_capi.a ;;
   *) echo "unknown label $label" >&2; exit 2 ;;
 esac
 mkdir -p "$plug/$rel"
