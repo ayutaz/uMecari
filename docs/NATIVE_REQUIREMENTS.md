@@ -38,7 +38,7 @@ Legend: **Done** = present in pymecari at `09bec65`; **Partial**; **Missing**; *
 | 11 | Language-neutral release archives + `SHA256SUMS.txt` (§1) | **Missing**: `release.yml` publishes wheels (+ `SHA256SUMS.txt` for them) only |
 | 12 | iOS static xcframework | **Missing** in pymecari; uMecari overlay `native/mobile/` |
 | 13 | Android arm64-v8a `.so`, 16 KB pages | **Missing** in pymecari; uMecari overlay `native/mobile/` + staged Bionic patch |
-| 14 | WebGL (wasm) build of the C ABI | **Missing** in pymecari; uMecari builds a static wasm32 archive itself (`native/webgl/`, Emscripten 3.1.38 and 4.0.19, staged clang < 18 patch; see [WEBGL.md](WEBGL.md)) |
+| 14 | WebGL (wasm) build of the C ABI | **Missing** in pymecari; uMecari builds a static wasm32 archive itself (`native/webgl/`, Emscripten 3.1.38 and 4.0.19, staged clang < 18 patch, `-DUCaseMap=UMecariUCaseMap` to avoid a clash with Unity's ICU; the 3.1.38 archive runs in Unity 6000.0.87f1 / 6000.3.19f1 WebGL players in headless Chrome; see [WEBGL.md](WEBGL.md)) |
 | 15 | `pymecari_native_version` filled in `mecari_build_info` | **Missing**: `native/src/build_info.h` defaults to `0.0.0+unknown`, which is what uMecari's builds report |
 | 16 | Capability flags in `info_json` | **Missing** |
 | 17 | Golden JSON for the 359-sentence corpus as a release asset | **Missing** |
@@ -73,7 +73,7 @@ The wheels already contain these libraries, but uMecari must not depend on unpac
    - no embind.
 
    Files: `mecari_capi.wasm` and `mecari_capi.js`. uMecari loads it next to Unity's wasm and bridges to it from a `.jslib`.
-2. *(Experimental)* A **static archive** `libmecari_capi.a` built with **Emscripten 3.1.38**, the version Unity 6000.0–6000.3 uses, compiled with `-fno-exceptions` and single-threaded. Only if it builds without invasive patches.
+2. *(Experimental)* A **static archive** `libmecari_capi.a` built with **Emscripten 3.1.38**, compiled with `-fno-exceptions` and single-threaded. Only if it builds without invasive patches. (Unity 6000.0.87f1 and 6000.3.19f1 actually bundle Emscripten 3.1.39-git, upstream `a2ee372` with a clang 17 Unity fork; an archive built with upstream 3.1.38 links and runs with both.)
 
 **R1.3** Publish **`SHA256SUMS.txt`** covering every native archive, in the same format as the upstream model release (`<sha256>  <file>`). `release.yml` currently writes it for wheels only. Extending `scripts/ci/check_dist.py --write-sha256sums` to the native archives would be enough.
 

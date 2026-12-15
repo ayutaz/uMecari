@@ -148,10 +148,13 @@ through `MecariModelManager.SetPlatformDefault(...)`. It also calls `MecariRunti
 - **WebGL.** `persistentDataPath` is an IDBFS mount. Writes persist only after the in-memory FS is
   synced to IndexedDB, and browser storage quotas apply. This layer **does not yet support
   downloading 25 MB models in the browser**, and GitHub release assets are redirected to a host whose
-  CORS headers you do not control. Ship the bytes with the build or from your own CORS-enabled host,
-  and use `MecariAnalyzer.CreateFromBytes` (§3). The WebGL backend (`MecariWebGLBackend`, static archive
-  linked into the player) exists but has not been run in a Unity WebGL build or a browser yet (🚧);
-  see [WEBGL.md](WEBGL.md).
+  CORS headers you do not control. **Recommended:** ship the model in `StreamingAssets`
+  (`Assets/StreamingAssets/uMecari/…`) and load it with `MecariUnityAnalyzer.CreateFromStreamingAssetsAsync`
+  (see [StreamingAssets](#streamingassets-unity)), or serve the bytes from your own CORS-enabled host and
+  use `MecariAnalyzer.CreateFromBytes` (§3). ✅ The StreamingAssets path ran with the real `prons_pitch`
+  model in Unity 6000.3.19f1 and 6000.0.87f1 WebGL players in headless Chrome 159 on macOS (local server,
+  2026-12-15). 🚧 Downloading a model on WebGL (`CreateAsync` / `MecariModelManager`) has not been
+  verified. See [WEBGL.md](WEBGL.md).
 
 ### `Default`, `SetPlatformDefault` and custom managers
 
@@ -417,9 +420,9 @@ catch (MecariDownloadException ex) when (ex.HttpStatusCode == 404)
 - **No network or file I/O at type initialisation or construction.** Nothing is fetched until you
   call `EnsureModelAsync` / `DownloadAsync` / `CreateAsync`.
 - **Unity WebGL.** In-browser download of the models is not supported by this layer yet, because of
-  CORS on GitHub release assets, IDBFS sync and storage quotas. Ship the bytes and use
-  `CreateFromBytes`. The WebGL backend exists but is 🚧 (no Unity WebGL build or browser run yet;
-  [WEBGL.md](WEBGL.md)).
+  CORS on GitHub release assets, IDBFS sync and storage quotas (🚧 not verified on WebGL). Ship the
+  model in StreamingAssets (`CreateFromStreamingAssetsAsync`, ✅ verified in headless Chrome on Unity
+  6000.0.87f1 / 6000.3.19f1) or ship the bytes and use `CreateFromBytes` ([WEBGL.md](WEBGL.md)).
 - **HTTP range resume** is implemented only in `HttpClientModelDownloader`. Other downloaders, including
   `UnityWebRequestModelDownloader`, restart an interrupted download from zero. Time while a Unity
   app is suspended does not count toward the stall timeout (§4), so backgrounding alone does not

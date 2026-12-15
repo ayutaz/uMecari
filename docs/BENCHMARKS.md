@@ -194,7 +194,11 @@ Notes on the external runners:
 - **Only macOS arm64 was measured here.** No Linux, Windows, Android, iOS or WebGL numbers exist
   yet: `benchmark.yml` has not produced a successful CI run, and device runs have not been done. The
   timings in [MOBILE.md](MOBILE.md) and [WEBGL.md](WEBGL.md) come from smoke tests in a simulator,
-  an emulator or node, not from this benchmark, and are not device numbers.
+  an emulator, node or a single page load in headless Chrome, not from this benchmark, and are not
+  device numbers. For example, a Unity WebGL player in headless Chrome 159 (SwiftShader, local server,
+  macOS 26.2, Apple M4 Max) created the `prons_pitch` analyzer from bytes in about 1.0 s and analyzed
+  one sentence in about 10 ms (Unity 6000.3.19f1; 11.7 / 10.7 ms in two runs with Unity 6000.0.87f1).
+  These are single-run page measurements, not benchmarks.
 - **Library version.** The run used the library built from the previous pin (`e574794`). It was not
   repeated with the library built from the current pin (`09bec65`).
   <!-- TODO(verify): rerun on the current pin if the native sources change. -->

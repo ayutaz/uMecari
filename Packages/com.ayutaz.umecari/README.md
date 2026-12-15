@@ -7,14 +7,15 @@ uMecari runs the official Mecari C++ core through a native plugin (C ABI `mecari
 you Japanese readings (furigana), pronunciations and lexical pitch accent as C# objects.
 The native plugin is built from [pymecari](https://github.com/ayutaz/pymecari)'s native layer;
 uMecari does not re-implement inference (native source: pymecari `09bec65`, google/mecari `8c688b8`).
-CPU only, no Sentis dependency. Unity 6000.0 or later (only 6000.3.19f1 has been run so far;
-6000.0.x is not tested yet). <!-- TODO(verify): Unity 6000.0.x test results. -->
+CPU only, no Sentis dependency. Unity 6000.0 or later (tested on 6000.0.87f1 and 6000.3.19f1, macOS).
 
-> Pre-release (`0.1.0-preview.1`), nothing published yet. Verified so far (Unity 6000.3.19f1, real native
-> inference): macOS arm64 Editor and standalone player (Mono), and IL2CPP players in the iOS Simulator and
-> on an Android arm64 emulator. Still 🚧: Windows and Linux x86_64 (not built yet), desktop IL2CPP,
-> physical devices, Unity WebGL builds, Unity 6000.0.x — see the status table in the
-> [repository README](https://github.com/ayutaz/uMecari#status).
+> Pre-release (`0.1.0-preview.1`), nothing published yet. Verified so far (real inference): macOS arm64
+> Editor and standalone player (Mono) on Unity 6000.0.87f1 and 6000.3.19f1 (the 6000.0.87f1 universal player
+> also on x86_64 under Rosetta); IL2CPP players in the iOS Simulator and on an Android arm64 emulator
+> (6000.3.19f1); Unity WebGL players in headless Chrome 159 on macOS (6000.0.87f1 and 6000.3.19f1, model from
+> StreamingAssets). Still 🚧: Windows and Linux x86_64 (not built yet), desktop IL2CPP, physical devices,
+> WebGL in other browsers / on devices and model download on WebGL, non-WebGL IL2CPP and mobile on 6000.0 — see the
+> status table in the [repository README](https://github.com/ayutaz/uMecari#status).
 
 ## Quick start
 

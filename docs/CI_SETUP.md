@@ -15,7 +15,7 @@ they need, and how to run them from the `gh` CLI.
 | Unity Build | `unity-build.yml` | push/PR, manual | StandaloneLinux64 + headless run | yes |
 | Unity IL2CPP | `unity-il2cpp.yml` | push/PR (Unity, native), manual | Linux IL2CPP + headless run | yes |
 | Compatibility | `compatibility.yml` | push/PR (native, scripts, golden), weekly (Mon 04:17 UTC), manual | yes (one job, see below) | no |
-| WebGL | `webgl.yml` | push/PR (Unity), manual | build + Playwright (no deploy) | yes |
+| WebGL | `webgl.yml` | push/PR (Unity, `native/webgl`, pin), manual | `native-webgl.yml` (em 3.1.38) → `install_webgl.sh` → model in StreamingAssets → build → Playwright smoke that fails unless `backend` is `webgl` and `isRealInference` is true (no deploy) | yes |
 | Benchmark | `benchmark.yml` | weekly (Mon 03:17 UTC), manual | no | no |
 | Release | `release.yml` | tag `v*.*.*`, manual | no | optional (install test; skipped without it) |
 | Unity License Check | `unity-license-check.yml` | `workflow_call` only | (used by the Unity workflows) | - |
@@ -43,8 +43,9 @@ because it lives under `native/`.
 | Release | ⏳ never run; nothing has been published (no release, no `v*` tag, no `upm` branch). See [DISTRIBUTION.md](DISTRIBUTION.md). |
 
 The rest of this page describes what the workflows are designed to do, not measured results.
-Unity tests and players were run locally, not on CI (Unity 6000.3.19f1 on macOS arm64; see
-[ROADMAP.md](ROADMAP.md)); the CI Unity versions `6000.0.87f1` / `6000.3.30f1` have not run yet.
+Unity tests and players were run locally, not on CI (Unity 6000.3.19f1 and 6000.0.87f1 on macOS arm64,
+including WebGL players in a local headless Chrome; see [ROADMAP.md](ROADMAP.md) and [WEBGL.md](WEBGL.md)).
+No Unity workflow has run on GitHub with the CI Unity versions `6000.0.87f1` / `6000.3.30f1` yet.
 
 ### What "ran" means
 

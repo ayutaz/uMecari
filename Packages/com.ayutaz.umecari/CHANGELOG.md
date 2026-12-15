@@ -32,16 +32,34 @@ native layer from pymecari `09bec65` (pinned in `native/upstream/PYMECARI`, goog
 - Native plugin `mecari_capi` (C ABI v1), built from pymecari's native layer — the same library as pymecari's wheels.
   uMecari does not re-implement inference.
 - `UMecari.Unity.WebGL.MecariWebGLBackend`: WebGL backend over the same C ABI, linked as a static wasm archive
-  and registered automatically in WebGL players (preview; not yet built or run in a Unity WebGL player).
+  and registered automatically in WebGL players (preview). Built and run with real inference in Unity 6000.0.87f1
+  and 6000.3.19f1 WebGL players in headless Chrome 159 on macOS (see `docs/WEBGL.md` in the repository).
+- `MecariWebGLPluginSelector` (Editor): includes only the WebGL archive that matches the editor's Emscripten line
+  (`libmecari_capi_webgl_em3.a` before Unity 6000.5, `_em4.a` from 6000.5). PluginImporter define constraints are
+  ignored for static libraries, and a build with both archives failed in `emar`.
+
+### Fixed
+
+- WebGL players: awaits in the Unity layer resume on the captured `UnitySynchronizationContext`
+  (`MecariMainThread.ContinueOnCapturedContext`, `true` only in WebGL players). With `ConfigureAwait(false)` the
+  continuation went to the ThreadPool, which never runs on WebGL, and `CreateFromStreamingAssetsAsync` hung after
+  fetching the model.
 
 ### Known limitations
 
-- Verified (locally, 2026-12-15, Unity 6000.3.19f1, real native inference): macOS arm64 Editor (Mono; EditMode 4/4,
-  PlayMode 34/34) and a macOS standalone player (Mono); IL2CPP players in the iOS Simulator (iOS 26.0, arm64) and on
-  an Android arm64 emulator (API 36, 4 KB pages). The five code samples compile (not run).
+- Verified (locally, 2026-12-15, macOS 26.2, Apple M4 Max, real inference):
+  - Unity 6000.3.19f1: macOS arm64 Editor (Mono; EditMode 4/4, PlayMode 34/34) and a macOS standalone player
+    (Mono); IL2CPP players in the iOS Simulator (iOS 26.0, arm64) and on an Android arm64 emulator (API 36,
+    4 KB pages); a WebGL player in headless Chrome 159. The five code samples compile (not run).
+  - Unity 6000.0.87f1: macOS arm64 Editor (Mono; 0 compile errors / warnings, EditMode 4/4, PlayMode 34/34);
+    macOS standalone Mono player on arm64 and on x86_64 under Rosetta; a WebGL player in headless Chrome 159.
+    The five code samples compile (not run).
+- WebGL: ship the model in StreamingAssets and load it with `MecariUnityAnalyzer.CreateFromStreamingAssetsAsync`
+  (the verified path). Model download through `MecariModelManager` has not been run in a browser.
 - `MecariToken.SemioticType` is filled when Mecari reports a semiotic class (e.g. `INTEGER`), otherwise `null`.
-- Not verified yet: Windows and Linux x86_64 (native libraries not built yet), standalone IL2CPP, Unity 6000.0.x,
-  a Unity WebGL player build, physical iOS / Android devices, 16 KB-page Android devices.
+- Not verified yet: Windows and Linux x86_64 (native libraries not built yet), standalone IL2CPP, IL2CPP players
+  other than WebGL on Unity 6000.0.x, physical iOS / Android devices, 16 KB-page Android devices; for WebGL:
+  browsers other than headless Chrome, real devices, Unity-side compression, Unity 6000.5+ (em4 archive).
   <!-- TODO(verify): update this list with the platforms verified before the release. -->
 
 [Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.1...HEAD

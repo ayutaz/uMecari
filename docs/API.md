@@ -61,9 +61,12 @@ phrases 今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL), 2026-12
 - ✅ macOS standalone player, Mono (OSXPlayer, Apple M4 Max).
 - ✅ iOS IL2CPP player in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64). No physical device run.
 - ✅ Android IL2CPP player, arm64-v8a, on an arm64 emulator (API 36, 4 KB pages). No physical device run.
+- ✅ WebGL player (IL2CPP, no threads), model from StreamingAssets, in headless Chrome 159 on macOS (local
+  server), backend `webgl`. Other browsers and real devices were not run.
 
-Mac standalone IL2CPP, Windows / Linux players and Unity WebGL players were not run (🚧). Details:
-[MOBILE.md](MOBILE.md), [WEBGL.md](WEBGL.md).
+With Unity 6000.0.87f1 the macOS standalone Mono player (OSXUniversal, run on arm64 and on x86_64 under
+Rosetta) and the WebGL player in headless Chrome 159 returned the same output. Mac standalone IL2CPP and
+Windows / Linux players were not run (🚧). Details: [MOBILE.md](MOBILE.md), [WEBGL.md](WEBGL.md).
 
 ---
 
@@ -165,9 +168,14 @@ This applies to `MecariAnalyzer.CreateAsync` (loading step), `CreateFromFileAsyn
 `AnalyzeBatchAsync`, `MecariUnityAnalyzer.CreateFromBytesAsync` and `MecariModelSource.LoadBytesAsync`;
 `MecariModelManager.ComputeFileSha256Async` and the StreamingAssets hash check also hash synchronously
 on WebGL players. Model loading therefore blocks the frame on WebGL.
-🚧 This is code (the inline path is exercised in plain .NET through a test hook); it has not been run in
-a Unity WebGL player.
-<!-- TODO(verify): async APIs inline in a Unity WebGL player build in a browser. -->
+In WebGL players the Unity glue (`MecariStreamingAssets`, `MecariUnityAnalyzer`) resumes its `await`s on
+the captured main-thread context instead of `ConfigureAwait(false)`: a continuation queued to the
+ThreadPool never runs there, which made `CreateFromStreamingAssetsAsync` hang before the fix.
+✅ `MecariUnityAnalyzer.CreateFromStreamingAssetsAsync` followed by analysis ran in Unity 6000.3.19f1 and
+6000.0.87f1 WebGL players in headless Chrome 159 (macOS, local server, 2026-12-15).
+🚧 Paths with real asynchronous work on WebGL (model download through `CreateAsync`, download retries with
+`Task.Delay`) have not been run in a browser.
+<!-- TODO(verify): model download / retry paths in a Unity WebGL player in a browser. -->
 
 ---
 
@@ -645,14 +653,17 @@ pitch accent.
 
 ---
 
-## UMecari.Unity.WebGL 🚧
+## UMecari.Unity.WebGL
 
 Assembly `UMecari.Runtime`. Real inference on Unity WebGL through the same C ABI v1, statically
 linked into the player (`libmecari_capi_webgl.a`). Design, build and status: [WEBGL.md](WEBGL.md).
-🚧 The archive is verified outside Unity (Emscripten 3.1.38 and 4.0.19 builds; node smoke output
-byte-identical to the native library, 16/16 = 4 models × 4 sentences). No Unity WebGL player build and
-no browser run yet (the Unity WebGL module was not installed).
-<!-- TODO(verify): Unity WebGL player build + browser run with MecariWebGLBackend. -->
+The archive is verified outside Unity (Emscripten 3.1.38 and 4.0.19 builds; node smoke output
+byte-identical to the native library, 16/16 = 4 models × 4 sentences).
+✅ Unity WebGL player builds with Unity 6000.3.19f1 and 6000.0.87f1 (3.1.38 archive) ran in headless
+Chrome 159 on macOS (local server, 2026-12-15): backend `webgl`, `IsRealInference == true`, output
+identical to the golden data for the sentence tested.
+🚧 Not run: other browsers, real devices, Unity 6000.5+ (em4 archive), model download on WebGL.
+<!-- TODO(verify): MecariWebGLBackend on other browsers / devices / Unity 6000.5+ (em4). -->
 
 ### MecariWebGLBackend
 
@@ -691,9 +702,9 @@ Assembly `UMecari.Editor`.
 | **Tools > uMecari > Model Manager** | `MecariModelManagerWindow` | Download, verify, delete and locate the official models in the Editor cache (`persistentDataPath/uMecari`); offline-mode toggle. Delete uses `Delete(model, TimeSpan.Zero)` and reports a model in use instead of blocking the main thread. |
 | **Tools > uMecari > Native Status** | (internal `MecariNativeStatus`) | Whether the native backend loads, its ABI version and build info, and which binaries exist under `Runtime/Plugins/<platform>/`. |
 
-The menu items are registered (EditMode `EditorSmokeTests`, Unity 6000.3.19f1, macOS arm64, Mono ✅); the
-windows themselves were not exercised by a test.
-<!-- TODO(verify): Editor windows exercised interactively with the native library (screenshots); Unity 6000.0.x. -->
+The menu items are registered (EditMode `EditorSmokeTests`, Unity 6000.3.19f1 and 6000.0.87f1, macOS arm64,
+Mono ✅); the windows themselves were not exercised by a test.
+<!-- TODO(verify): Editor windows exercised interactively with the native library (screenshots). -->
 
 ---
 

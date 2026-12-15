@@ -15,8 +15,7 @@ lexical pitch-accent predictor. It wraps the official Mecari C++ core through a 
 
 ## Requirements
 
-- Unity **6000.0** or later. Only Unity 6000.3.19f1 has been run so far; 6000.0.x is not tested yet.
-  <!-- TODO(verify): Unity 6000.0.x test results. -->
+- Unity **6000.0** or later. Tested on Unity 6000.0.87f1 and 6000.3.19f1 (macOS; see [Platforms](#platforms)).
 - A platform with a native `mecari_capi` binary (see [Platforms](#platforms)).
 - Network access the first time a model is used, unless you provide the model files yourself.
 
@@ -281,31 +280,34 @@ Import samples from the Package Manager (**Samples** tab of uMecari):
 | Offline Demo | Loading models shipped with the app (StreamingAssets) without network access. |
 | uPiper Integration | Feeding `MecariPhonemizer` output to a uPiper (piper-plus) TTS pipeline. |
 
-Five samples were checked to compile without errors or warnings in Unity 6000.3.19f1
-(macOS arm64, 2026-12-15); they have not been run as part of verification.
-<!-- TODO(verify): which samples were compiled (uPiper Integration included?); run each sample in Play Mode. -->
+Five samples (Basic Analysis, Pitch Accent Viewer, Furigana Demo, Batch Analysis, Offline Demo) were checked to
+compile without errors or warnings in Unity 6000.0.87f1 and 6000.3.19f1 (macOS arm64, 2026-12-15); they have not
+been run as part of verification. uPiper Integration was not part of that check.
+<!-- TODO(verify): run each sample in Play Mode; check uPiper Integration with uPiper installed. -->
 
 ## Platforms
 
 Legend: ✅ Verified · 🚧 In progress · ❌ Not supported · ⏳ Planned. Verified results were measured locally on
 2026-12-15 on macOS 26.2 (Apple M4 Max) with the library built from pymecari `09bec65`
-(google/mecari `8c688b8`) and Unity 6000.3.19f1, unless stated otherwise.
+(google/mecari `8c688b8`) and Unity 6000.3.19f1, unless stated otherwise. Unity 6000.0.87f1 was run on the same
+machine: compile 0 errors / 0 warnings, EditMode 4/4, PlayMode 34/34 (real native inference), macOS Mono player
+and WebGL player as noted below.
 
 | Platform | Native backend | Verification status |
 |---|---|---|
-| macOS Apple silicon | `libmecari_capi.dylib` (universal) | ✅ Native build + smoke; Unity Editor (Mono): EditMode 4/4, PlayMode 34/34 incl. real native inference; standalone player (Mono) smoke with real inference. 🚧 macOS IL2CPP player not run |
-| macOS Intel | `libmecari_capi.dylib` (universal) | ✅ Native build + smoke under Rosetta. 🚧 Unity Editor / player not run on Intel |
+| macOS Apple silicon | `libmecari_capi.dylib` (universal) | ✅ Native build + smoke; Unity Editor (Mono) on 6000.0.87f1 and 6000.3.19f1: EditMode 4/4, PlayMode 34/34 incl. real native inference; standalone player (Mono) smoke with real inference on both versions. 🚧 macOS IL2CPP player not run |
+| macOS Intel | `libmecari_capi.dylib` (universal) | ✅ Native build + smoke under Rosetta; Unity 6000.0.87f1 universal Mono player smoke with real inference as x86_64 under Rosetta. 🚧 Unity Editor not run as x86_64; no Intel Mac run |
 | Windows x64 / arm64 | `mecari_capi.dll` | 🚧 Native library not built yet |
 | Linux x86_64 | `libmecari_capi.so` | 🚧 Native library not built yet |
 | Linux aarch64 | `libmecari_capi.so` | ✅ Native build (Docker, previous pin `e574794`) + smoke and comparison with the official CLI. ⏳ Unity not run |
 | Android arm64-v8a | `libmecari_capi.so` | ✅ Native build + emulator smoke; **IL2CPP** player ✅ on an arm64 emulator (API 36, 4 KB pages). 🚧 No physical device, no 16 KB-page device ([MOBILE.md](https://github.com/ayutaz/uMecari/blob/main/docs/MOBILE.md)) |
 | iOS | static library / xcframework (`__Internal`); simulator library needs PluginImporter CPU `ARM64Simulator` | ✅ Native build + Simulator smoke; **IL2CPP** player ✅ in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64). 🚧 No device run ([MOBILE.md](https://github.com/ayutaz/uMecari/blob/main/docs/MOBILE.md)) |
-| WebGL | `MecariWebGLBackend` + static wasm archive | 🚧 Archive built (Emscripten 3.1.38 and 4.0.19), node smoke byte-identical to native (16/16); no Unity WebGL build, no browser run ([WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)) |
+| WebGL | `MecariWebGLBackend` + static wasm archive | ✅ Archive built (upstream emsdk 3.1.38 and 4.0.19), node smoke byte-identical to native (16/16); Unity WebGL player (IL2CPP, no threads) built with 6000.0.87f1 and 6000.3.19f1 and run in headless Chrome 159 on macOS from a local server: real inference, model from StreamingAssets, output identical to the golden data. 🚧 Other browsers, real devices, model download on WebGL, Unity 6000.5 (Emscripten 4) ([WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)) |
 
-IL2CPP overall is 🚧: it is verified only in the iOS Simulator and on an Android arm64 emulator. Desktop IL2CPP
-players, Unity 6000.0.x, physical devices and the Unity CI workflows (which need Unity license secrets that are
-not configured yet) have not been verified.
-<!-- TODO(verify): Linux x86_64 / Windows native builds, desktop IL2CPP players, Unity 6000.0.x, Unity CI workflows, physical-device runs, 16 KB-page Android device. -->
+IL2CPP overall is 🚧: it is verified only in the iOS Simulator, on an Android arm64 emulator and in WebGL players
+in headless Chrome. Desktop IL2CPP players, non-WebGL IL2CPP and mobile players on Unity 6000.0.x, physical devices and the
+Unity CI workflows (which need Unity license secrets that are not configured yet) have not been verified.
+<!-- TODO(verify): Linux x86_64 / Windows native builds, desktop IL2CPP players, non-WebGL IL2CPP / mobile on Unity 6000.0.x, Unity CI workflows, physical-device runs, 16 KB-page Android device, WebGL in other browsers / on devices. -->
 Please report results in the issue tracker.
 
 ## Model cache location
@@ -344,6 +346,11 @@ bytes with `UnityWebRequest` and use `MecariAnalyzer.CreateFromBytes(bytes, sett
 or copy the file to `Application.persistentDataPath/uMecari/models-20261212/` once so that
 `CreateAsync` finds it in the cache.
 
+On WebGL, ship the model in StreamingAssets and load it with
+`UMecari.Unity.MecariUnityAnalyzer.CreateFromStreamingAssetsAsync("uMecari/mecari_prons_pitch.bin.xz")`.
+This is the path verified in Unity WebGL players in headless Chrome (✅); downloading a model inside a WebGL
+player has not been verified (🚧).
+
 Offline mode forbids downloads; a missing model then throws
 `MecariModelException` (`Kind == NotFound`) instead of hitting the network:
 
@@ -365,7 +372,8 @@ Shipping the models in your app means redistributing them: follow the model lice
 - Check the plugin import settings of `Runtime/Plugins/<platform>/` (CPU / OS).
 - macOS: a downloaded, unsigned `libmecari_capi.dylib` may be blocked by Gatekeeper.
 - WebGL: inference goes through `MecariWebGLBackend` and the static archive linked into the player
-  (🚧 not yet verified in a Unity WebGL build); `NativeBackend` itself is never available on WebGL.
+  (✅ verified in Unity 6000.0.87f1 / 6000.3.19f1 WebGL players in headless Chrome); `NativeBackend` itself is
+  never available on WebGL. See [WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md).
 
 **`MecariModelException` with `Kind == IntegrityMismatch` (hash mismatch)**
 

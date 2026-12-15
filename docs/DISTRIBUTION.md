@@ -174,8 +174,9 @@ GitHub Actions Native Build is not green yet (🚧).
 `linux-aarch64` is built by `native-build.yml` (and was built locally in a manylinux_2_28 Docker
 container on the old pin) but has no Plugins folder (`install_native.sh` has no label for it).
 `windows-arm64` is opt-in in `native-build.yml` and not staged. WebGL is not staged by `release.yml`
-yet: its static archive exists and was verified in node ([WEBGL.md](WEBGL.md)), but a Unity WebGL
-build has not been run (🚧).
+yet (🚧): its static archive was verified in node, and Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds
+with the locally built 3.1.38 archive ran in headless Chrome on macOS ([WEBGL.md](WEBGL.md)), but CI
+does not build or package the archive for a release.
 
 ---
 

@@ -33,7 +33,7 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (native layer, export lists),
 | `windows-arm64` | `mecari_capi.dll` | 🚧 CI (opt-in) | 🚧 CI (opt-in) | `--extra-config windows_arm64`; in `native-build.yml` only when requested by name (runner `windows-11-arm`), not part of `all`. Not built locally. <!-- TODO(verify): CI result for windows-arm64 (run URL) --> |
 | Android `arm64-v8a` | `libmecari_capi.so` | ✅ local | ✅ local (emulator) | 4,117,216 bytes (stripped), NDK 28.2, API 24, 16 KB `LOAD` alignment, 12 exports, `NEEDED` = `liblog` / `libc` / `libm` / `libdl`. Unity IL2CPP player ✅ on an arm64 emulator (API 36, 4 KB pages). No 16 KB-page device, no physical device. Section 3.3 and [MOBILE.md](MOBILE.md). <!-- TODO(verify): native-mobile.yml CI result; 16 KB-page device; physical-device run --> |
 | iOS | static library (`__Internal`) | ✅ local | ✅ local (Simulator) | Device `.a` 19,691,136 bytes, simulator `.a` 19,721,768 bytes, plus an xcframework. Unity IL2CPP player ✅ in the iOS Simulator (iPhone 17 Pro, iOS 26.0). No device run. Section 3.3 and [MOBILE.md](MOBILE.md). <!-- TODO(verify): native-mobile.yml CI result; device run --> |
-| WebGL | `libmecari_capi_webgl.a` (wasm32 static archive) | ✅ local (Emscripten 3.1.38: 19,214,148 bytes; 4.0.19: 19,392,198 bytes) | 🚧 node only | Static archive linked into the Unity player (`native/webgl/`, `MecariWebGLBackend`). A node smoke test is byte-identical to the native library (16/16: 4 models × 4 sentences). **No Unity WebGL build and no browser run yet.** Section 3.4 and [WEBGL.md](WEBGL.md). <!-- TODO(verify): Unity WebGL player build + browser run; native-webgl.yml CI result --> |
+| WebGL | `libmecari_capi_webgl.a` (wasm32 static archive) | ✅ local (Emscripten 3.1.38: 19,214,148 bytes; 4.0.19: 19,392,198 bytes) | ✅ local (node; Unity WebGL player in headless Chrome 159) | Static archive linked into the Unity player (`native/webgl/`, `MecariWebGLBackend`). A node smoke test is byte-identical to the native library (16/16: 4 models × 4 sentences). The 3.1.38 archive is linked into Unity 6000.0.87f1 and 6000.3.19f1 WebGL builds that ran real inference in headless Chrome 159 on macOS (local server); the 4.0.19 archive has not been linked by Unity (6000.5+ not run). Section 3.4 and [WEBGL.md](WEBGL.md). <!-- TODO(verify): Unity 6000.5+ (em4) WebGL build; other browsers; native-webgl.yml CI result --> |
 
 Local results above: 2026-12-15, macOS 26.2, Apple M4 Max, pymecari `09bec65` (google/mecari
 `8c688b8`), except `linux-aarch64`, which was built on the previous pin `e574794`. The macOS
@@ -218,10 +218,17 @@ EM_VERSION=4.0.19 bash native/webgl/build_webgl.sh build/native/webgl-em4
 bash native/webgl/install_webgl.sh build/native/webgl-em3 build/native/webgl-em4
 ```
 
-One wasm32 static archive per Unity Emscripten line (3.1.38 for Unity 6000.0–6000.3, 4.0.19 for
-6000.5+). Sizes: 19,214,148 bytes (3.1.38) and 19,392,198 bytes (4.0.19). The node smoke test is
+One wasm32 static archive per Unity Emscripten line, built with upstream emsdk: 3.1.38 for Unity
+6000.0–6000.3 (`em3`) and 4.0.19 for 6000.5+ (`em4`). Unity 6000.0.87f1 and 6000.3.19f1 bundle
+Emscripten **3.1.39-git** (upstream `a2ee372`, a clang 17 Unity fork), not a "3.1.38-unity" release;
+the 3.1.38 archive links with it. `install_webgl.sh` therefore maps `UNITY_EMSCRIPTEN=X.Y.Z-git` to
+release `X.Y.(Z-1)` (3.1.39-git → 3.1.38). `build_webgl.sh` compiles with `-DUCaseMap=UMecariUCaseMap`
+so the archive's ICU `UCaseMap` does not clash with the ICU 73 linked into Unity's WebGL player.
+Sizes: 19,214,148 bytes (3.1.38) and 19,392,198 bytes (4.0.19). The node smoke test is
 byte-identical to the native library (16/16) and one archive links with all three exception
-modes (`EH_MODE`). No Unity WebGL build or browser run yet. Details: [WEBGL.md](WEBGL.md).
+modes (`EH_MODE`). ✅ Unity WebGL builds with the 3.1.38 archive (Unity 6000.0.87f1 and 6000.3.19f1)
+ran real inference in headless Chrome 159 on macOS; 🚧 Unity 6000.5+ (em4), other browsers and real
+devices. Details: [WEBGL.md](WEBGL.md).
 
 ### 3.5 Staged patches (policy)
 
@@ -233,6 +240,9 @@ top of the pinned pymecari sources:
 |---|---|
 | `native/mobile/patches/0200-android-gloop-bionic.patch` | Android build (Bionic `<byteswap.h>` in gloop) |
 | `native/webgl/patches/subako_nlp_clang17.patch` | WebGL build with Emscripten 3.1.38 (clang < 18) |
+
+The WebGL build also carries one compile flag, `-DUCaseMap=UMecariUCaseMap` (not a source patch), listed
+in [docs/design/UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md) as well.
 
 Each staged patch is also a proposal for pymecari, listed with its verification in
 [docs/design/UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md). When pymecari ships an
@@ -417,12 +427,18 @@ Results:
   errors or warnings (not run).
 - ✅ Local: macOS standalone player (OSXPlayer, Mono, 6000.3.19f1) smoke test — backend `native`,
   `isRealInference = true`, 「今日はいい天気ですね。」 → `きょーわいーてんきですね`.
-- 🚧 Unity **6000.0.x** has not been tested yet (not installed locally).
+- ✅ Local: Unity **6000.0.87f1** Editor (same Mac, macOS arm64, Mono; test-framework resolves to 1.6.0) —
+  compile 0 errors / 0 warnings (project, tests and the 5 samples; samples not run), EditMode 4/4,
+  PlayMode 34/34 (including native inference), 0 skipped.
+- ✅ Local: macOS standalone Mono player (OSXUniversal, 6000.0.87f1) smoke test on arm64 and on x86_64
+  under Rosetta — both backend `native`, `isRealInference = true`, same output as 6000.3.
+- ✅ Local: Unity WebGL players (6000.3.19f1 and 6000.0.87f1) in headless Chrome 159 on macOS — backend
+  `webgl`, `isRealInference = true`, same output ([WEBGL.md](WEBGL.md)).
+- 🚧 Not run on 6000.0.87f1: IL2CPP players (iOS / Android / desktop), devices.
 - 🚧 No Unity workflow has run on CI: they fail on purpose until the maintainers configure the
   Unity license secrets (`UNITY_EMAIL`, `UNITY_PASSWORD` and `UNITY_LICENSE` or `UNITY_SERIAL`;
   [CI_SETUP.md](CI_SETUP.md)).
 
-<!-- TODO(verify): Unity 6000.0.x EditMode/PlayMode results -->
 <!-- TODO(verify): Unity EditMode/PlayMode CI results (run URLs) -->
 
 IL2CPP (🚧 overall):
@@ -434,6 +450,8 @@ IL2CPP (🚧 overall):
   `isRealInference = true`, 「今日はいい天気ですね。」 → `きょーわいーてんきですね`, accent phrases
   今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL). Build and run steps (PluginImporter CPU for the
   simulator library, smoke arguments, model placement): [MOBILE.md](MOBILE.md).
+- ✅ Local: WebGL players (IL2CPP, Unity 6000.3.19f1 and 6000.0.87f1) in headless Chrome 159 on macOS,
+  backend `webgl` ([WEBGL.md](WEBGL.md)).
 - 🚧 Not run: macOS standalone IL2CPP (module not installed on the dev Mac), Windows / Linux players
   (Mono or IL2CPP), physical iOS / Android devices, a 16 KB-page Android device.
 

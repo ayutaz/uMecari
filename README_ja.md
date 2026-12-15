@@ -57,9 +57,10 @@ Mecari は品詞や原形を出力しません。そのため uMecari にも、�
 - エディタ拡張：`Tools > uMecari > Analyzer`・`Model Manager`・`Native Status`。
 - CPU のみで動きます。Sentis や ONNX には依存しません。`UMecari.Core` は UnityEngine を参照しないので、.NET 8 でも動きます。
 - IL2CPP を前提に設計しています（blittable な P/Invoke、`System.Text.Json` もリフレクションも使わない、`link.xml`）。
-  IL2CPP は iOS シミュレータと Android エミュレータのプレイヤーで確認済みです。デスクトップの IL2CPP は 🚧 です。
-- WebGL 向けには、同じ C ABI を wasm の静的アーカイブとしてプレイヤーにリンクする `MecariWebGLBackend` があります 🚧
-  （[docs/WEBGL.md](docs/WEBGL.md)）。
+  IL2CPP は iOS シミュレータ、Android エミュレータ、WebGL（headless Chrome）のプレイヤーで確認済みです。デスクトップの IL2CPP は 🚧 です。
+- WebGL 向けには、同じ C ABI を wasm の静的アーカイブとしてプレイヤーにリンクする `MecariWebGLBackend` があります。
+  Unity の WebGL ビルドを headless Chrome で動かし、実推論を確かめました（✅ 6000.0.87f1 / 6000.3.19f1。
+  ほかのブラウザ・実機・モデルのダウンロードは 🚧）（[docs/WEBGL.md](docs/WEBGL.md)）。
 
 ## 現状
 
@@ -81,9 +82,10 @@ Mecari は品詞や原形を出力しません。そのため uMecari にも、�
 - ✅ **Android arm64-v8a**：`.so` は 4,117,216 バイト（strip 済み。NDK 28.2、API 24、LOAD セグメントは 16 KB 境界、12 関数を公開）で、
   エミュレータで smoke テストが通りました。**iOS**：実機用とシミュレータ用の静的ライブラリ、xcframework をビルドし、
   iOS シミュレータで C の smoke テストが通りました。[docs/MOBILE.md](docs/MOBILE.md) を見てください。
-- 🚧 **WebGL**：wasm の静的アーカイブを Emscripten 3.1.38（Unity 6000.0〜6000.3 が使う版）と 4.0.19 でビルドしました。
-  node でのテストでは、出力がネイティブ版とバイト単位で一致しました（16/16：4 モデル × 4 文）。
-  `MecariWebGLBackend` はありますが、**Unity での WebGL ビルドとブラウザでの実行はまだです**（[docs/WEBGL.md](docs/WEBGL.md)）。
+- ✅ **WebGL の静的アーカイブ**：上流の emsdk 3.1.38 と 4.0.19 でビルドしました。3.1.38 版は Unity 6000.0〜6000.3 向けです
+  （6000.0.87f1 と 6000.3.19f1 が同梱する Emscripten は 3.1.39-git（上流 `a2ee372`、Unity 版の clang 17）ですが、3.1.38 のアーカイブで
+  問題なくリンクできます）。node でのテストでは、出力がネイティブ版とバイト単位で一致しました（16/16：4 モデル × 4 文）。
+  Unity の WebGL プレイヤーは、下の「プレイヤー」と [docs/WEBGL.md](docs/WEBGL.md) を見てください。
 - 🚧 **Linux x86_64、Windows x64、Windows arm64**：まだビルドしていません。GitHub Actions の *Native Build* ワークフローも、
   まだ成功までたどり着いていません。
 
@@ -107,23 +109,30 @@ Mecari は品詞や原形を出力しません。そのため uMecari にも、�
   GitHub Actions の *.NET Tests*（ubuntu-24.04）と `dotnet format` は、一度成功しています（コミット `4ea2797`）。
 - ✅ **Unity 6000.3.19f1 エディタ**（macOS arm64、Mono）：EditMode 4/4、PlayMode 34/34（実際のネイティブ推論を含む）、スキップ 0。
   コードを含むサンプル 5 つは、エラーも警告もなくコンパイルできます（実行はまだです）。
+- ✅ **Unity 6000.0.87f1 エディタ**（macOS arm64、Mono）：コンパイルはエラー 0・警告 0（プロジェクト、テスト、サンプル 5 つ。
+  サンプルは実行していません）、EditMode 4/4、PlayMode 34/34（実際のネイティブ推論を含む）、スキップ 0。
 
-**プレイヤー**（Unity 6000.3.19f1、smoke 用のランナー、実モデル `prons_pitch`、ネイティブバックエンド、
-`IsRealInference == true`）。どれも `今日はいい天気ですね。` → `きょーわいーてんきですね`、アクセント句は
+**プレイヤー**（特に書かない限り Unity 6000.3.19f1、smoke 用のランナー、実モデル `prons_pitch`、WebGL 以外は
+ネイティブバックエンド、`IsRealInference == true`）。どれも `今日はいい天気ですね。` → `きょーわいーてんきですね`、アクセント句は
 今日は（1, HLL）・いい（1, HL）・天気ですね（1, HLLLLL）でした。
 
-- ✅ macOS のスタンドアロンプレイヤー（Mono）。
+- ✅ macOS のスタンドアロンプレイヤー（Mono）。6000.3.19f1 に加え、6000.0.87f1 でも universal のプレイヤーを作り、
+  arm64 と x86_64（Rosetta）の両方で実行しました。
 - ✅ iOS の **IL2CPP** プレイヤーを iOS シミュレータで実行（iPhone 17 Pro、iOS 26.0、arm64、Xcode 26.0.1）。実機ではまだです。
 - ✅ Android の **IL2CPP** プレイヤー（arm64-v8a の APK 19,095,589 バイト、minSdk 25 / target 36）を arm64 エミュレータで実行
   （API 36、4 KB ページ）。実機と 16 KB ページの端末ではまだです。
+- ✅ **Unity の WebGL** プレイヤー（IL2CPP、スレッドなし、圧縮なし）を Unity 6000.0.87f1 と 6000.3.19f1 でビルドし、
+  macOS 上の headless Chrome 159 でローカルのサーバーから実行しました。バックエンドは `webgl`、モデルは StreamingAssets から読み、
+  出力はネイティブ版の golden データと一致しました。ほかのブラウザ、実機、Unity 側での gzip / brotli 圧縮ビルド、WebGL での
+  モデルのダウンロード、Unity 6000.5（Emscripten 4）、GitHub の `webgl.yml` ワークフローは 🚧 です。
+  サイズと時間は [docs/WEBGL.md](docs/WEBGL.md) にあります。
 
-IL2CPP 全体としては 🚧 です。確認できているのは上の 2 つだけです。手順と注意点は [docs/MOBILE.md](docs/MOBILE.md) にあります。
+IL2CPP 全体としては 🚧 です。WebGL 以外で確認できているのは、上のモバイルの 2 つだけです。手順と注意点は [docs/MOBILE.md](docs/MOBILE.md) にあります。
 
-**まだ確認していないこと**：Unity 6000.0.x（対応の下限としていますが、実際に動かしたのは 6000.3.19f1 だけです）、
-macOS / Windows / Linux のスタンドアロンでの IL2CPP、Windows と Linux のプレイヤーとエディタ、iOS / Android の実機、
-16 KB ページの Android 端末、Unity での WebGL ビルドとブラウザでの実行、CI 上の Unity ワークフロー（[CI](#ci) を参照）、
-OpenJTalk のフルコンテキストラベルとの互換。
-<!-- TODO(verify): Unity 6000.0.x でのテスト結果。 -->
+**まだ確認していないこと**：Unity 6000.0.x での WebGL 以外の IL2CPP プレイヤーとモバイルのプレイヤー・実機（6000.0 で動かしたのは、エディタ、
+macOS の Mono プレイヤー、WebGL だけです）、macOS / Windows / Linux のスタンドアロンでの IL2CPP、Windows と Linux の
+プレイヤーとエディタ、iOS / Android の実機、16 KB ページの Android 端末、headless Chrome 以外のブラウザと実機での WebGL、
+CI 上の Unity ワークフロー（[CI](#ci) を参照）、OpenJTalk のフルコンテキストラベルとの互換。
 
 既知の制限：公式の Mecari CLI は macOS ではビルドできません（gloop のファイバーが原因）。`mecari_build_info` は
 `pymecari_native_version: 0.0.0+unknown` を返します（pymecari 側の制限です）。
@@ -132,22 +141,22 @@ OpenJTalk のフルコンテキストラベルとの互換。
 
 | プラットフォーム | ネイティブのビルド | ネイティブの smoke / 実推論 | Unity エディタ | プレイヤー（Mono） | プレイヤー（IL2CPP） |
 |---|---|---|---|---|---|
-| macOS arm64 | ✅ ローカル | ✅ | ✅ 6000.3.19f1 | ✅ | 🚧 未実行 |
-| macOS x86_64 / universal | ✅ ローカル | ✅ x86_64 は Rosetta で | 🚧 | 🚧 | 🚧 |
+| macOS arm64 | ✅ ローカル | ✅ | ✅ 6000.0.87f1、6000.3.19f1 | ✅ 6000.0.87f1、6000.3.19f1 | 🚧 未実行 |
+| macOS x86_64 / universal | ✅ ローカル | ✅ x86_64 は Rosetta で | 🚧 | ✅ 6000.0.87f1 の universal プレイヤー、x86_64 は Rosetta で | 🚧 |
 | Linux aarch64 | ✅ ローカル、Docker（ひとつ前の固定コミット `e574794`） | ✅ smoke と CLI との比較 | ⏳ | ⏳ | ⏳ |
 | Linux x86_64 | 🚧 未ビルド | 🚧 | 🚧 | 🚧 | 🚧 |
 | Windows x64 | 🚧 未ビルド | 🚧 | 🚧 | 🚧 | 🚧 |
 | Windows arm64 | 🚧 未ビルド | ⏳ | ⏳ | ⏳ | ⏳ |
 | Android arm64-v8a | ✅ ローカル | ✅ エミュレータ | – | 🚧 | ✅ エミュレータ（API 36、4 KB ページ） |
 | iOS（静的ライブラリ） | ✅ ローカル | ✅ シミュレータ | – | – | ✅ シミュレータ（iOS 26.0） |
-| WebGL（wasm の静的アーカイブ） | ✅ ローカル（Emscripten 3.1.38 / 4.0.19） | ✅ node のみ | – | – | 🚧 Unity でのビルドもブラウザでの実行もまだ |
+| WebGL（wasm の静的アーカイブ） | ✅ ローカル（emsdk 3.1.38 / 4.0.19） | ✅ node、✅ headless Chrome 159（macOS） | – | – | ✅ 6000.0.87f1、6000.3.19f1 を headless Chrome で。🚧 ほかのブラウザ、実機、6000.5 |
 
 OS ごとのビルド手順は [docs/BUILDING.md](docs/BUILDING.md)、Android / iOS は [docs/MOBILE.md](docs/MOBILE.md)、
 WebGL は [docs/WEBGL.md](docs/WEBGL.md)、今後の予定は [docs/ROADMAP.md](docs/ROADMAP.md) にあります（いずれも英語）。
 
 <!-- TODO(verify): Native Build / Compatibility / Native Mobile の CI 実行 URL と結果。Linux x86_64 と Windows x64 / arm64 のビルド。Linux aarch64 を 09bec65 でビルドし直す。 -->
 <!-- TODO(verify): Linux・Windows・macOS x86_64 での Unity エディタとプレイヤー。macOS / Windows / Linux のスタンドアロン IL2CPP プレイヤー。 -->
-<!-- TODO(verify): Unity での WebGL プレイヤーのビルドとブラウザでの実行。iOS / Android の実機での実行（16 KB ページの Android 端末を含む）。 -->
+<!-- TODO(verify): ほかのブラウザ・実機での WebGL、WebGL でのモデルのダウンロード、Unity 6000.5（Emscripten 4）での WebGL ビルド。iOS / Android の実機での実行（16 KB ページの Android 端末を含む）。 -->
 
 ### CI
 
@@ -158,8 +167,7 @@ Unity のワークフローは、メンテナが Unity のライセンス用シ�
 
 ## 動作要件
 
-- Unity **6000.0** 以降（C# 9）。ただし実際に動かしたのは Unity 6000.3.19f1 だけで、6000.0.x はまだ試していません。
-  <!-- TODO(verify): Unity 6000.0.x でテストを走らせる。 -->
+- Unity **6000.0** 以降（C# 9）。Unity 6000.0.87f1 と 6000.3.19f1 で試しています（macOS。[現状](#現状) を参照）。
   素の .NET なら .NET 8（テストで使っています）。
 - `mecari_capi` のネイティブバイナリがあるプラットフォーム（[プラットフォーム](#プラットフォーム)を参照）。
 - 初めてモデルを使うときのネットワーク接続。モデルファイルを自分で用意する場合は不要です。
@@ -266,7 +274,8 @@ macOS arm64 上に作ったものです（✅）。
 
 `r.Pronunciation` は特殊パーツを除いた発音をつないだもので、`きょーわいーてんきですね` になります。
 C# の結果までは、プレイヤーの smoke テスト（✅、Unity 6000.3.19f1：macOS の Mono、iOS シミュレータの IL2CPP、
-Android エミュレータの IL2CPP）で確かめました。`Pronunciation` は `きょーわいーてんきですね`、アクセント句は
+Android エミュレータの IL2CPP、headless Chrome での WebGL。Unity 6000.0.87f1：macOS の Mono、headless Chrome での WebGL）で
+確かめました。`Pronunciation` は `きょーわいーてんきですね`、アクセント句は
 今日は（1, HLL）・いい（1, HL）・天気ですね（1, HLLLLL）です。
 
 `readings` モデルでは、同じ文が `きょう / は / いい / てんき / です / ね` になります
@@ -321,6 +330,10 @@ var spec = MecariModelCatalog.Get(MecariModel.PronsPitch);
 MecariModelSource.Validate(bytes, spec);              // サイズと SHA256
 using var a3 = MecariAnalyzer.CreateFromBytes(bytes, modelName: spec.Name);
 ```
+
+**WebGL** では、モデルを StreamingAssets に入れてアプリと一緒に配り、`CreateFromStreamingAssetsAsync` で読み込むことを
+おすすめします。headless Chrome で確かめたのはこの方法です（✅）。WebGL のプレイヤー内でモデルをダウンロードする方法は、
+まだ確かめていません（🚧）。
 
 ### アクセント句と高低パターン
 
@@ -387,8 +400,8 @@ uMecari はモデルを同梱しません。公式リリース
 | **Tools > uMecari > Model Manager** | キャッシュ済みモデルの取得・照合・削除、オフラインモードの切り替え、キャッシュフォルダの確認ができます。 |
 | **Tools > uMecari > Native Status** | ネイティブライブラリが読み込めるか、ABI バージョン、`build_info` の JSON、どの `Plugins/<platform>` にバイナリがあるかを表示します。不具合報告に貼り付けてください。 |
 
-メニューが登録されることは、Unity 6000.3.19f1 の EditMode の smoke テストで確かめています（✅）。
-<!-- TODO(verify): ネイティブライブラリを入れた状態でエディタ拡張を手で操作して確かめる。Unity 6000.0.x でも確かめる。 -->
+メニューが登録されることは、Unity 6000.0.87f1 と 6000.3.19f1 の EditMode の smoke テストで確かめています（✅）。
+<!-- TODO(verify): ネイティブライブラリを入れた状態でエディタ拡張を手で操作して確かめる。 -->
 
 ## サンプル
 
@@ -403,7 +416,7 @@ uMecari はモデルを同梱しません。公式リリース
 | Offline Demo | ネットワークを使わず、StreamingAssets のモデルを読み込みます。 |
 | uPiper Integration | 🚧 uMecari を uPiper の日本語音素化の前段として使います（アダプタは `.cs.txt` で同梱。uPiper が必要）。 |
 
-上の 5 つは、Unity 6000.3.19f1 でエラーも警告もなくコンパイルできます（✅）。まだ実行はしていません。
+上の 5 つは、Unity 6000.0.87f1 と 6000.3.19f1 でエラーも警告もなくコンパイルできます（✅）。まだ実行はしていません。
 <!-- TODO(verify): ネイティブライブラリを入れて、サンプルを Play Mode で実行する。 -->
 
 ## 構成
@@ -417,7 +430,7 @@ uMecari はモデルを同梱しません。公式リリース
         ▼
  UMecari.Backend.IMecariBackend
         ├── NativeBackend         P/Invoke → mecari_capi（C ABI v1）       デスクトップ・モバイル
-        ├── MecariWebGLBackend    DllImport("__Internal") → wasm の静的版   WebGL 🚧
+        ├── MecariWebGLBackend    DllImport("__Internal") → wasm の静的版   WebGL（headless Chrome ✅）
         └── MockBackend           偽の出力。テスト専用で、暗黙に選ばれることはない
         │
         ▼

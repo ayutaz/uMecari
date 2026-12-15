@@ -57,8 +57,10 @@ The pitch accent is the **lexical** (dictionary-style) accent, **not** an acoust
 - Phoneme / prosody helpers (`UMecari.Phonemes.MecariPhonemizer`) for TTS front-ends such as piper-plus / uPiper. 🚧
 - Editor tools: `Tools > uMecari > Analyzer`, `Model Manager`, `Native Status`.
 - CPU only. No Sentis / ONNX dependency. `UMecari.Core` has no UnityEngine reference and also runs on .NET 8.
-- IL2CPP-oriented design (blittable P/Invoke, no `System.Text.Json`, no reflection, `link.xml`) — IL2CPP verified on iOS Simulator and Android emulator players; desktop IL2CPP 🚧.
-- WebGL backend (`MecariWebGLBackend`) that links the same C ABI as a static wasm archive into the player 🚧 — see [docs/WEBGL.md](docs/WEBGL.md).
+- IL2CPP-oriented design (blittable P/Invoke, no `System.Text.Json`, no reflection, `link.xml`) — IL2CPP verified on iOS Simulator, Android emulator and WebGL (headless Chrome) players; desktop IL2CPP 🚧.
+- WebGL backend (`MecariWebGLBackend`) that links the same C ABI as a static wasm archive into the player — real inference
+  verified in Unity WebGL builds in headless Chrome (✅ 6000.0.87f1 / 6000.3.19f1; other browsers, devices and model download 🚧) —
+  see [docs/WEBGL.md](docs/WEBGL.md).
 
 ## Status
 
@@ -80,9 +82,10 @@ with the library built from pymecari `09bec65` (which pins google/mecari `8c688b
 - ✅ **Android arm64-v8a:** `.so` 4,117,216 B (stripped; NDK 28.2, API 24, 16 KB LOAD alignment, 12 exports),
   smoke test on an emulator. **iOS:** device and simulator static libraries and an xcframework; C smoke test in
   the iOS Simulator. See [docs/MOBILE.md](docs/MOBILE.md).
-- 🚧 **WebGL:** static wasm archive built with Emscripten 3.1.38 (the version used by Unity 6000.0–6000.3) and
-  4.0.19; in a node test its output is byte-identical to the native library (16/16: 4 models × 4 sentences).
-  `MecariWebGLBackend` exists, but **no Unity WebGL build and no browser run yet** — see [docs/WEBGL.md](docs/WEBGL.md).
+- ✅ **WebGL static archive:** built with upstream emsdk 3.1.38 (for Unity 6000.0–6000.3; 6000.0.87f1 and 6000.3.19f1
+  bundle Emscripten 3.1.39-git, upstream `a2ee372` with a Unity clang 17 fork; the 3.1.38 archive links fine) and 4.0.19;
+  in a node test its output is byte-identical to the native library (16/16: 4 models × 4 sentences).
+  Unity WebGL players: see *Players* below and [docs/WEBGL.md](docs/WEBGL.md).
 - 🚧 **Linux x86_64, Windows x64, Windows arm64:** not built yet. The GitHub Actions *Native Build* workflow
   has not completed successfully yet.
 
@@ -106,23 +109,31 @@ with the library built from pymecari `09bec65` (which pins google/mecari `8c688b
   *.NET Tests* (ubuntu-24.04) and `dotnet format` have succeeded once (commit `4ea2797`).
 - ✅ **Unity 6000.3.19f1 Editor** (macOS arm64, Mono): EditMode 4/4, PlayMode 34/34 (including real native
   inference), 0 skipped. The 5 code samples compile without errors or warnings (not run).
+- ✅ **Unity 6000.0.87f1 Editor** (macOS arm64, Mono): 0 compile errors / 0 warnings (project, tests and the
+  5 samples; samples not run), EditMode 4/4, PlayMode 34/34 (including real native inference), 0 skipped.
 
-**Players** (Unity 6000.3.19f1, smoke runner, real `prons_pitch` model, native backend,
-`IsRealInference == true`). Each returned `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
-今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL):
+**Players** (Unity 6000.3.19f1 unless stated, smoke runner, real `prons_pitch` model, native backend
+except on WebGL, `IsRealInference == true`). Each returned `今日はいい天気ですね。` → `きょーわいーてんきですね`,
+accent phrases 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL):
 
-- ✅ macOS standalone player, Mono.
+- ✅ macOS standalone player, Mono (6000.3.19f1; and 6000.0.87f1 as a universal player, run on arm64 and on
+  x86_64 under Rosetta).
 - ✅ iOS **IL2CPP** player in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1). No device run.
 - ✅ Android **IL2CPP** player (arm64-v8a APK 19,095,589 B, minSdk 25 / target 36) on an arm64 emulator
   (API 36, 4 KB pages). No physical device; no 16 KB-page device.
+- ✅ **Unity WebGL** players (IL2CPP, no threads, compression disabled) built with Unity 6000.0.87f1 and
+  6000.3.19f1, run in headless Chrome 159 on macOS from a local server: `webgl` backend, model loaded from
+  StreamingAssets, output identical to the native golden data. Other browsers, real devices, Unity-side
+  gzip / brotli builds, model download on WebGL, Unity 6000.5 (Emscripten 4) and the GitHub `webgl.yml`
+  workflow are 🚧. Sizes and timings: [docs/WEBGL.md](docs/WEBGL.md).
 
-IL2CPP overall is 🚧: it is verified only in those two runs. Steps and pitfalls: [docs/MOBILE.md](docs/MOBILE.md).
+IL2CPP overall is 🚧: outside WebGL it is verified only in the two mobile runs above. Steps and pitfalls:
+[docs/MOBILE.md](docs/MOBILE.md).
 
-**Not verified yet:** Unity 6000.0.x (the minimum version we target; only 6000.3.19f1 was run), standalone
-IL2CPP on macOS / Windows / Linux, any Windows or Linux player or Editor, physical iOS / Android devices,
-16 KB-page Android devices, a Unity WebGL build and a browser run, any Unity workflow on CI (see [CI](#ci)),
-compatibility with OpenJTalk full-context labels.
-<!-- TODO(verify): Unity 6000.0.x test results. -->
+**Not verified yet:** non-WebGL IL2CPP players, mobile players and devices on Unity 6000.0.x (only the Editor,
+the macOS Mono player and the WebGL player were run there), standalone IL2CPP on macOS / Windows / Linux,
+any Windows or Linux player or Editor, physical iOS / Android devices, 16 KB-page Android devices, WebGL in browsers other than headless Chrome
+and on real devices, any Unity workflow on CI (see [CI](#ci)), compatibility with OpenJTalk full-context labels.
 
 Known limitations: the official Mecari CLI does not build on macOS (gloop fibers); `mecari_build_info`
 reports `pymecari_native_version: 0.0.0+unknown` (a pymecari limitation).
@@ -131,22 +142,22 @@ reports `pymecari_native_version: 0.0.0+unknown` (a pymecari limitation).
 
 | Platform | Native library build | Native smoke / real inference | Unity Editor | Player (Mono) | Player (IL2CPP) |
 |---|---|---|---|---|---|
-| macOS arm64 | ✅ local | ✅ | ✅ 6000.3.19f1 | ✅ | 🚧 not run |
-| macOS x86_64 / universal | ✅ local | ✅ x86_64 under Rosetta | 🚧 | 🚧 | 🚧 |
+| macOS arm64 | ✅ local | ✅ | ✅ 6000.0.87f1, 6000.3.19f1 | ✅ 6000.0.87f1, 6000.3.19f1 | 🚧 not run |
+| macOS x86_64 / universal | ✅ local | ✅ x86_64 under Rosetta | 🚧 | ✅ 6000.0.87f1 universal player, x86_64 under Rosetta | 🚧 |
 | Linux aarch64 | ✅ local, Docker (previous pin `e574794`) | ✅ smoke + CLI comparison | ⏳ | ⏳ | ⏳ |
 | Linux x86_64 | 🚧 not built yet | 🚧 | 🚧 | 🚧 | 🚧 |
 | Windows x64 | 🚧 not built yet | 🚧 | 🚧 | 🚧 | 🚧 |
 | Windows arm64 | 🚧 not built yet | ⏳ | ⏳ | ⏳ | ⏳ |
 | Android arm64-v8a | ✅ local | ✅ emulator | – | 🚧 | ✅ emulator (API 36, 4 KB pages) |
 | iOS (static library) | ✅ local | ✅ Simulator | – | – | ✅ Simulator (iOS 26.0) |
-| WebGL (static wasm archive) | ✅ local (Emscripten 3.1.38 / 4.0.19) | ✅ node only | – | – | 🚧 no Unity build, no browser run |
+| WebGL (static wasm archive) | ✅ local (emsdk 3.1.38 / 4.0.19) | ✅ node; ✅ headless Chrome 159 (macOS) | – | – | ✅ 6000.0.87f1, 6000.3.19f1 in headless Chrome; 🚧 other browsers, devices, 6000.5 |
 
 Per-OS build notes: [docs/BUILDING.md](docs/BUILDING.md). Android / iOS: [docs/MOBILE.md](docs/MOBILE.md).
 WebGL: [docs/WEBGL.md](docs/WEBGL.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 <!-- TODO(verify): Native Build / Compatibility / Native Mobile CI run URLs and results; Linux x86_64 and Windows x64 / arm64 builds; Linux aarch64 rebuilt on 09bec65. -->
 <!-- TODO(verify): Unity Editor / players on Linux, Windows and macOS x86_64; standalone IL2CPP players (macOS / Windows / Linux). -->
-<!-- TODO(verify): Unity WebGL player build and a browser run; iOS / Android physical-device runs (including a 16 KB-page Android device). -->
+<!-- TODO(verify): WebGL in other browsers / on devices, WebGL model download, Unity 6000.5 (Emscripten 4) WebGL build; iOS / Android physical-device runs (including a 16 KB-page Android device). -->
 
 ### CI
 
@@ -157,8 +168,7 @@ completed on GitHub yet. See [docs/CI_SETUP.md](docs/CI_SETUP.md).
 
 ## Requirements
 
-- Unity **6000.0** or later (C# 9). So far only Unity 6000.3.19f1 has actually been run; 6000.0.x is the
-  targeted minimum but has not been tested. <!-- TODO(verify): run the tests on Unity 6000.0.x. -->
+- Unity **6000.0** or later (C# 9). Tested on Unity 6000.0.87f1 and 6000.3.19f1 (macOS; see [Status](#status)).
   Plain .NET: .NET 8 (used by the tests).
 - A platform with a `mecari_capi` native binary (see [Platforms](#platforms)).
 - Network access the first time a model is used — unless you provide the model file yourself.
@@ -264,7 +274,8 @@ library on macOS arm64 (✅):
 
 So `r.Pronunciation` is the concatenation of the non-special parts, `きょーわいーてんきですね`.
 The C# result was checked end to end in the player smoke tests (✅, Unity 6000.3.19f1: macOS Mono, iOS Simulator
-IL2CPP, Android emulator IL2CPP): `Pronunciation` = `きょーわいーてんきですね`, accent phrases
+IL2CPP, Android emulator IL2CPP, WebGL in headless Chrome; Unity 6000.0.87f1: macOS Mono, WebGL in headless
+Chrome): `Pronunciation` = `きょーわいーてんきですね`, accent phrases
 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL).
 
 For a `readings` model the same sentence gives `きょう / は / いい / てんき / です / ね`
@@ -319,6 +330,9 @@ var spec = MecariModelCatalog.Get(MecariModel.PronsPitch);
 MecariModelSource.Validate(bytes, spec);              // size + SHA256
 using var a3 = MecariAnalyzer.CreateFromBytes(bytes, modelName: spec.Name);
 ```
+
+On **WebGL**, ship the model in StreamingAssets and load it with `CreateFromStreamingAssetsAsync`: this is the
+path verified in headless Chrome (✅). Downloading a model inside a WebGL player has not been verified (🚧).
 
 ### Accent phrases and pitch pattern
 
@@ -386,8 +400,8 @@ inside your app (StreamingAssets, Addressables, …) you must follow its license
 | **Tools > uMecari > Model Manager** | Download / verify / delete cached models, toggle offline mode, see the cache folder. |
 | **Tools > uMecari > Native Status** | Shows whether the native library loads, its ABI version, `build_info` JSON and which `Plugins/<platform>` binaries exist. Paste this into bug reports. |
 
-The menu items are registered in Unity 6000.3.19f1 (EditMode smoke test, ✅).
-<!-- TODO(verify): Editor windows operated by hand with the native library, and on Unity 6000.0.x. -->
+The menu items are registered in Unity 6000.0.87f1 and 6000.3.19f1 (EditMode smoke test, ✅).
+<!-- TODO(verify): Editor windows operated by hand with the native library. -->
 
 ## Samples
 
@@ -402,7 +416,8 @@ Import from **Package Manager > uMecari > Samples**.
 | Offline Demo | Load a model from StreamingAssets without network access. |
 | uPiper Integration | 🚧 Use uMecari as the Japanese phonemizer front-end for uPiper (adapter shipped as `.cs.txt`; needs uPiper). |
 
-The first five samples compile without errors or warnings on Unity 6000.3.19f1 (✅); they have not been run yet.
+The first five samples compile without errors or warnings on Unity 6000.0.87f1 and 6000.3.19f1 (✅); they have
+not been run yet.
 <!-- TODO(verify): run the samples in Play Mode with the native library. -->
 
 ## Architecture
@@ -416,7 +431,7 @@ The first five samples compile without errors or warnings on Unity 6000.3.19f1 (
         ▼
  UMecari.Backend.IMecariBackend
         ├── NativeBackend         P/Invoke → mecari_capi (C ABI v1)        desktop / mobile
-        ├── MecariWebGLBackend    DllImport("__Internal") → static wasm      WebGL 🚧
+        ├── MecariWebGLBackend    DllImport("__Internal") → static wasm      WebGL (headless Chrome ✅)
         └── MockBackend           fake output, TESTS ONLY, never selected implicitly
         │
         ▼

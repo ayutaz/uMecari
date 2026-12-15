@@ -13,7 +13,8 @@ Current version: `0.1.0-preview.1` (unreleased). See [CHANGELOG.md](../CHANGELOG
 
 Local verification below: 2026-12-15, macOS 26.2, Apple M4 Max (Mac16,6), Unity 6000.3.19f1,
 pymecari-built library at the current pin (pymecari `09bec65`, google/mecari `8c688b8`), unless
-stated otherwise. Unity 6000.0.x is not installed and has not been run.
+stated otherwise. Unity 6000.0.87f1 was also run on the same Mac (Editor tests, macOS Mono player,
+WebGL player); IL2CPP mobile / desktop players have not been run on 6000.0.
 
 ---
 
@@ -68,9 +69,9 @@ Details: [MODELS.md](MODELS.md).
 | Lifecycle: dispose native engines on domain reload, Play Mode exit, quit | 🚧 |
 | StreamingAssets loading (incl. Android `jar:file://`) | 🚧 |
 | Editor windows: **Tools > uMecari > Analyzer**, **Model Manager**, **Native Status** | 🚧 |
-| Samples: Basic Analysis, Batch Analysis, Furigana Demo, Pitch Accent Viewer, Offline Demo | 🚧 compile without errors or warnings on Unity 6000.3.19f1; not run |
+| Samples: Basic Analysis, Batch Analysis, Furigana Demo, Pitch Accent Viewer, Offline Demo | 🚧 compile without errors or warnings on Unity 6000.3.19f1 and 6000.0.87f1; not run |
 | Unity EditMode / PlayMode tests | ✅ local: Unity 6000.3.19f1 Editor, macOS arm64, Mono — EditMode 4/4, PlayMode 34/34 (incl. native inference), 0 skipped |
-| Unity 6000.0.x | 🚧 not tested <!-- TODO(verify): Unity 6000.0.x EditMode/PlayMode results --> |
+| Unity 6000.0.x | ✅ local: Unity 6000.0.87f1 Editor, macOS arm64, Mono (test-framework 1.6.0) — compile 0 errors / 0 warnings, EditMode 4/4, PlayMode 34/34 (incl. native inference), 0 skipped; macOS standalone Mono player (OSXUniversal) real inference on arm64 and x86_64 (Rosetta); WebGL player in headless Chrome (Phase 6). IL2CPP mobile / desktop players not run on 6000.0 |
 | Unity tests on CI (`unity-tests.yml`) | 🚧 not run — the Unity workflows fail on purpose until the maintainers configure `UNITY_EMAIL`, `UNITY_PASSWORD` and `UNITY_LICENSE` or `UNITY_SERIAL` ([CI_SETUP.md](CI_SETUP.md)) <!-- TODO(verify): unity-tests CI run URL --> |
 
 ## Phase 4 — Desktop native builds + CI
@@ -103,12 +104,15 @@ Design: approach A — pymecari's C ABI + all dependencies compiled into one was
 
 | Item | Status |
 |---|---|
-| Static archive built with Emscripten 3.1.38 (Unity 6000.0–6000.3, 19,214,148 B) and 4.0.19 (19,392,198 B) | ✅ local (macOS arm64) |
+| Static archive built with upstream Emscripten 3.1.38 (for Unity 6000.0–6000.3, which bundle Emscripten 3.1.39-git; 19,214,148 B) and 4.0.19 (Unity 6000.5+, 19,392,198 B) | ✅ local (macOS arm64) |
 | Archive linked into a node test with the real model: output byte-identical to the native library | ✅ 16/16 (4 models × 4 sentences); one archive works with all 3 exception link modes |
-| `MecariWebGLBackend` (C#, registered with `MecariBackends.Register` in WebGL players); Core async APIs run inline on WebGL | 🚧 code exists; not run in Unity |
+| Unity WebGL player build linking the 3.1.38 archive (IL2CPP, no threads) | ✅ local: Unity 6000.3.19f1 and 6000.0.87f1 (after three fixes: ICU `UCaseMap` rename, `await` continuations on the WebGL main thread, `MecariWebGLPluginSelector` keeping only the matching `em3` / `em4` archive) |
+| `MecariWebGLBackend` in a browser, model from StreamingAssets | ✅ local: headless Chrome 159 on macOS, local server — backend `webgl`, `IsRealInference == true`, output identical to the golden data for the sentence tested |
+| Unity 6000.5+ (Emscripten 4.x, `em4` archive) | 🚧 not run <!-- TODO(verify): Unity 6000.5 WebGL build --> |
+| Other browsers, real devices, Unity-side gzip / Brotli builds | 🚧 not run <!-- TODO(verify): other browsers / devices --> |
+| In-browser model download (CORS, IndexedDB quotas) and other Core async paths with real async work | 🚧 not verified <!-- TODO(verify): model download on WebGL --> |
 | CI `native-webgl.yml` | 🚧 not run |
-| Unity WebGL player build linking the archive | ⏳ not run <!-- TODO(verify): Unity WebGL player build --> |
-| Running in a browser, in-browser model loading (CORS, IndexedDB quotas) | ⏳ not verified <!-- TODO(verify): browser run --> |
+| CI `webgl.yml` (Unity WebGL build + Playwright) | 🚧 never run on GitHub |
 
 ## Phase 7 — Release and distribution
 
@@ -145,7 +149,8 @@ Design: approach A — pymecari's C ABI + all dependencies compiled into one was
   the CI run is pending.
 - **OpenJTalk full-context compatibility** of the phoneme / prosody output is not verified
   ([PHONEMES.md](PHONEMES.md)).
-- **Unity 6000.0.x** has not been tested (local tests used 6000.3.19f1).
+- **Unity 6000.0.x**: Editor tests, the macOS Mono player and the WebGL player ran on 6000.0.87f1;
+  IL2CPP mobile / desktop players have not been run on 6000.0.
 - **`tenji` model** is in the catalog but not verified with the native library.
 - **macOS universal binary in CI**: built and installed locally; the `lipo` job in CI and the
   `release.yml` staging have not run on GitHub yet (a local dry run of the staged package passed,
@@ -153,7 +158,9 @@ Design: approach A — pymecari's C ABI + all dependencies compiled into one was
 - **Code signing / notarization** of macOS binaries and attestations for release artifacts.
 - **Android**: a Unity player run on a 16 KB-page device and on a physical device.
 - **iOS**: a device run (device library with PluginImporter CPU `ARM64`; the simulator build is verified).
-- **WebGL**: Unity WebGL player build and browser run ([WEBGL.md](WEBGL.md)).
+- **WebGL**: the Unity WebGL build ran in headless Chrome on Unity 6000.0.87f1 and 6000.3.19f1; other
+  browsers, real devices, Unity 6000.5+ (em4), model download on WebGL and `webgl.yml` on GitHub are
+  still open ([WEBGL.md](WEBGL.md)).
 - **IL2CPP verification** on desktop players (macOS / Windows / Linux); mobile IL2CPP is verified only
   in the simulator / emulator.
 - **OpenUPM** publication.

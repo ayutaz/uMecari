@@ -181,17 +181,50 @@ uMecari has no native backend on WebGL. The Unity layer must register the WebGL 
 MecariBackends.Register(...) before use.
 ```
 
-WebGL is 🚧 **in progress and not verified in Unity yet**. WebGL has no native (dynamic) library;
+WebGL status: ✅ a Unity WebGL build runs with real inference in **headless Chrome 159 on macOS** (local
+server) on Unity 6000.0.87f1 and 6000.3.19f1; other browsers, devices, model download on WebGL and
+Unity 6000.5+ are 🚧 ([WEBGL.md](WEBGL.md) §6). WebGL has no native (dynamic) library;
 instead `MecariWebGLBackend` calls a wasm32 static archive (`libmecari_capi_webgl.a`) linked into the
 player, and registers itself with `MecariBackends.Register` at startup in WebGL players. You see this
 error when that backend is not registered (for example the build does not include
 `UMecari.Runtime`, or code runs before `SubsystemRegistration`). A missing or mismatched archive
 (`libmecari_capi_webgl_em3.a` / `_em4.a` for the editor's Emscripten line) fails earlier, at link time,
-with undefined `mecari_*` symbols. The archive itself was built
-and tested only under node (byte-identical to the native library); **no Unity WebGL player build and
-no browser run have been done yet**. See [WEBGL.md](WEBGL.md). In-browser model download is also not
-supported (CORS on GitHub release assets, IndexedDB quotas): ship the bytes and use `CreateFromBytes`.
-<!-- TODO(verify): Unity WebGL player build + browser run -->
+with undefined `mecari_*` symbols. Ship the model in StreamingAssets and load it with
+`MecariUnityAnalyzer.CreateFromStreamingAssetsAsync` (verified in the browser), or pass the bytes to
+`CreateFromBytes`. In-browser model download is not verified (CORS on GitHub release assets,
+IndexedDB quotas).
+
+### WebGL link: `wasm-ld: error: duplicate symbol: UCaseMap::UCaseMap(...)`
+
+The archive was built without `-DUCaseMap=UMecariUCaseMap`. Unity's WebGL player links its own ICU 73,
+and ICU does not version the C++ struct `UCaseMap`, so it clashes with the ICU inside the archive.
+Rebuild the archive with the current `native/webgl/build_webgl.sh` (it adds the define) and install it
+again with `install_webgl.sh`. Details: [WEBGL.md](WEBGL.md) §4.
+
+### WebGL build: `llvm-ar: error: ... invalid relocation type: 26`
+
+Both `libmecari_capi_webgl_em3.a` and `_em4.a` reached the build. PluginImporter define constraints are
+not applied to native static libraries; the editor script `MecariWebGLPluginSelector` (in
+`UMecari.Editor`) keeps only the archive for the editor's Emscripten line. Make sure the package's
+Editor assembly compiles (no compile errors in the project) so the selector runs, or keep only the
+archive for your editor line in `Runtime/Plugins/WebGL/`. Details: [WEBGL.md](WEBGL.md) §3.
+
+### WebGL: `CreateFromStreamingAssetsAsync` (or another `await`) never finishes in the browser
+
+WebGL players have no threads. A `ConfigureAwait(false)` continuation of a task that completed
+asynchronously on the main thread (e.g. a `UnityWebRequest`) is queued to the ThreadPool, which never
+runs there, so the `await` never resumes. uMecari's Unity glue resumes on the captured context in WebGL
+players (`MecariMainThread.ContinueOnCapturedContext`); before that fix it hung after fetching the
+model. In your own code, do not use `ConfigureAwait(false)` on such awaits in WebGL players, and never
+wrap uMecari calls in `Task.Run` there.
+
+### `install_webgl.sh`: "was built with emscripten 3.1.38 but UNITY_EMSCRIPTEN=..."
+
+Set `UNITY_EMSCRIPTEN` to the exact content of the editor's
+`PlaybackEngines/WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt`. Unity
+6000.0.87f1 and 6000.3.19f1 report `3.1.39-git` (an upstream snapshot after 3.1.38), which the script
+maps to release 3.1.38, the version the em3 archive is built with. A plain `X.Y.Z` must match the
+archive exactly. Details: [WEBGL.md](WEBGL.md) §3.
 
 ### IL2CPP: missing types or methods after stripping
 
@@ -201,7 +234,9 @@ generation). If you see `MissingMethodException` / `EntryPointNotFoundException`
 players, make sure the package's `link.xml` is not excluded by your build pipeline and report an
 issue. IL2CPP status (🚧 overall): verified locally with Unity 6000.3.19f1 in an **iOS Simulator**
 player (iPhone 17 Pro, iOS 26.0, arm64) and an **Android** player on an arm64 emulator (API 36), both
-with real native inference ([MOBILE.md](MOBILE.md#6-unity-player-smoke-test-il2cpp)). Standalone IL2CPP
+with real native inference ([MOBILE.md](MOBILE.md#6-unity-player-smoke-test-il2cpp)), and with Unity
+6000.0.87f1 and 6000.3.19f1 in **WebGL** players run in headless Chrome 159 on macOS
+([WEBGL.md](WEBGL.md) §6). On Unity 6000.0.87f1 no IL2CPP player other than WebGL has been run. Standalone IL2CPP
 players (macOS, Windows, Linux) have not been run (the Mac IL2CPP module is not installed), and
 `unity-il2cpp.yml` has not run on CI (the Unity license secrets are not configured).
 <!-- TODO(verify): standalone IL2CPP player results (macOS/Windows/Linux) and the managed stripping level tested -->

@@ -24,7 +24,7 @@ flowchart TD
     A["Public API (namespace UMecari)<br/>MecariAnalyzer / MecariSettings / MecariRuntime<br/>result types / MecariModelManager"]
     B["IMecariBackend / IMecariEngineHandle<br/>(namespace UMecari.Backend)<br/>selected by MecariBackends.Default"]
     N["NativeBackend (UMecari.Interop)<br/>P/Invoke → mecari_capi C ABI v1"]
-    W["MecariWebGLBackend (UMecari.Unity.WebGL)<br/>🚧 same C ABI, static wasm archive<br/>linked into the player (see §11)"]
+    W["MecariWebGLBackend (UMecari.Unity.WebGL)<br/>same C ABI, static wasm archive<br/>linked into the player (see §11)"]
     M["MockBackend<br/>TESTS ONLY — fake kana, IsRealInference = false"]
     C["libmecari_capi — pymecari's C ABI implementation<br/>(ayutaz/pymecari native/src, pinned in native/upstream/PYMECARI)<br/>same binary/ABI as pymecari's wheels"]
     U["Official Mecari C++ core @ 8c688b8<br/>(pymecari's third_party/mecari submodule)<br/>NormalizeAndRewrite → Analyze → PredictAccents"]
@@ -103,21 +103,23 @@ no `System.Text.Json`, no `dynamic`, no reflection-heavy LINQ. `Runtime/link.xml
 `UMecari.Core` and `UMecari.Runtime` completely, and the P/Invoke class and SafeHandle carry a
 `[Preserve]` attribute. IL2CPP is 🚧 overall.
 
-Players verified so far (Unity 6000.3.19f1, macOS 26.2 host (Apple M4 Max), pymecari-built library,
-real `prons_pitch` model, smoke runner, 2026-12-15). Each run reported `backend = native` and
-`IsRealInference == true`:
+Players verified so far (Unity 6000.3.19f1 unless stated, macOS 26.2 host (Apple M4 Max), pymecari-built
+library, real `prons_pitch` model, smoke runner, 2026-12-15). Each run reported `IsRealInference == true`
+and `backend = native` (WebGL: `backend = webgl`):
 
 | Player | Status |
 |---|---|
-| macOS standalone, Mono | ✅ |
+| macOS standalone, Mono | ✅ 6000.3.19f1; ✅ 6000.0.87f1 (OSXUniversal player, run on arm64 and on x86_64 under Rosetta) |
 | iOS, IL2CPP, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1) | ✅ — no physical device run |
 | Android, IL2CPP, arm64-v8a, arm64 emulator (API 36, 4 KB pages) | ✅ — no physical device, no 16 KB-page device |
 | macOS standalone, IL2CPP | 🚧 not run (the Mac IL2CPP module is not installed) |
 | Windows / Linux players (Mono or IL2CPP) | 🚧 not run |
-| WebGL | 🚧 not run (the WebGL module is not installed), see §11 |
+| WebGL (IL2CPP, no threads) | ✅ 6000.3.19f1 and 6000.0.87f1: Unity WebGL build run in headless Chrome 159 on macOS (local server), `backend = webgl`; other browsers and real devices not run, see §11 |
 
-Steps for the mobile players: [MOBILE.md](MOBILE.md). Unity 6000.0.x has not been run.
-<!-- TODO(verify): IL2CPP desktop players (macOS / Windows / Linux), physical iOS / Android devices, Unity 6000.0.x, unity-il2cpp.yml on CI. -->
+On Unity 6000.0.87f1 only the Editor tests, the macOS Mono player and the WebGL build were run; IL2CPP
+players (iOS / Android / desktop) and devices have not been run on 6000.0.
+Steps for the mobile players: [MOBILE.md](MOBILE.md).
+<!-- TODO(verify): IL2CPP desktop players (macOS / Windows / Linux), physical iOS / Android devices, IL2CPP players on Unity 6000.0.x, unity-il2cpp.yml on CI. -->
 
 ---
 
@@ -302,10 +304,12 @@ Consequences for user code:
 
 Verified in the Unity 6000.3.19f1 Editor (macOS 26.2, Apple M4 Max, Mono, 2026-12-15): EditMode 4/4 and
 PlayMode 34/34 tests passed, 0 skipped, including PlayMode tests with real native inference.
+The same suites passed in the Unity 6000.0.87f1 Editor (same Mac, Mono, test-framework 1.6.0):
+compile 0 errors / 0 warnings, EditMode 4/4, PlayMode 34/34, 0 skipped.
 `Tests/Editor/PlayModeLifecycleTests.cs` (enter / exit Play Mode three times, no live analyzer
 left) passed, but it uses `MockBackend`.
 
-<!-- TODO(verify): domain reload / play mode exit with a *native* analyzer alive in the Unity Editor; Unity 6000.0.x. -->
+<!-- TODO(verify): domain reload / play mode exit with a *native* analyzer alive in the Unity Editor. -->
 
 ---
 
@@ -412,7 +416,8 @@ this repository and applied on top of the pinned pymecari workspace; each one is
 pymecari and is listed in [design/UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md):
 `native/mobile/patches/0200-android-gloop-bionic.patch` (gloop `bswap_*` redefinition on Android
 Bionic) and `native/webgl/patches/subako_nlp_clang17.patch` (subako_nlp friend templates rejected
-by clang < 18, i.e. Emscripten 3.1.38 used by Unity 6000.0–6000.3 WebGL). When pymecari ships an
+by clang < 18, i.e. the upstream Emscripten 3.1.38 used for the archive that Unity 6000.0–6000.3 link;
+those editors bundle Emscripten 3.1.39-git with a clang 17 fork). When pymecari ships an
 equivalent, bump the pin and delete the staged patch.
 
 **Correctness checks** (pymecari-built library, 2026-12-15):
@@ -451,7 +456,7 @@ Platform status of the native build (pymecari-built library):
 | `windows-arm64` | 🚧 Not built (opt-in CI label) <!-- TODO(verify): windows-arm64 build + smoke result. --> |
 | `android-arm64` | 🚧 Local build ✅ on pin `09bec65` (NDK 28.2, API 24, 4,117,216 B stripped, 16 KB LOAD alignment, 12 exports, NEEDED liblog/libc/libm/libdl), emulator smoke ✅ and Unity IL2CPP player on an arm64 emulator ✅ (API 36, 4 KB pages); no 16 KB-page device, no physical device ([MOBILE.md](MOBILE.md)) |
 | iOS (static / xcframework) | 🚧 Local build ✅ on pin `09bec65` (device `.a` 19,691,136 B, simulator `.a` 19,721,768 B, xcframework), iOS Simulator C smoke ✅ and Unity IL2CPP player in the iOS Simulator ✅ (iPhone 17 Pro, iOS 26.0, arm64); no device run ([MOBILE.md](MOBILE.md)) |
-| WebGL (wasm32 static archive) | 🚧 Archives built with Emscripten 3.1.38 (19,214,148 B) and 4.0.19 (19,392,198 B), node smoke byte-identical to the native library (16/16); no Unity WebGL build, no browser run ([WEBGL.md](WEBGL.md), §11) |
+| WebGL (wasm32 static archive) | 🚧 Archives built with Emscripten 3.1.38 (19,214,148 B) and 4.0.19 (19,392,198 B), node smoke byte-identical to the native library (16/16); the 3.1.38 archive (rebuilt with `-DUCaseMap=UMecariUCaseMap`) is ✅ linked into Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds and run in headless Chrome 159 on macOS; 4.0.19 archive not linked by Unity yet ([WEBGL.md](WEBGL.md), §11) |
 
 GitHub Actions (Native Build, Native Mobile, Compatibility) has not completed a run for these
 labels yet. <!-- TODO(verify): CI run URLs per label. -->
@@ -463,7 +468,7 @@ Step-by-step instructions: [BUILDING.md](BUILDING.md). CI details: [CI_SETUP.md]
 
 ---
 
-## 11. WebGL backend 🚧 (option A chosen)
+## 11. WebGL backend (option A chosen)
 
 WebGL has no native plugins and no threads, so `NativeBackend` cannot be used. **Option A was
 chosen and implemented:** pymecari's C ABI implementation plus every dependency is compiled with
@@ -478,9 +483,29 @@ measurements: [WEBGL.md](WEBGL.md).
 | Archive built with Emscripten 3.1.38 (Unity 6000.0–6000.3, 19,214,148 B) and 4.0.19 (19,392,198 B) | ✅ local |
 | Archive linked with `emcc` into a node test with the real model: output byte-identical to the native library (16/16: 4 models × 4 sentences) | ✅ local |
 | One archive links with all 3 Unity WebGL exception modes | ✅ local |
-| `MecariWebGLBackend` (code exists; async APIs run inline on WebGL) | 🚧 not run in Unity <!-- TODO(verify): MecariWebGLBackend marshalling run. --> |
-| Unity WebGL player build linking the archive | 🚧 not run (WebGL module not installed) |
-| Running in a browser | 🚧 not run |
+| Unity WebGL player build linking the 3.1.38 archive (IL2CPP, no threads, compression Disabled) | ✅ local: Unity 6000.3.19f1 and 6000.0.87f1 (both bundle Emscripten 3.1.39-git, upstream `a2ee372`, clang 17 Unity fork; the archive built with upstream emsdk 3.1.38 links fine) |
+| `MecariWebGLBackend` in a browser: model from StreamingAssets (`CreateFromStreamingAssetsAsync`), analysis | ✅ local: headless Chrome 159.0.8154.59 on macOS, served from 127.0.0.1; `backend = webgl`, `IsRealInference == true`, output identical to the golden data for the sentence tested (今日はいい天気ですね。) |
+| Unity 6000.5+ (Emscripten 4.x, `em4` archive) | 🚧 not run |
+| Other browsers, real devices (desktop or mobile), Unity-side gzip / Brotli builds, `webgl.yml` on GitHub | 🚧 not run |
+| Model download on WebGL, and other Core async paths with real async work (e.g. download retries) | 🚧 not verified |
+
+Three fixes were needed for the first Unity WebGL build (2026-12-15): the archive's ICU `UCaseMap`
+is renamed (`-DUCaseMap=UMecariUCaseMap` in `build_webgl.sh`) to avoid a clash with Unity's ICU 73;
+`await` continuations resume on the WebGL main thread; and `MecariWebGLPluginSelector` includes only
+the `em3` or `em4` archive matching the editor (`defineConstraints` are ignored for static
+libraries). Single-page measurements (not benchmarks), headless Chrome 159 (SwiftShader) on macOS 26.2,
+Apple M4 Max, uncompressed build:
+
+| | Unity 6000.3.19f1 | Unity 6000.0.87f1 |
+|---|---|---|
+| `.wasm` (gzip -9 / Brotli q11, measured locally) | 22,199,975 B (7,179,961 / 5,245,702) | 18,921,478 B (5,968,658 / 4,371,610) |
+| `.data` / `framework.js` / loader | 4,494,361 / 407,668 / 26,982 B | 4,710,070 / 395,100 / 26,455 B |
+| Model creation from bytes (`prons_pitch`) | ~0.99–1.0 s | not recorded |
+| One analysis | ~10 ms | 11.7 / 10.7 ms (2 runs) |
+| Page load → result | ~4.9 s (StreamingAssets fetch ~2.1 s) | 5.09 / 4.90 s (2 runs) |
+
+There is no baseline build without uMecari, so the share of the player size that uMecari adds has
+not been measured.
 
 Alternatives considered and **rejected**:
 
@@ -492,6 +517,9 @@ Alternatives considered and **rejected**:
 
 Model delivery issues in the browser (see [MODELS.md](MODELS.md#cache-location-per-platform)):
 
+- **Recommended:** ship the model in `StreamingAssets` and load it with
+  `CreateFromStreamingAssetsAsync` (the path verified in the browser runs above). Downloading a
+  model on WebGL has not been verified.
 - GitHub release assets are redirected to a host whose **CORS** headers you do not control, so
   the browser cannot download them directly. Ship the bytes with the build or from your own
   CORS-enabled host and use `MecariAnalyzer.CreateFromBytes`.
@@ -502,7 +530,7 @@ Model delivery issues in the browser (see [MODELS.md](MODELS.md#cache-location-p
 
 Research notes: [RESEARCH.md](RESEARCH.md). Plan: [ROADMAP.md](ROADMAP.md).
 
-<!-- TODO(verify): Unity WebGL player build + browser run (player size, model load time). -->
+<!-- TODO(verify): Unity WebGL on other browsers / real devices / 6000.5 (em4); model download on WebGL. -->
 
 ---
 

@@ -520,13 +520,20 @@ Unity side:
 
 Source: https://docs.unity.com/en-us/engine/6000.3/manual/platform-specific/webgl/develop/native-plugins-with-emscripten, and the 6000.0 page.
 
-| Unity | Emscripten |
+| Unity | Emscripten (as read from the docs at research time) |
 |---|---|
-| 6000.0, 6000.1, 6000.2, 6000.3 | **3.1.38-unity** |
+| 6000.0, 6000.1, 6000.2, 6000.3 | ~~3.1.38-unity~~ — see the correction below |
 | 6000.4 | UNVERIFIED |
-| 6000.5+ | 4.0.19-unity |
+| 6000.5+ | 4.0.19-unity (UNVERIFIED in an installed editor) |
 
-- The exact sub-version (e.g. `3.1.38.4-unity`) is in `PlaybackEngines/WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt`.
+> **Correction (2026-12-15, checked in installed editors):** Unity **6000.0.87f1** and **6000.3.19f1**
+> both bundle Emscripten **3.1.39-git** (upstream commit `a2ee372`, after the 3.1.38 release; clang 17
+> Unity fork), not a "3.1.38-unity" release. The uMecari archive built with upstream emsdk **3.1.38**
+> links and runs with both (Unity WebGL build + headless Chrome, §10). 6000.1 / 6000.2 / 6000.4 / 6000.5
+> were not installed. `native/webgl/install_webgl.sh` maps `UNITY_EMSCRIPTEN=X.Y.Z-git` to release
+> `X.Y.(Z-1)` (3.1.39-git → 3.1.38).
+
+- The exact version string is in `PlaybackEngines/WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt`.
 
 **Static linking**
 
@@ -598,7 +605,7 @@ OpenUPM (https://openupm.com/docs/adding-upm-package):
 
 **Our sizes** (measured 2026-12-15 with the pymecari-built library; see §10)
 
-- Native files: macOS universal dylib 10,631,352 B; Android arm64-v8a `.so` 4,117,216 B (stripped); iOS device `.a` 19,691,136 B and simulator `.a` 19,721,768 B; WebGL static archive 19,214,148 B (Emscripten 3.1.38) / 19,392,198 B (4.0.19); linux-aarch64 `.so` 5,990,992 B (previous pin). linux-x86_64 and Windows: not built yet. <!-- TODO(verify): linux-x86_64 / windows-x64 / windows-arm64 sizes -->
+- Native files: macOS universal dylib 10,631,352 B; Android arm64-v8a `.so` 4,117,216 B (stripped); iOS device `.a` 19,691,136 B and simulator `.a` 19,721,768 B; WebGL static archive 19,214,148 B (Emscripten 3.1.38) / 19,392,198 B (4.0.19) (Unity WebGL player sizes: [WEBGL.md](WEBGL.md)); linux-aarch64 `.so` 5,990,992 B (previous pin). linux-x86_64 and Windows: not built yet. <!-- TODO(verify): linux-x86_64 / windows-x64 / windows-arm64 sizes -->
 - Staged package `.tgz` (dry run): 19.06 MB with macOS + Android + iOS plugins, 4.45 MB macOS only, 148 KB without plugins.
 - Every file is below GitHub's 50 MiB warning; the package is far below the OpenUPM limit.
 
@@ -766,7 +773,8 @@ All results below use the **real pymecari-built native library** and the four an
 | uMecari library vs official CLI (`scripts/compat/compare.py`, corpus `tests/golden/test_sentences.tsv`) | Linux aarch64, Docker manylinux_2_28 container on the Mac (library and CLI built on the previous pin `e5747941`; golden output is byte-identical across pins) | All 4 models: 379 compared, 14 skipped (newline / empty inputs, by design). `pron`, `accent_nucleus`, `phrase_boundary`, `normalized_text`: 379/379. Tokenization: 379/379 with 2 tolerated normalization-expanded merges ("㈱": the CLI prints 3 lines for "(株)", the C ABI returns one token with 3 `pron_parts`); exact tokenization 377/379. | ✅ (local Docker). GitHub Actions `Compatibility` (linux-x86_64): 🚧 not completed yet <!-- TODO(verify): Compatibility workflow run URL --> |
 | uMecari C# conversion vs pymecari's Python conversion | .NET tests, macOS arm64 | 1443 cases (pymecari unit data 4 + golden 359 × 4) identical: tokens, offsets, pron parts, accent phrases, nucleus, pitch, phonemes, prosody symbols, mora prosody | ✅ |
 | Golden data across pins | macOS arm64 | `tests/golden/` regenerated from the pymecari-built library (4 models × 359 sentences); byte-identical between pin `e5747941` and pin `09bec65` | ✅ |
-| WebGL static archive vs native library | node, macOS host | Byte-identical output 16/16 (4 models × 4 sentences), Emscripten 3.1.38 and 4.0.19 | ✅ (node only; Unity WebGL build / browser not run) |
+| WebGL static archive vs native library | node, macOS host | Byte-identical output 16/16 (4 models × 4 sentences), Emscripten 3.1.38 and 4.0.19 | ✅ (node) |
+| Unity WebGL player (3.1.38 archive, IL2CPP, no threads, model from StreamingAssets) vs golden data | Unity 6000.3.19f1 and 6000.0.87f1 WebGL builds, headless Chrome 159 on macOS, local server | backend `webgl`, `IsRealInference == true`; 「今日はいい天気ですね。」 → `きょーわいーてんきですね`, phrases 今日は (1, HLL) / いい (1, HL) / 天気ですね (1, HLLLLL), identical to the golden data for that sentence | ✅ (one sentence; other browsers, devices and Unity 6000.5+ not run) |
 
 Deliberate deviations from pymecari's Python conversion (documented in [PHONEMES.md](PHONEMES.md) and
 proposed upstream in [`docs/design/UPSTREAM_PROPOSALS.md`](design/UPSTREAM_PROPOSALS.md)): unknown accent
@@ -824,7 +832,7 @@ limitation; requested upstream).
 
 | | A: static `.a` linked by Unity's Emscripten | B: separate wasm module + `.jslib` bridge |
 |---|---|---|
-| Toolchain | Must match Unity: 3.1.38-unity for 6000.0–6000.3, 4.0.19 for 6000.5+; one build per Unity Emscripten line | Upstream emsdk 7.0.5, independent of Unity |
+| Toolchain | Must match Unity's Emscripten line: 3.x for 6000.0–6000.3 (assumed "3.1.38-unity" at research time; the editors actually bundle 3.1.39-git, and an upstream 3.1.38 archive links), 4.0.19 for 6000.5+; one build per Unity Emscripten line | Upstream emsdk 7.0.5, independent of Unity |
 | Build risk | **High**: C++20 + abseil 2026 + gloop on an LLVM-17-era Emscripten is untested; patches likely | Low: upstream CI already builds `mecari_wasm` |
 | Settings coupling | Exceptions, WASM2023 and threads flags must match each user's project settings (several variants) | None |
 | API | Same P/Invoke and C ABI as native; synchronous after load | Async load/instantiate; analyze can be **synchronous** through jslib after load; JSON copied between heaps |
@@ -834,8 +842,12 @@ limitation; requested upstream).
 
 > **Decision update (2026-12-15):** option **A** was chosen and implemented after this analysis:
 > the static archive builds with Emscripten 3.1.38 and 4.0.19, and its output is byte-identical to the
-> native library in a node smoke test (16/16). It has not been linked into a Unity WebGL build or run
-> in a browser yet (🚧). See [WEBGL.md](WEBGL.md). The original recommendation is kept below for context.
+> native library in a node smoke test (16/16). On 2026-12-15 the 3.1.38 archive was linked into Unity
+> 6000.3.19f1 and 6000.0.87f1 WebGL builds that ran real inference in headless Chrome 159 on macOS (✅);
+> other browsers, devices, Unity 6000.5+ (em4) and model download on WebGL are 🚧. The "Payload" row
+> above is a research-time estimate: no Unity WebGL build without uMecari was made, so the size uMecari
+> adds has not been measured. See [WEBGL.md](WEBGL.md). The original recommendation is kept below for
+> context.
 
 **Historical — recommendation at the time of research: ship B first** (superseded by the decision update above).
 
@@ -885,12 +897,12 @@ limitation; requested upstream).
 - Actions: `game-ci/unity-test-runner@v4.4.1` and `game-ci/unity-builder@v6.0.1`.
 - Secrets: `UNITY_EMAIL`, `UNITY_PASSWORD`, and `UNITY_LICENSE` or `UNITY_SERIAL`. They are **not configured yet**, so the Unity workflows fail on purpose until the maintainers add them ([CI_SETUP.md](CI_SETUP.md)).
 - Native builds run outside the Unity images (manylinux_2_28 containers for Linux).
-- Status: no Unity job has run on GitHub Actions yet. Locally, Unity **6000.3.19f1** (macOS arm64, Mono) passed EditMode 4/4 and PlayMode 34/34; 6000.0.x has not been installed or run. <!-- TODO(verify): Unity 6000.0.x run -->
+- Status: no Unity job has run on GitHub Actions yet. Locally (macOS arm64, Mono), Unity **6000.3.19f1** and **6000.0.87f1** both passed EditMode 4/4 and PlayMode 34/34 (6000.0.87f1: compile 0 errors / 0 warnings, test-framework 1.6.0; macOS Mono player real inference on arm64 and under Rosetta). IL2CPP players have not been run on 6000.0.
 
 ## Blocking risks
 
 1. **Windows**: at research time gloop did not build with clang-cl (pymecari probe run 49446110087: `pthread.h`, `sys/resource.h`, `sys/time.h` in `gloop/thread/fiber`). pymecari `09bec65`, the current pin, brings Windows support (`.def` exports, static MSVC runtime). uMecari has not yet built windows-x64 / windows-arm64 locally, and the GitHub Actions Native Build has not completed yet (🚧). <!-- TODO(verify): windows-x64 / windows-arm64 Native Build run URL -->
-2. **WebGL option A** (Emscripten 3.1.38): resolved at archive level — builds with 3.1.38 and 4.0.19 (one staged patch, see `docs/design/UPSTREAM_PROPOSALS.md`), node output identical to native. Still open: Unity WebGL build and browser run ([WEBGL.md](WEBGL.md)).
+2. **WebGL option A** (Emscripten 3.1.38): resolved at archive level — builds with 3.1.38 and 4.0.19 (one staged patch, see `docs/design/UPSTREAM_PROPOSALS.md`), node output identical to native. *Update 2026-12-15:* Unity 6000.3.19f1 and 6000.0.87f1 WebGL builds ran real inference in headless Chrome 159 on macOS, after three uMecari-side fixes (ICU `UCaseMap` rename, `await` continuations on the WebGL main thread, one em3/em4 archive per build). Still open: other browsers, devices, Unity 6000.5+ (em4), model download on WebGL ([WEBGL.md](WEBGL.md)).
 3. **iOS and Android** builds of Mecari have never been attempted by anyone: there are no bazel platform or toolchain configs for them in upstream or pymecari. Expect patch work in gloop and tcmalloc, as for Windows.
    *Update 2026-12-15:* uMecari's `native/mobile/` overlay now builds both (iOS Simulator smoke and Android arm64 emulator smoke passed). Unity 6000.3.19f1 IL2CPP players also ran real inference in the iOS Simulator (iPhone 17 Pro, iOS 26.0) and on an Android arm64 emulator (API 36, 4 KB pages); no physical device run yet — see [MOBILE.md](MOBILE.md).
 4. **pymecari is moving fast**:
