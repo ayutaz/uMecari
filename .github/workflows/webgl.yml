@@ -1,6 +1,16 @@
-# Unity WebGL build + Playwright smoke test (loads the page in headless Chromium and waits
-# for the UMECARI_SMOKE_OK console marker). Deploys to GitHub Pages only on main / manual
-# runs, and only after the smoke test passed.
+# Unity WebGL build + Playwright smoke test.
+#
+# 1. native-webgl.yml (workflow_call) builds uMecari's wasm32 static archive with Emscripten
+#    3.1.38, the release Unity 6000.0-6000.3 editors correspond to (they bundle the snapshot
+#    3.1.39-git). No secrets are passed to it.
+# 2. The archive is installed into the package with native/webgl/install_webgl.sh (which refuses
+#    an archive built for another Emscripten release), the real prons_pitch model is staged
+#    into StreamingAssets (sha256 checked) and Unity builds the WebGL player (IL2CPP, which links
+#    the archive into the player's WebAssembly module).
+# 3. The page is loaded in headless Chromium; the smoke runner (Assets/Demo) analyzes a sentence
+#    and the job asserts the report: ok, backend "webgl" and isRealInference true.
+# Deploys to GitHub Pages only on main / manual runs, and only after the smoke test passed.
+# Unity 6000.5+ (Emscripten 4.x) is not covered here: only the em3 archive is built.
 name: WebGL
 
 on:
@@ -10,6 +20,9 @@ on:
       - "Assets/**"
       - "Packages/**"
       - "ProjectSettings/**"
+      - "native/webgl/**"
+      - "native/upstream/PYMECARI"
+      - ".github/workflows/native-webgl.yml"
       - ".github/workflows/webgl.yml"
   pull_request:
     branches: [main, develop]
@@ -18,6 +31,9 @@ on:
       - "Packages/com.ayutaz.umecari/Runtime/Unity/**"
       - "Packages/com.ayutaz.umecari/Runtime/Plugins/WebGL/**"
       - "ProjectSettings/**"
+      - "native/webgl/**"
+      - "native/upstream/PYMECARI"
+      - ".github/workflows/native-webgl.yml"
       - ".github/workflows/webgl.yml"
   workflow_dispatch:
     inputs:
@@ -29,6 +45,10 @@ on:
         description: Unity editor version
         type: string
         default: 6000.0.87f1
+      unityEmscripten:
+        description: "Emscripten version of that editor (emscripten-version.txt, e.g. 3.1.39-git); empty = known editors only"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -45,6 +65,9 @@ env:
   MODEL_FILE: mecari_prons_pitch.bin.xz
   MODEL_SHA256: 43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3
   PLAYWRIGHT_VERSION: 1.66.0
+  # Must match `emscripten` of the native-webgl job below (artifact native-webgl-em<version>).
+  WEBGL_EMSCRIPTEN: 3.1.38
+  WEBGL_ARCHIVE_DIR: build/native/webgl-em3.1.38
 
 jobs:
   license:
@@ -52,9 +75,20 @@ jobs:
     uses: ./.github/workflows/unity-license-check.yml
     secrets: inherit
 
+  # Built only when the Unity jobs can run (same gate as native-lib in unity-build.yml).
+  # No secrets are passed to it. On fork / Dependabot PRs the license check only leaves a
+  # notice and this job, the build and the smoke test show as skipped (not passed).
+  native-webgl:
+    name: Native WebGL archive
+    needs: license
+    if: needs.license.outputs.available == 'true'
+    uses: ./.github/workflows/native-webgl.yml
+    with:
+      emscripten: "3.1.38"
+
   build:
     name: Build WebGL
-    needs: license
+    needs: [license, native-webgl]
     if: needs.license.outputs.available == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -75,6 +109,38 @@ jobs:
           large-packages: false
           docker-images: true
           swap-storage: false
+
+      - name: Download WebGL archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-webgl-em${{ env.WEBGL_EMSCRIPTEN }}
+          path: ${{ env.WEBGL_ARCHIVE_DIR }}
+
+      - name: Install WebGL archive into the package
+        env:
+          INPUT_EMSCRIPTEN: ${{ inputs.unityEmscripten }}
+        run: |
+          set -euo pipefail
+          IFS=. read -r major minor _ <<<"$UNITY_VERSION"
+          if [ "$major" -gt 6000 ] || { [ "$major" -eq 6000 ] && [ "$minor" -ge 5 ]; }; then
+            echo "::error::Unity $UNITY_VERSION uses Emscripten 4.x; this workflow only builds the em3 archive ($WEBGL_EMSCRIPTEN)"; exit 1
+          fi
+          # Emscripten bundled with the editor (<Editor>/PlaybackEngines/WebGLSupport/BuildTools/
+          # Emscripten/emscripten/emscripten-version.txt). Known values were read from the editors
+          # used for the local WebGL builds; install_webgl.sh maps X.Y.Z-git to release X.Y.(Z-1).
+          em="$INPUT_EMSCRIPTEN"
+          if [ -z "$em" ]; then
+            case "$UNITY_VERSION" in
+              6000.0.87f1|6000.3.19f1) em=3.1.39-git ;;
+              *) echo "::error::Emscripten version of Unity $UNITY_VERSION is not known; rerun with -f unityEmscripten=<emscripten-version.txt of that editor>"; exit 1 ;;
+            esac
+          fi
+          (cd "$WEBGL_ARCHIVE_DIR" && sha256sum -c SHA256SUMS)
+          cat "$WEBGL_ARCHIVE_DIR/build_info.json"
+          UNITY_EMSCRIPTEN="$em" bash native/webgl/install_webgl.sh "$WEBGL_ARCHIVE_DIR"
+          test -s Packages/com.ayutaz.umecari/Runtime/Plugins/WebGL/libmecari_capi_webgl_em3.a
+          echo "UNITY_EMSCRIPTEN=$em" >> "$GITHUB_ENV"
+          find Packages/com.ayutaz.umecari/Runtime/Plugins -type f | sort
 
       - name: Cache model
         id: model-cache
@@ -97,6 +163,7 @@ jobs:
           # model next to the page. The path is git-ignored.
           mkdir -p Assets/StreamingAssets/uMecari
           cp "build/models/$MODEL_FILE" Assets/StreamingAssets/uMecari/
+          echo "$MODEL_SHA256  Assets/StreamingAssets/uMecari/$MODEL_FILE" | sha256sum -c -
 
       - name: Cache Unity Library
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -123,6 +190,8 @@ jobs:
           # Uncompressed output so any static server (and Pages) can serve it as-is.
           customParameters: -umecariBackend IL2CPP -umecariWebGLCompression Disabled
           versioning: None
+          # The archive (Plugins/WebGL) and the model (StreamingAssets) are staged above; both
+          # paths are git-ignored.
           allowDirtyBuild: true
 
       - name: Fix file ownership
@@ -138,6 +207,29 @@ jobs:
           echo "SITE_DIR=$site" >> "$GITHUB_ENV"
           du -sh "$site"; find "$site" -type f -size +100M -print | sed 's/^/::error::file > 100 MB (Pages limit): /'
           if [ -n "$(find "$site" -type f -size +100M)" ]; then exit 1; fi
+
+      - name: Check that the archive and the model are in the build
+        run: |
+          set -euo pipefail
+          wasm="$(find "$SITE_DIR/Build" -name '*.wasm' | head -1)"
+          [ -n "$wasm" ] || { echo "::error::no uncompressed .wasm in $SITE_DIR/Build"; ls -l "$SITE_DIR/Build"; exit 1; }
+          # String from the Mecari engine compiled into libmecari_capi_webgl_em3.a.
+          grep -qaF 'mecari/corpus.proto' "$wasm" || { echo "::error::$wasm does not contain the Mecari native code (archive not linked)"; exit 1; }
+          echo "$MODEL_SHA256  $SITE_DIR/StreamingAssets/uMecari/$MODEL_FILE" | sha256sum -c -
+
+      - name: Check the editor's Emscripten against the archive
+        run: |
+          set -euo pipefail
+          # The image game-ci pulled for the build; read the editor's emscripten-version.txt and
+          # re-run install_webgl.sh's version check with it.
+          img="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -m1 -E '^unityci/editor:.*webgl' || true)"
+          if [ -z "$img" ]; then echo "::warning::no unityci/editor WebGL image found; editor Emscripten not checked (assumed $UNITY_EMSCRIPTEN)"; exit 0; fi
+          v="$(docker run --rm --entrypoint sh "$img" -c \
+                'f="$(find /opt -path "*WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt" 2>/dev/null | head -1)"; [ -n "$f" ] && cat "$f"' \
+              | tr -d '"[:space:]' || true)"
+          if [ -z "$v" ]; then echo "::warning::emscripten-version.txt not found in $img; editor Emscripten not checked (assumed $UNITY_EMSCRIPTEN)"; exit 0; fi
+          echo "$img: Emscripten $v (assumed before the build: $UNITY_EMSCRIPTEN)"
+          UNITY_EMSCRIPTEN="$v" bash native/webgl/install_webgl.sh "$WEBGL_ARCHIVE_DIR"
 
       - name: Upload WebGL build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -183,12 +275,24 @@ jobs:
           SITE: ${{ github.workspace }}/site
           SHOT: ${{ github.workspace }}/webgl-smoke.png
           LOG: ${{ github.workspace }}/webgl-console.log
+          REPORT: ${{ github.workspace }}/webgl-smoke.json
         run: |
           python3 -m http.server 8080 --bind 127.0.0.1 --directory "$SITE" > server.log 2>&1 &
           for _ in $(seq 1 30); do curl -fs http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
           cat > "$RUNNER_TEMP/pw/smoke.mjs" <<'JS'
           import { chromium } from "playwright";
-          import { writeFileSync } from "node:fs";
+          import { appendFileSync, writeFileSync } from "node:fs";
+          const fail = (msg) => { console.error("::error::" + msg); process.exitCode = 1; };
+          // "UMECARI_SMOKE_OK <katakana> {json}" (MecariSmokeRunner): the report is the first
+          // complete JSON object after the marker; anything after it (stack traces) is ignored.
+          const parseReport = (text) => {
+            const start = text.indexOf("{");
+            if (start < 0) return null;
+            for (let end = text.indexOf("}", start); end >= 0; end = text.indexOf("}", end + 1)) {
+              try { return JSON.parse(text.slice(start, end + 1)); } catch { /* keep extending */ }
+            }
+            return null;
+          };
           const lines = [];
           const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
           const page = await browser.newPage();
@@ -201,22 +305,41 @@ jobs:
           });
           page.on("pageerror", (e) => lines.push(`[pageerror] ${e.message}`));
           await page.goto("http://127.0.0.1:8080/index.html", { waitUntil: "load" });
+          const status = page.locator("#umecari-status");
           const deadline = Date.now() + 5 * 60 * 1000;
           while (!verdict && Date.now() < deadline) {
-            const status = await page.locator("#umecari-status").getAttribute("data-status", { timeout: 1000 }).catch(() => null);
-            if (status === "ok") verdict = { ok: true, text: "#umecari-status data-status=ok" };
-            if (status === "error") verdict = { ok: false, text: "#umecari-status data-status=error" };
-            await page.waitForTimeout(1000);
+            // The WebGL template mirrors the marker into #umecari-status (data-status + text).
+            const s = await status.getAttribute("data-status", { timeout: 1000 }).catch(() => null);
+            if (s === "ok" || s === "error") verdict = { ok: s === "ok", text: (await status.textContent()) ?? "" };
+            else await page.waitForTimeout(1000);
           }
+          const title = await page.title().catch(() => "");
           await page.screenshot({ path: process.env.SHOT }).catch(() => {});
           writeFileSync(process.env.LOG, lines.join("\n"));
           await browser.close();
-          if (!verdict) { console.error("::error::timed out waiting for UMECARI_SMOKE_OK"); process.exit(1); }
+
+          if (!verdict) { fail("timed out waiting for UMECARI_SMOKE_OK"); process.exit(1); }
           console.log(verdict.text);
-          if (!verdict.ok) { console.error("::error::WebGL smoke failed: " + verdict.text); process.exit(1); }
+          console.log(`document.title: ${title}`);
+          const report = parseReport(verdict.text);
+          if (report) writeFileSync(process.env.REPORT, JSON.stringify(report, null, 2));
+          if (!verdict.ok) fail("WebGL smoke failed: " + verdict.text);
+          else if (!report) fail("UMECARI_SMOKE_OK without a JSON report");
+          else {
+            if (report.ok !== true) fail(`report.ok is ${report.ok}`);
+            if (report.backend !== "webgl") fail(`backend is ${JSON.stringify(report.backend)}, expected "webgl"`);
+            if (report.isRealInference !== true) fail(`isRealInference is ${report.isRealInference}, expected true`);
+            if (!Array.isArray(report.tokens) || report.tokens.length === 0) fail("no tokens in the report");
+          }
+          if (process.exitCode) process.exit(1);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+            "| Target | Result | Backend | Real inference | Unity | Reading | ms |",
+            "|---|---|---|---|---|---|---|",
+            `| WebGL (${report.scriptingBackend}, headless Chromium) | ran, UMECARI_SMOKE_OK | ${report.backend} | ${report.isRealInference} | ${report.unityVersion} | ${report.reading} | ${report.elapsedMs} |`,
+            "",
+          ].join("\n"));
           JS
           node "$RUNNER_TEMP/pw/smoke.mjs"
-          echo "| WebGL | ran in headless Chromium | UMECARI_SMOKE_OK |" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload smoke output
         if: ${{ !cancelled() }}
@@ -225,6 +348,7 @@ jobs:
           name: webgl-smoke
           path: |
             webgl-smoke.png
+            webgl-smoke.json
             webgl-console.log
             server.log
           if-no-files-found: ignore
