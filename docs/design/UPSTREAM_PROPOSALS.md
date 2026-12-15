@@ -7,7 +7,7 @@ equivalent, bump the pin and delete the staged patch.
 
 | # | Staged patch | Target | Why | Verified |
 |---|---|---|---|---|
-| 1 | `native/mobile/patches/0200-android-gloop-bionic.patch` | pymecari `ci/` gloop patches (`gloop/base/port.h`) | Android Bionic provides `<byteswap.h>`; without `__BIONIC__` in the condition gloop redefines `bswap_16/32/64` and the Android NDK build fails. | Android arm64-v8a build with NDK 28.2, API 24 (macOS host, 2026-12-15); smoke on an emulator (see docs/MOBILE.md) |
+| 1 | `native/mobile/patches/0200-android-gloop-bionic.patch` | pymecari `ci/` gloop patches (`gloop/base/port.h`) | Android Bionic provides `<byteswap.h>`; without `__BIONIC__` in the condition gloop redefines `bswap_16/32/64` and the Android NDK build fails. | Android arm64-v8a build with NDK 28.2, API 24 (macOS host, 2026-12-15); smoke on an emulator (see docs/MOBILE.md). Rebased onto pymecari 09bec65 (new gloop patch list in `MODULE.bazel` / `ci/BUILD`); rebuilt and emulator smoke OK (API 36, 2026-12-15) |
 | 2 | `native/webgl/patches/subako_nlp_clang17.patch` | subako_nlp `text_lattice/text_lattice_node.h` (via a pymecari patch) | clang < 18 (Emscripten 3.1.38, used by Unity 6000.0–6000.3 WebGL) rejects the constrained friend template redeclarations. The patch only changes access control when `__clang_major__ < 18`. | wasm32 archive with Emscripten 3.1.38, node smoke identical to the native library (16/16), macOS host, 2026-12-15 |
 
 Other requests for pymecari (no patch staged):
