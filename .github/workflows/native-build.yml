@@ -410,8 +410,10 @@ jobs:
               echo "DUMPBIN=$dumpbin" >> "$GITHUB_ENV"
               # Dash flags: Git Bash rewrites /nologo into C:/Program Files/Git/nologo.
               "$dumpbin" -nologo -exports "$LIB" | tee dumpbin_exports.txt
-              awk '$1 ~ /^[0-9]+$/ && NF >= 4 {print $4}' dumpbin_exports.txt | tr -d '\r' | sort -u > actual.txt
-              allowed_extra='.*' ;;
+              # Export rows only: "<ordinal> <hint hex> <RVA hex> <name>" (skips header lines
+              # such as "12 number of functions"). The .def file pins the table, so extras fail.
+              tr -d '\r' < dumpbin_exports.txt | awk 'NF == 4 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9A-F]+$/ && $3 ~ /^[0-9A-F]+$/ {print $4}' | sort -u > actual.txt
+              allowed_extra='^$' ;;
           esac
           echo "Actual exports:"; cat actual.txt
           missing="$(comm -23 expected.txt actual.txt)"
@@ -419,11 +421,7 @@ jobs:
           rc=0
           if [ -n "$missing" ]; then echo "::error::$LABEL: missing exports: $(tr '\n' ' ' <<<"$missing")"; rc=1; fi
           if [ -n "$extra" ]; then
-            if [ "${LABEL%%-*}" = windows ]; then
-              echo "::warning::$LABEL: unexpected extra exports: $(tr '\n' ' ' <<<"$extra")"
-            else
-              echo "::error::$LABEL: unexpected extra exports (only mecari_* may be exported): $(tr '\n' ' ' <<<"$extra" | head -c 2000)"; rc=1
-            fi
+            echo "::error::$LABEL: unexpected extra exports (only mecari_* may be exported): $(tr '\n' ' ' <<<"$extra" | head -c 2000)"; rc=1
           fi
           echo "| $LABEL | exports | $(wc -l < actual.txt | tr -d ' ') (expected 12) | $([ $rc = 0 ] && echo ok || echo FAIL) |" >> "$GITHUB_STEP_SUMMARY"
           exit $rc

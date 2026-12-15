@@ -23,7 +23,9 @@ case "$lib" in
     echo "max GLIBC: $(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
     echo "max GLIBCXX: $(objdump -T "$lib" | grep -o 'GLIBCXX_[0-9.]*' | sort -Vu | tail -1)" ;;
   *.dll)
-    (llvm-objdump -p "$lib" 2>/dev/null || objdump -p "$lib" 2>/dev/null || true) | grep -o 'mecari_[a-z_0-9]*' | sort -u > "$tmp/umecari_exports.txt" ;;
+    # Drop the DLL's own name (mecari_capi.dll), which also matches mecari_*.
+    (llvm-objdump -p "$lib" 2>/dev/null || objdump -p "$lib" 2>/dev/null || true) \
+      | grep -oE 'mecari_[a-z_0-9]+(\.dll)?' | grep -v '\.dll$' | sort -u > "$tmp/umecari_exports.txt" || true ;;
 esac
 sort "$expected" > "$tmp/umecari_expected.txt"
 if [ -s "$tmp/umecari_exports.txt" ]; then
@@ -36,4 +38,5 @@ else
   echo "WARNING: could not list exports on this host"
 fi
 py="${PYTHON:-$(command -v python3 || command -v python)}"
-"$py" -I "$root/scripts/compat/smoke.py" "$lib" "$model"
+# -X utf8: Windows pipes default to cp1252 (Japanese output); -I ignores PYTHONUTF8.
+"$py" -I -X utf8 "$root/scripts/compat/smoke.py" "$lib" "$model"
