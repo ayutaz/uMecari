@@ -1,0 +1,6 @@
+# Pinned upstream Mecari source used for the native build.
+repo=https://github.com/google/mecari.git
+commit=8c688b865ea15adec1c7d8a7454d5dee6aa8ea95
+# Portability patches 0001-0003 are copied from ayutaz/pymecari branch
+# probe/platforms @ d4c612de915a8585d40003fcca1aece83d9e9abe (Apache-2.0).
+# 0100+ are uMecari patches.

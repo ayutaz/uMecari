@@ -1,0 +1,88 @@
+# uMecari overlay package: copied to <ws>/umecari_native/ by scripts/build_native.sh.
+# Builds the pymecari C ABI v1 (mecari_capi.h) as a shared library on top of
+# the official Mecari web demo engine.
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+UPSTREAM_COMMIT = "8c688b865ea15adec1c7d8a7454d5dee6aa8ea95"
+
+cc_library(
+    name = "mecari_capi_hdrs",
+    hdrs = ["include/mecari_capi/mecari_capi.h"],
+    strip_include_prefix = "include",
+)
+
+cc_library(
+    name = "mecari_capi_impl",
+    srcs = ["mecari_capi.cc"],
+    local_defines = [
+        "MECARI_CAPI_BUILD=1",
+        "UMECARI_UPSTREAM_COMMIT=\\\"" + UPSTREAM_COMMIT + "\\\"",
+    ],
+    deps = [
+        ":mecari_capi_hdrs",
+        "//mecari:input_normalization",
+        "//mecari:pron_type",
+        "//mecari/web_demo:mecari_web_demo_core",
+        "//mecari/web_demo:wasm_icu_init",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings:string_view",
+    ],
+    alwayslink = True,
+)
+
+exports_files([
+    "exported_symbols_macos.txt",
+    "version_script_linux.lds",
+])
+
+# macOS
+cc_binary(
+    name = "libmecari_capi.dylib",
+    additional_linker_inputs = ["exported_symbols_macos.txt"],
+    linkopts = [
+        "-Wl,-exported_symbols_list,$(location exported_symbols_macos.txt)",
+        "-Wl,-install_name,@rpath/libmecari_capi.dylib",
+        "-Wl,-dead_strip",
+    ],
+    linkshared = True,
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [":mecari_capi_impl"],
+)
+
+# Linux / Android
+cc_binary(
+    name = "libmecari_capi.so",
+    additional_linker_inputs = ["version_script_linux.lds"],
+    linkopts = [
+        "-Wl,--version-script,$(location version_script_linux.lds)",
+        "-Wl,--gc-sections",
+        "-Wl,-z,max-page-size=16384",
+        "-Wl,-soname,libmecari_capi.so",
+    ],
+    linkshared = True,
+    target_compatible_with = select({
+        "@platforms//os:linux": [],
+        "@platforms//os:android": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = [":mecari_capi_impl"],
+)
+
+# Windows (clang-cl). Only symbols marked __declspec(dllexport) are exported.
+cc_binary(
+    name = "mecari_capi.dll",
+    linkshared = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [":mecari_capi_impl"],
+)
+
+# Smoke test executable linking the C ABI statically (no dlopen).
+cc_binary(
+    name = "capi_smoke",
+    srcs = ["capi_smoke.c"],
+    deps = [":mecari_capi_impl"],
+)

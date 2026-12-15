@@ -1,0 +1,12 @@
+mecari_capi_abi_version
+mecari_build_info
+mecari_engine_create
+mecari_engine_destroy
+mecari_engine_info_json
+mecari_engine_analyze_json
+mecari_engine_analyze_corpus
+mecari_normalize
+mecari_split_moras_json
+mecari_count_moras
+mecari_is_special_pron
+mecari_free
