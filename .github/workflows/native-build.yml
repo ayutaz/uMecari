@@ -512,6 +512,22 @@ jobs:
           bash scripts/smoke_native.sh "$OUT" "build/models/$MODEL_FILE"
           echo "| $LABEL | smoke (prons_pitch) | ran | ok |" >> "$GITHUB_STEP_SUMMARY"
 
+      # Every golden sentence must give byte-identical JSON to tests/golden (macOS arm64 reference).
+      # A one-sentence smoke test misses platform-specific divergence such as the clang-cl argument
+      # evaluation-order bug in subako_nlp's EntryDecoder (Windows: "-5度" read as "ご度").
+      - name: Golden comparison (prons_pitch, ${{ matrix.label }})
+        env:
+          LIB: ${{ steps.lib.outputs.path }}
+        run: |
+          py="$(command -v python3 || command -v python)"
+          set +e
+          "$py" -I -X utf8 scripts/compat/check_golden.py --lib "$LIB" --models-dir build/models --models prons_pitch | tee golden.txt
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "| $LABEL | golden (prons_pitch) | $(grep -oE '[0-9]+/[0-9]+ identical' golden.txt | head -1) | $([ "$rc" = 0 ] && echo ok || echo FAIL) |" >> "$GITHUB_STEP_SUMMARY"
+          [ "$rc" = 0 ] || echo "::error::$LABEL: output differs from tests/golden (see the DIFF lines above)"
+          exit "$rc"
+
       - name: Upload verified library
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -576,6 +592,8 @@ jobs:
           # The runner is arm64: this exercises the arm64 slice of the universal binary.
           bash scripts/smoke_native.sh "$OUT" "build/models/$MODEL_FILE"
           echo "| macos-universal | lipo arm64+x86_64, smoke (arm64 slice) | ran | ok |" >> "$GITHUB_STEP_SUMMARY"
+          python3 -I scripts/compat/check_golden.py --lib "$OUT/libmecari_capi.dylib" --models-dir build/models --models prons_pitch
+          echo "| macos-universal | golden (prons_pitch, arm64 slice) | ran | ok |" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload universal library
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
