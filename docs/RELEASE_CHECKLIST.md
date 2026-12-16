@@ -18,12 +18,15 @@ a device is checked here, on a maintainer machine, with the draft release's arti
 2. Run the checks below with the draft's artifacts and record the results (OS, CPU, Unity version,
    backend, pass / fail) in the draft body. Never mark a check as passed that was not run; write
    "not run" instead.
-3. **Put the `upm` branch in place** if the release should be installable from a Git URL. Once the
-   release is published, `release.yml` refuses to modify it, so its `upm-branch` job can no longer run
-   for that version; and a manual run with `publish_upm_branch=true` rebuilds and replaces the draft's
-   assets, so the artifacts checked here would no longer be the ones shipped. To ship the checked
-   artifacts unchanged, push the `upm` branch by hand from the tag run's `upm-package` artifact
-   ([CI_SETUP.md](CI_SETUP.md#running-workflows-with-gh)).
+3. **Put the `upm` branch in place** if the release should be installable from a Git URL: run
+   `upm-publish.yml` (`gh workflow run upm-publish.yml -f version=X.Y.Z -f source=release`). It takes
+   the `.tgz` checked here from the release (or, with `source=run` and `run_id`, from the release
+   run's `release-assets` artifact), verifies it against `SHA256SUMS` and pushes its content
+   unchanged to the `upm` branch and tag `upm/vX.Y.Z`, without rebuilding and without touching the
+   release ([DISTRIBUTION.md](DISTRIBUTION.md#release-flow)). Do not use a manual `release.yml` run
+   with `publish_upm_branch=true` for this: it rebuilds and replaces the draft's assets, so the
+   artifacts checked here would no longer be the ones shipped. (🚧 `upm-publish.yml` has not run on
+   GitHub yet; `v0.1.0-preview.1`'s `upm` branch was pushed by hand.)
 4. Run the Git URL form of §7 against GitHub.
 5. Publish the draft (`gh release edit vX.Y.Z --draft=false`, plus `--prerelease` for `-preview`).
 
@@ -201,20 +204,29 @@ image) is better when available; record which one was used.
 
 ## 6. WebGL player in headless Chrome
 
-Details: [WEBGL.md](WEBGL.md). Only one archive per Emscripten line is linked; the editor's
-`emscripten-version.txt` decides which (6000.0.87f1 and 6000.3.19f1 bundle `3.1.39-git` →
-archive built with 3.1.38).
+Details: [WEBGL.md](WEBGL.md). The release `.tgz` ships both archives
+(`Runtime/Plugins/WebGL/libmecari_capi_webgl_em3.a` for Unity 6000.0–6000.4,
+`libmecari_capi_webgl_em4.a` for 6000.5+; `MecariWebGLPluginSelector` keeps the one of the editor's
+line in the build). Build the player **from the tarball**, so that the check covers the archive as
+shipped and the immutable-package path, in a copy of the project without the embedded package:
 
 ```bash
-MODEL=build/models/mecari_prons_pitch.bin.xz native/webgl/build_webgl.sh build/native/webgl-em3.1.38
-UNITY_EMSCRIPTEN="$(cat "<editor>/PlaybackEngines/WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt")" \
-  bash native/webgl/install_webgl.sh build/native/webgl-em3.1.38
-mkdir -p Assets/StreamingAssets/uMecari
-cp build/models/mecari_prons_pitch.bin.xz Assets/StreamingAssets/uMecari/   # git-ignored
+# The tarball and the WebGL zip of the draft release, both checked against its SHA256SUMS
+c=build/webgl-consumer
+rm -rf "$c" && mkdir -p "$c/Packages"
+cp -R Assets ProjectSettings "$c/"               # demo scene, smoke runner, BuildScript, WebGL template
+cp com.ayutaz.umecari-X.Y.Z.tgz "$c/Packages/"
+jq '.dependencies["com.ayutaz.umecari"] = "file:com.ayutaz.umecari-X.Y.Z.tgz"' Packages/manifest.json > "$c/Packages/manifest.json"
+mkdir -p "$c/Assets/StreamingAssets/uMecari"
+cp build/models/mecari_prons_pitch.bin.xz "$c/Assets/StreamingAssets/uMecari/"
 
-"$UNITY" -batchmode -nographics -quit -projectPath "$PWD" -buildTarget WebGL \
+"$UNITY" -batchmode -nographics -quit -projectPath "$PWD/$c" -buildTarget WebGL \
   -executeMethod UMecari.Editor.CI.BuildScript.Build -umecariBackend IL2CPP -umecariWebGLCompression Disabled \
   -customBuildPath "$PWD/build/players/webgl" -logFile "$PWD/build/players/webgl-build.log"
+
+# Provenance: the archive Unity used is the one in the release zip (build_info.json "sha256")
+shasum -a 256 "$c"/Library/PackageCache/com.ayutaz.umecari*/Runtime/Plugins/WebGL/libmecari_capi_webgl_em3.a
+unzip -p umecari-native-webgl-em3.1.38-vX.Y.Z.zip build_info.json | grep -E '"(sha256|pymecari_commit|emscripten)"'
 
 python3 -m http.server 8080 --bind 127.0.0.1 --directory build/players/webgl &
 ```
@@ -224,7 +236,15 @@ for `UMECARI_SMOKE_OK` (or `#umecari-status[data-status=ok]`). The script in the
 step of `.github/workflows/webgl.yml` does exactly that and asserts the report; run it with
 `SITE`, `SHOT`, `LOG` and `REPORT` set and `GITHUB_STEP_SUMMARY=/dev/null`.
 
-Pass: the report meets the pass criteria with backend `webgl`.
+Pass: the report meets the pass criteria with backend `webgl`. Run it on 6000.0.87f1 and 6000.3.19f1
+(em3); on a 6000.5+ editor it exercises the em4 archive, which has not been linked by Unity yet.
+
+🚧 This tarball form has not been run yet (the archives are shipped from the release after
+`v0.1.0-preview.1`). <!-- TODO(verify): §6 with the archive from the release .tgz on 6000.0.87f1 / 6000.3.19f1; em4 on 6000.5+ -->
+For a release without the archives (`v0.1.0-preview.1`), build the 3.1.38 archive and install it into
+the package folder instead (`native/webgl/build_webgl.sh` + `native/webgl/install_webgl.sh` with
+`UNITY_EMSCRIPTEN` set to the editor's `emscripten-version.txt`; [WEBGL.md §3](WEBGL.md#3-building)),
+and build the repository project itself.
 
 ## 7. Install the release tarball into a fresh project
 
@@ -262,10 +282,11 @@ ran on the current pin `b481dc9`: §2 (2026-12-15) with the locally built macos-
 (2026-12-16) with the libraries of the `v0.1.0-preview.1` release, then still a draft (release run
 [49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506), every artifact checked against
 its `SHA256SUMS`, `mecari_build_info` → `0.1.dev1+gb481dc9`), except §6, which used the locally built
-3.1.38 archive from the same pin (19,217,190 B; both editors bundle Emscripten 3.1.39-git). The release
-run's own install test was skipped (no Unity license secret), so §7 was run here. After these checks
-the `upm` branch was pushed from the run's `upm-package` artifact (identical to the `.tgz`), the Git URL
-install was tested, and the release was published as a prerelease on 2026-12-16.
+3.1.38 archive from the same pin (19,217,190 B; both editors bundle Emscripten 3.1.39-git; that release
+does not ship WebGL archives). The release run's own install test was skipped (no Unity license secret),
+so §7 was run here. After these checks the `upm` branch was pushed by hand from the run's `upm-package`
+artifact (identical to the `.tgz`; `upm-publish.yml` did not exist yet), the Git URL install was tested,
+and the release was published as a prerelease on 2026-12-16.
 Every player printed `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
 今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL); every build had 0 `error CS`. The analysis times
 below are a single smoke-test call, not benchmarks.
