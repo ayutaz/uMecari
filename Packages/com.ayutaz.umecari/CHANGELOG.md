@@ -8,6 +8,8 @@ uMecari is an unofficial, community-maintained SDK for Google Mecari. It is not 
 
 ## [Unreleased]
 
+## [0.1.0-preview.2] - 2026-12-16
+
 ### Added
 
 - WebGL: the release package ships both static archives (`Runtime/Plugins/WebGL/libmecari_capi_webgl_em3.a` for
@@ -88,5 +90,6 @@ native layer from pymecari `b481dc9` (pinned in `native/upstream/PYMECARI`, goog
   browsers other than headless Chrome, real devices, Unity-side compression, Unity 6000.5+ (em4 archive; the
   archive builds on GitHub Actions, but no Unity 6000.5 player has run).
 
-[Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.1...HEAD
+[Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.2...HEAD
+[0.1.0-preview.2]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1

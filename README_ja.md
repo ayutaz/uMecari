@@ -126,7 +126,7 @@ var phonemes = UMecari.Phonemes.MecariPhonemizer.ToPhonemes(r);
 | Linux x86_64 | Mono / IL2CPP | ✅ Mono / IL2CPP プレイヤー（6000.3、GitHub のランナーで実行） |
 | iOS（arm64） | IL2CPP | ✅ シミュレーター（実機は 🚧） |
 | Android（arm64-v8a） | IL2CPP | ✅ エミュレーター（実機・16 KB ページは 🚧） |
-| WebGL | IL2CPP | ✅ headless Chrome / Chromium（6000.0 / 6000.3 / 6000.5。ほかのブラウザーは 🚧。アーカイブは次のリリースからパッケージに同梱。`0.1.0-preview.1` では自分でビルド） |
+| WebGL | IL2CPP | ✅ headless Chrome / Chromium（6000.0 / 6000.3 / 6000.5。ほかのブラウザーは 🚧。アーカイブは `0.1.0-preview.2` からパッケージに同梱） |
 | エディタ | Mono | ✅ macOS（6000.0.87f1 / 6000.3.19f1 / 6000.5.11f1） |
 
 ✅ 確認済み ・ 🚧 作業中 ・ ❌ 非対応 ・ ⏳ 予定

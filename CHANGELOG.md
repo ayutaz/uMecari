@@ -10,6 +10,8 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 ## [Unreleased]
 
+## [0.1.0-preview.2] - 2026-12-16
+
 ### Added
 
 - **Release**: `release.yml` builds the WebGL static archives (Emscripten 3.1.38 and 4.0.19, through
@@ -50,7 +52,10 @@ This file also covers repository-level changes (native build, CI, docs, tests).
   *WebAssembly 2023* on and off) in headless Chromium.
 - macOS IL2CPP players on 6000.3.19f1 (arm64, x86_64 under Rosetta).
 - WebGL with both archives installed: 6000.3.19f1 linked only em3, 6000.5.11f1 only em4.
-- Not verified yet: Windows / Linux players (built, runs in progress), WebGL from an installed `.tgz` / Git URL.
+- Windows x64 Mono, Linux x86_64 Mono and Linux x86_64 IL2CPP players (6000.3.19f1, built on macOS) run on
+  GitHub-hosted runners with `player-run.yml` ([run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768)).
+- Not verified yet: WebGL from an installed `.tgz` / Git URL (checked before publishing this release; see
+  [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)).
 
 ## [0.1.0-preview.1] - 2026-12-15
 
@@ -221,5 +226,6 @@ Items marked **(b481dc9)** were run with the library built from the current pin,
   Brotli builds, model download and caching through the model manager in a browser (ship the model in
   StreamingAssets), Unity 6000.5+ (em4 archive), and `webgl.yml` on GitHub (not run yet; needs the Unity license secrets).
 
-[Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.1...HEAD
+[Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.2...HEAD
+[0.1.0-preview.2]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1

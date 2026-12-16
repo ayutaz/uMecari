@@ -26,7 +26,7 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 
 | Source | Binaries included | Status |
 |---|---|---|
-| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS; WebGL archives from the next release on, see [below](#platforms-in-a-release)) | ✅ installed from GitHub into a fresh Unity 6000.0.87f1 project (macOS, real models). Not yet tried on 6000.3 or on Windows / Linux Editors |
+| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS; WebGL archives from `0.1.0-preview.2` on, see [below](#platforms-in-a-release)) | ✅ installed from GitHub into a fresh Unity 6000.0.87f1 project (macOS, real models). Not yet tried on 6000.3 or on Windows / Linux Editors |
 | GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ✅ [`v0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1) (pre-release); installed into 6000.0.87f1 and 6000.3.19f1 (macOS). Not yet tried on Windows / Linux Editors |
 | Git URL of the source tree `...uMecari.git?path=/Packages/com.ayutaz.umecari` (`main`) or `#vX.Y.Z` | **No** | Works only after you build and install the natives yourself ([BUILDING.md](BUILDING.md)) |
 | OpenUPM | — | ⏳ |

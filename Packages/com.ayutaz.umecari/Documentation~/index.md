@@ -343,7 +343,7 @@ the full record with environments, dates and CI runs is in [docs/STATUS.md](http
 | Linux x86_64 | 🚧 | ✅ Mono and IL2CPP (6000.3.19f1, built on macOS, run on a GitHub-hosted runner) | Headless players need an X display (e.g. `xvfb-run`) |
 | Android arm64-v8a | – | ✅ IL2CPP on an arm64 emulator (6000.3.19f1) | 🚧 physical devices, 16 KB-page devices |
 | iOS | – | ✅ IL2CPP in the iOS Simulator (6000.3.19f1) | 🚧 physical devices |
-| WebGL | – | ✅ 6000.0.87f1, 6000.3.19f1 (em3) and 6000.5.11f1 (em4) in headless Chrome / Chromium | Archives not in `0.1.0-preview.1` (shipped from the next release; [WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)); 🚧 other browsers, devices, model download |
+| WebGL | – | ✅ 6000.0.87f1, 6000.3.19f1 (em3) and 6000.5.11f1 (em4) in headless Chrome / Chromium | Archives in the package from `0.1.0-preview.2` (not in `0.1.0-preview.1`; [WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)); 🚧 other browsers, devices, model download |
 
 Please report results on other platforms in the [issue tracker](https://github.com/ayutaz/uMecari/issues).
 
