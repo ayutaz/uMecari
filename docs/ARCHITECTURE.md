@@ -128,12 +128,12 @@ details in [STATUS.md](STATUS.md)):
 | macOS standalone, Mono | ✅ 6000.0.87f1 and 6000.3.19f1 (arm64, and x86_64 under Rosetta) |
 | iOS, IL2CPP, iOS Simulator | ✅ 6000.3.19f1 — no physical device |
 | Android, IL2CPP, arm64 emulator (4 KB pages) | ✅ 6000.3.19f1 — no physical device, no 16 KB-page device |
-| WebGL (IL2CPP, no threads) | ✅ 6000.0.87f1 and 6000.3.19f1 in headless Chrome (§11) |
-| macOS standalone, IL2CPP | 🚧 not run (the Mac IL2CPP module is not installed) |
-| Windows / Linux players (Mono or IL2CPP) | 🚧 not run |
+| WebGL (IL2CPP, no threads) | ✅ 6000.0.87f1, 6000.3.19f1 (em3) and 6000.5.11f1 (em4) in headless Chrome / Chromium (§11) |
+| macOS standalone, IL2CPP | ✅ 6000.3.19f1 and 6000.5.11f1, arm64 and x86_64 under Rosetta (2026-12-16) |
+| Windows / Linux players (Mono or IL2CPP) | ✅ 6000.3.19f1 Windows x64 Mono, Linux x86_64 Mono / IL2CPP (built on macOS, run on GitHub-hosted runners); 🚧 Windows IL2CPP |
 
 IL2CPP players and devices have not been run on 6000.0. Steps for the mobile players: [MOBILE.md](MOBILE.md).
-<!-- TODO(verify): IL2CPP desktop players (macOS / Windows / Linux), physical iOS / Android devices, IL2CPP players on Unity 6000.0.x, unity-il2cpp.yml on CI. -->
+<!-- TODO(verify): IL2CPP players on Windows / Linux, physical iOS / Android devices, IL2CPP players on Unity 6000.0.x, unity-il2cpp.yml on CI. -->
 
 ---
 
@@ -472,7 +472,7 @@ measurements: [WEBGL.md](WEBGL.md).
 | Node test with the real model: output byte-identical to the native library (16/16: 4 models × 4 sentences) | ✅ |
 | One archive links with all 3 Unity WebGL exception modes | ✅ |
 | Unity WebGL player linking the 3.1.38 archive (IL2CPP, no threads), model from StreamingAssets, run in headless Chrome | ✅ 6000.0.87f1 and 6000.3.19f1, `backend = webgl`, `IsRealInference == true` |
-| Unity 6000.5+ (Emscripten 4.x, `em4` archive) | 🚧 not run |
+| Unity 6000.5+ (Emscripten 4.x, `em4` archive) | ✅ 6000.5.11f1 (bundles Emscripten 4.0.20-git; *WebAssembly 2023* on and off), embedded package, headless Chromium; 🚧 6000.4 and 6000.6+ not run |
 | Other browsers, real devices, Unity-side gzip / Brotli builds, `webgl.yml` on GitHub | 🚧 not run |
 | Model download on WebGL, and other Core async paths with real async work (e.g. download retries) | 🚧 not verified |
 
@@ -506,7 +506,7 @@ Model delivery issues in the browser (see [MODELS.md](MODELS.md#cache-location-p
 
 Research notes: [RESEARCH.md](RESEARCH.md). Plan: [ROADMAP.md](ROADMAP.md).
 
-<!-- TODO(verify): Unity WebGL on other browsers / real devices / 6000.5 (em4); model download on WebGL. -->
+<!-- TODO(verify): Unity WebGL on other browsers / real devices / 6000.4 / 6000.6+; em4 from an immutable package (.tgz / Git URL); model download on WebGL. -->
 
 ---
 

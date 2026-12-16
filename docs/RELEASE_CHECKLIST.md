@@ -237,7 +237,8 @@ step of `.github/workflows/webgl.yml` does exactly that and asserts the report; 
 `SITE`, `SHOT`, `LOG` and `REPORT` set and `GITHUB_STEP_SUMMARY=/dev/null`.
 
 Pass: the report meets the pass criteria with backend `webgl`. Run it on 6000.0.87f1 and 6000.3.19f1
-(em3); on a 6000.5+ editor it exercises the em4 archive, which has not been linked by Unity yet.
+(em3); on a 6000.5+ editor it exercises the em4 archive (linked by Unity 6000.5.11f1 from the embedded
+package on 2026-12-16, not yet from the tarball).
 
 🚧 This tarball form has not been run yet (the archives are shipped from the release after
 `v0.1.0-preview.1`). <!-- TODO(verify): §6 with the archive from the release .tgz on 6000.0.87f1 / 6000.3.19f1; em4 on 6000.5+ -->
@@ -308,3 +309,22 @@ below are a single smoke-test call, not benchmarks.
 Not covered by that run: physical devices, a 16 KB-page Android image, Windows / Linux players,
 macOS IL2CPP, IL2CPP / devices on 6000.0, browsers other than headless Chrome, the Git URL install on
 6000.3; the `file:` and `git+file://` install forms were last tried before `b481dc9`.
+
+### Checks on develop after the release (2026-12-16)
+
+Not a release run: develop `a6f81e1`, the repository project (embedded package), macOS 26.2, Apple M4 Max, the
+same `v0.1.0-preview.1` libraries (macOS universal dylib sha256 `649a7a51…`), `prons_pitch`. Same output and
+pass criteria as above; times are one smoke call.
+
+| Check | Unity | Result |
+|---|---|---|
+| §2 Editor tests | 6000.3.19f1 | ✅ EditMode 11/11 (incl. `MecariWebGLPluginSelectorTests` 7/7), PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4, 0 `error CS` |
+| §2 Editor tests (first import with `-accept-apiupdate`: 0 `error CS`, 0 API Updater changes) | 6000.5.11f1 | ✅ EditMode 11/11, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 |
+| §3 macOS standalone player, **IL2CPP** (`-umecariBackend IL2CPP`) | 6000.3.19f1 | ✅ arm64 (2.2 ms), x86_64 under Rosetta (4.2 ms) |
+| §3 macOS standalone player, IL2CPP / Mono | 6000.5.11f1 | ✅ IL2CPP arm64 (2.2 ms) / x86_64 (4.1 ms); Mono arm64 (4.8 ms) / x86_64 (34.9 ms) |
+| §6 WebGL, both archives installed, embedded package, headless Chromium 160 | 6000.3.19f1 | ✅ em3 only linked; backend `webgl` (10.1 ms) |
+| §6 WebGL, both archives installed, embedded package, headless Chromium 160 | 6000.5.11f1 | ✅ em4 only linked, *WebAssembly 2023* on and off; backend `webgl` (7.9 / 8.6 ms) |
+| Windows x64 Mono, Linux x86_64 Mono / IL2CPP players (built on macOS) | 6000.3.19f1 | ✅ run on `windows-2022` / `ubuntu-24.04` ([run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768), [PLAYER_CHECKS.md](PLAYER_CHECKS.md#last-result)) |
+
+Details: [STATUS.md](STATUS.md#later-runs-on-develop-2026-12-16), [WEBGL.md](WEBGL.md) §6.
+<!-- TODO(verify): Windows / Linux player results; §6 from the release .tgz. -->

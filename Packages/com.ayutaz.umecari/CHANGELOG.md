@@ -8,6 +8,16 @@ uMecari is an unofficial, community-maintained SDK for Google Mecari. It is not 
 
 ## [Unreleased]
 
+## [0.1.0-preview.2] - 2026-12-16
+
+### Added
+
+- WebGL: the release package ships both static archives (`Runtime/Plugins/WebGL/libmecari_capi_webgl_em3.a` for
+  Unity 6000.0–6000.4, `libmecari_capi_webgl_em4.a` for 6000.5+); `MecariWebGLPluginSelector` keeps the one of
+  the editor's Emscripten line. With both installed (embedded package, 2026-12-16), Unity 6000.3.19f1 linked only
+  em3 and 6000.5.11f1 only em4; a build from the installed release package is not verified yet.
+- Tests: `MecariWebGLPluginSelectorTests` (EditMode, 7/7 on Unity 6000.3.19f1 and 6000.5.11f1).
+
 ## [0.1.0-preview.1] - 2026-12-15
 
 First preview of the unofficial Unity SDK for Google Mecari (models release `models-20261212`,
@@ -80,5 +90,6 @@ native layer from pymecari `b481dc9` (pinned in `native/upstream/PYMECARI`, goog
   browsers other than headless Chrome, real devices, Unity-side compression, Unity 6000.5+ (em4 archive; the
   archive builds on GitHub Actions, but no Unity 6000.5 player has run).
 
-[Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.1...HEAD
+[Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.2...HEAD
+[0.1.0-preview.2]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1

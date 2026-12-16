@@ -102,6 +102,10 @@ codesign --force --sign - Packages/com.ayutaz.umecari/Runtime/Plugins/macOS/libm
 
 Packages installed through the Unity Package Manager (git clone) are normally not quarantined. For a
 shipped macOS player, sign the whole app with your own identity.
+
+The dylib inside a macOS player `.app` built by Unity 6000.3.19f1 had a different sha256 (`1adb940f…`)
+than the package's copy (`649a7a51…`), probably because it is re-signed during the build (unconfirmed).
+To check which library a player carries, compare `mecari_build_info`, not the file hash.
 <!-- TODO(verify): whether release dylibs are signed/notarized, and whether quarantine occurs for UPM Git URL / tarball installs -->
 
 ### Linux: `GLIBC_2.xx not found`
@@ -255,9 +259,11 @@ If you see `MissingMethodException` / `EntryPointNotFoundException` only in IL2C
 the package's `link.xml` is not excluded by your build pipeline and report an issue.
 
 IL2CPP has been verified with real inference in the iOS Simulator and on an Android emulator (Unity
-6000.3.19f1) and in WebGL players (6000.0.87f1, 6000.3.19f1). 🚧 Standalone IL2CPP players (macOS,
-Windows, Linux) have not been run. Details: [STATUS.md](STATUS.md).
-<!-- TODO(verify): standalone IL2CPP player results (macOS/Windows/Linux) and the managed stripping level tested -->
+6000.3.19f1), in WebGL players (6000.0.87f1, 6000.3.19f1, 6000.5.11f1) and in macOS standalone players
+(6000.3.19f1, 6000.5.11f1; arm64 and x86_64 under Rosetta; 2026-12-16, macOS 26.2, Apple M4 Max, pin
+`b481dc9`). 🚧 Windows / Linux IL2CPP players have not been run (a Linux IL2CPP player was built on macOS
+only). Details: [STATUS.md](STATUS.md).
+<!-- TODO(verify): standalone IL2CPP player results on Windows / Linux and the managed stripping level tested -->
 
 ### iOS
 

@@ -26,7 +26,7 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 
 | Source | Binaries included | Status |
 |---|---|---|
-| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS; WebGL archives from the next release on, see [below](#platforms-in-a-release)) | ✅ installed from GitHub into a fresh Unity 6000.0.87f1 project (macOS, real models). Not yet tried on 6000.3 or on Windows / Linux Editors |
+| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS; WebGL archives from `0.1.0-preview.2` on, see [below](#platforms-in-a-release)) | ✅ installed from GitHub into a fresh Unity 6000.0.87f1 project (macOS, real models). Not yet tried on 6000.3 or on Windows / Linux Editors |
 | GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ✅ [`v0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1) (pre-release); installed into 6000.0.87f1 and 6000.3.19f1 (macOS). Not yet tried on Windows / Linux Editors |
 | Git URL of the source tree `...uMecari.git?path=/Packages/com.ayutaz.umecari` (`main`) or `#vX.Y.Z` | **No** | Works only after you build and install the natives yourself ([BUILDING.md](BUILDING.md)) |
 | OpenUPM | — | ⏳ |
@@ -150,9 +150,10 @@ ios-arm64 ios-simulator-arm64` and, from the release after `v0.1.0-preview.1`, b
   Each archive is about 19 MB; a local `npm pack` dry run with the two archives of the older pin
   `09bec65` added about 10.6 MB to the `.tgz` (34,802,371 bytes; macOS 26.2, 2026-12-16).
   Not verified yet: a Unity WebGL build from the archive **inside an immutable package** (`.tgz` /
-  Git URL; the browser runs used an archive installed into the package folder), and the em4 archive
-  in any Unity editor.
-  <!-- TODO(verify): WebGL player build from the release .tgz / Git URL package (6000.0, 6000.3); em4 archive in Unity 6000.5+; sizes of the release archives -->
+  Git URL; the browser runs used archives installed into the embedded package folder). With both
+  archives in the embedded package, Unity 6000.3.19f1 linked only em3 and 6000.5.11f1 only em4, and both
+  players ran in headless Chrome / Chromium (2026-12-16, macOS 26.2, Apple M4 Max, pin `b481dc9`).
+  <!-- TODO(verify): WebGL player build from the release .tgz / Git URL package (6000.0, 6000.3: em3; 6000.5+: em4); sizes of the release archives -->
 - The universal dylib comes from the `macos-universal` job of `native-build.yml` (`lipo -create` of
   both slices, checks that exactly those two slices are present, smoke-tests the arm64 slice).
 - **Not staged:** `linux-aarch64` (built and verified in CI, but no Plugins folder) and

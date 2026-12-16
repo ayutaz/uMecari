@@ -186,6 +186,14 @@ python3 -I scripts/compat/make_golden.py --lib build/native/macos-arm64/libmecar
   Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` into a fresh 6000.0.87f1 project: EditMode
   4/4, PlayMode 34/34, 0 skipped, NativeBackendTests 4/4, 0 `error CS` (the Git URL install got the same macOS dylib,
   sha256 `649a7a51…`).
+- Develop after the release (`a6f81e1`, 2026-12-16, same machine, release native libraries, embedded package):
+  Unity 6000.3.19f1 and 6000.5.11f1 (first 6000.5 run: 0 `error CS`, 0 API Updater changes) Editor EditMode 11/11
+  (incl. `MecariWebGLPluginSelectorTests` 7/7), PlayMode 34/34; macOS IL2CPP players on both and Mono on 6000.5.11f1
+  (arm64 + x86_64 Rosetta); WebGL with both archives installed: 6000.3.19f1 linked only em3, 6000.5.11f1
+  (Emscripten 4.0.20-git) only em4, *WebAssembly 2023* on and off, headless Chromium 160. Windows x64 Mono and
+  Linux x86_64 Mono / IL2CPP players (6000.3.19f1, built on macOS) ran on GitHub-hosted runners via `player-run.yml`
+  (run 49732709768; Linux under `xvfb-run` — without an X display they crash at startup). Formal .NET benchmark on
+  `b481dc9` (391 sentences, load ≈ 4): `benchmarks/results/*-20261216.*`; Unity player corpus numbers are indicative.
 - Not re-run on `b481dc9` (say which pin a result is from): the em4 node 16/16 comparison (`09bec65`); local
   Android / iOS rebuilds (earlier pins; CI and the release build them on `b481dc9`). Older: Linux aarch64 library +
   official CLI in a manylinux_2_28 Docker container (pin `e574794`, CLI comparison 379/379 on 4 models).
@@ -198,17 +206,18 @@ python3 -I scripts/compat/make_golden.py --lib build/native/macos-arm64/libmecar
   JSON must be byte-identical to `tests/golden/prons_pitch.jsonl`. Regenerate `tests/golden/` (real
   library) whenever the corpus or the pin changes output.
 - Not verified yet: any Unity Editor or player on Windows / Linux (only the native library, ctypes smoke,
-  golden check, .NET tests and the CLI comparison ran there), desktop IL2CPP players, physical devices, other
-  browsers, Unity 6000.5 (em4) WebGL, and the Unity Editor workflows on GitHub
+  golden check, .NET tests and the CLI comparison ran there; players are built, not run), Windows / Linux
+  IL2CPP players, physical devices, other browsers, Unity 6000.4 / 6000.6+, WebGL from an installed `.tgz` /
+  Git URL package, and the Unity Editor workflows on GitHub
   (manual-only; no Unity license secret configured, by the maintainer's decision). The full list lives
   in the docs' status tables.
 - `tests/golden/` is generated from the pymecari-built library (never with `MockBackend`).
 - WebGL: `native/webgl/build_webgl.sh` builds a wasm static archive (upstream emsdk 3.1.38 for Unity
   6000.0–6000.3 — 6000.0.87f1 and 6000.3.19f1 bundle Emscripten 3.1.39-git, not "3.1.38-unity";
   4.0.19 for 6000.5+) and
-  `MecariWebGLBackend` uses it. Unity WebGL build + headless Chrome is ✅ on 6000.0.87f1 / 6000.3.19f1
-  with the model from StreamingAssets; model download on WebGL, other browsers, devices and 6000.5 are
-  🚧. Core async APIs run inline on WebGL (`MecariTaskRunner`); never add a bare `Task.Run` to Core, and
+  `MecariWebGLBackend` uses it. Unity WebGL build + headless Chrome / Chromium is ✅ on 6000.0.87f1 / 6000.3.19f1
+  (em3) and 6000.5.11f1 (em4, bundles Emscripten 4.0.20-git) with the model from StreamingAssets; model download on
+  WebGL, other browsers, devices, 6000.4 / 6000.6+ and a build from an installed package are 🚧. Core async APIs run inline on WebGL (`MecariTaskRunner`); never add a bare `Task.Run` to Core, and
   Unity-glue awaits use `ConfigureAwait(MecariMainThread.ContinueOnCapturedContext)` (the ThreadPool
   never runs on WebGL).
 - uMecari deliberately deviates from pymecari's conversion only where documented in docs/PHONEMES.md

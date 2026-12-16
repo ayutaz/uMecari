@@ -10,6 +10,53 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 ## [Unreleased]
 
+## [0.1.0-preview.2] - 2026-12-16
+
+### Added
+
+- **Release**: `release.yml` builds the WebGL static archives (Emscripten 3.1.38 and 4.0.19, through
+  `native-webgl.yml`), checks each `build_info.json` (pymecari pin, ABI 1, exact Emscripten version, archive
+  SHA256) and ships both in the package (`Runtime/Plugins/WebGL/libmecari_capi_webgl_em{3,4}.a`) and as
+  `umecari-native-webgl-em<version>-v<version>.zip`. Not run on GitHub yet.
+- **CI**: `upm-publish.yml` publishes the `upm` branch and `upm/v<version>` tag from an existing release's tarball
+  (or the `release-assets` artifact of a release run) without rebuilding; the push logic is shared with
+  `release.yml` in `scripts/ci/publish_upm_branch.sh` (refuses an existing tag, never force-pushes). Not run yet.
+- **CI**: `player-run.yml` (manual, no Unity license) runs locally built Windows / Linux players from a
+  `player-check-*` draft release on GitHub-hosted runners; `scripts/ci/stage_player.sh`,
+  `scripts/ci/player_run.py`, [docs/PLAYER_CHECKS.md](docs/PLAYER_CHECKS.md).
+- **Benchmarks**: `benchmarks/run_local_formal.sh` (1 warm-up + 5 passes, best of 3 rounds, load check,
+  environment record); the harness records the library's SHA256 and `build_info.json`; `umecari-runner/1` schema
+  for Unity runners. First formal results on pin `b481dc9`: `benchmarks/results/*-20261216.*`
+  ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
+- **Demo**: bench mode for the Unity smoke runner (`MecariBenchRunner`; `-umecariBench <corpus.tsv>` on desktop,
+  `?umecariBench=1` on WebGL, a trigger file on Android / iOS); optional bench input in `webgl.yml`.
+- **Tests**: EditMode tests for `MecariWebGLPluginSelector` (7).
+
+### Fixed
+
+- `benchmark.yml` runs the real harness (`benchmarks/run_ci.sh`); it passed BenchmarkDotNet arguments that the
+  custom runner rejects.
+- `native-webgl.yml`: the build log artifact is `log-native-webgl-em<version>`, so it no longer matches
+  `release.yml`'s `native-*` download pattern.
+- `player-run.yml`: files are hashed through stdin (Windows `sha256sum` escaping); Linux players run under
+  `xvfb-run`.
+
+### Verified
+
+2026-12-16, macOS 26.2, Apple M4 Max, pin `b481dc9`, develop `a6f81e1`, embedded package, the
+`v0.1.0-preview.1` native libraries. Details: [docs/STATUS.md](docs/STATUS.md).
+
+- Unity 6000.3.19f1 Editor: EditMode 11/11, PlayMode 34/34, 0 skipped.
+- Unity 6000.5.11f1 (first run): import with 0 `error CS` and 0 API Updater changes; EditMode 11/11, PlayMode 34/34;
+  macOS Mono and IL2CPP players (arm64, x86_64 under Rosetta); WebGL with the em4 archive (Emscripten 4.0.20-git,
+  *WebAssembly 2023* on and off) in headless Chromium.
+- macOS IL2CPP players on 6000.3.19f1 (arm64, x86_64 under Rosetta).
+- WebGL with both archives installed: 6000.3.19f1 linked only em3, 6000.5.11f1 only em4.
+- Windows x64 Mono, Linux x86_64 Mono and Linux x86_64 IL2CPP players (6000.3.19f1, built on macOS) run on
+  GitHub-hosted runners with `player-run.yml` ([run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768)).
+- Not verified yet: WebGL from an installed `.tgz` / Git URL (checked before publishing this release; see
+  [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)).
+
 ## [0.1.0-preview.1] - 2026-12-15
 
 ### Added
@@ -179,5 +226,6 @@ Items marked **(b481dc9)** were run with the library built from the current pin,
   Brotli builds, model download and caching through the model manager in a browser (ship the model in
   StreamingAssets), Unity 6000.5+ (em4 archive), and `webgl.yml` on GitHub (not run yet; needs the Unity license secrets).
 
-[Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.1...HEAD
+[Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.2...HEAD
+[0.1.0-preview.2]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1

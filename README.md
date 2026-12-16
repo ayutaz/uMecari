@@ -119,13 +119,13 @@ Full reference: [docs/API.md](docs/API.md). Phonemes: [docs/PHONEMES.md](docs/PH
 
 | Platform | Backend | Status |
 |---|---|---|
-| macOS (arm64, x86_64) | Native (`.dylib`) | ✅ Mono player (Unity 6000.0, 6000.3); IL2CPP 🚧 |
-| Windows x64 | Native (`.dll`) | 🚧 Unity not yet verified (native library ✅) |
-| Linux x86_64 | Native (`.so`) | 🚧 Unity not yet verified (native library ✅) |
+| macOS (arm64, x86_64) | Native (`.dylib`) | ✅ Mono player (Unity 6000.0, 6000.3, 6000.5); IL2CPP player (6000.3, 6000.5) |
+| Windows x64 | Native (`.dll`) | ✅ Mono player (Unity 6000.3, on a GitHub-hosted runner); IL2CPP 🚧 |
+| Linux x86_64 | Native (`.so`) | ✅ Mono and IL2CPP players (Unity 6000.3, on a GitHub-hosted runner) |
 | iOS | Native (static `.a`) | ✅ IL2CPP in the iOS Simulator; devices 🚧 |
 | Android (arm64-v8a) | Native (`.so`) | ✅ IL2CPP on an emulator; devices 🚧 |
-| WebGL | WebGL (wasm archive) | ✅ headless Chrome (Unity 6000.0, 6000.3); archive not in the package yet — build it ([docs/WEBGL.md](docs/WEBGL.md)) |
-| Editor | Native | ✅ macOS (Unity 6000.0, 6000.3); Windows / Linux 🚧 |
+| WebGL | WebGL (wasm archive) | ✅ headless Chrome / Chromium (Unity 6000.0, 6000.3, 6000.5); archives ship in the package from `0.1.0-preview.2` ([docs/WEBGL.md](docs/WEBGL.md)) |
+| Editor | Native | ✅ macOS (Unity 6000.0, 6000.3, 6000.5); Windows / Linux 🚧 |
 
 ✅ Verified · 🚧 In progress. Where and how each item was verified: [docs/STATUS.md](docs/STATUS.md).
 

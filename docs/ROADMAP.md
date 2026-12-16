@@ -46,7 +46,7 @@ re-implement inference. (An earlier uMecari-only proof of concept was replaced b
 | Item | Status |
 |---|---|
 | `UMecari.Core` (no Unity dependency, C# 9, `#nullable enable`), compiled by `tests/dotnet` | ✅ |
-| P/Invoke layer (`NativeMethods`, `MecariEngineSafeHandle`, `NativeBackend`), ABI check, actionable load errors | ✅ .NET 8, Unity Mono; IL2CPP in the iOS Simulator / Android emulator (desktop IL2CPP not run) |
+| P/Invoke layer (`NativeMethods`, `MecariEngineSafeHandle`, `NativeBackend`), ABI check, actionable load errors | ✅ .NET 8, Unity Mono; IL2CPP in macOS players, the iOS Simulator and the Android emulator (Windows / Linux IL2CPP not run) |
 | IL2CPP-safe JSON reader + ABI v1 parser, accent phrase builder | ✅ against the golden data |
 | UTF-8 ↔ UTF-16 offsets (`Utf8Offsets`), `MecariKana` | ✅ .NET tests |
 | `MecariAnalyzer` (sync, async, batch with bounded concurrency), `MecariRuntime` | ✅ .NET tests with the real library |
@@ -74,7 +74,8 @@ Details: [MODELS.md](MODELS.md).
 | StreamingAssets loading (incl. Android `jar:file://`) | 🚧 |
 | Editor windows: **Tools > uMecari > Analyzer**, **Model Manager**, **Native Status** | 🚧 |
 | Samples: Basic Analysis, Batch Analysis, Furigana Demo, Pitch Accent Viewer, Offline Demo | 🚧 compile without errors or warnings on 6000.0.87f1 and 6000.3.19f1; not run |
-| Unity EditMode / PlayMode tests (real models) | ✅ 6000.0.87f1 and 6000.3.19f1, macOS: 4/4 and 34/34 |
+| Unity EditMode / PlayMode tests (real models) | ✅ macOS: 6000.0.87f1 4/4 and 34/34 (release); 6000.3.19f1 and 6000.5.11f1 11/11 and 34/34 (develop, incl. `MecariWebGLPluginSelectorTests`) |
+| Unity 6000.5 | ✅ 6000.5.11f1: import with 0 `error CS` and 0 API Updater changes, Editor tests, macOS Mono / IL2CPP players, WebGL (em4); 🚧 mobile players; 6000.6+ not run |
 | Unity tests on CI (`unity-tests.yml`) | 🚧 not run — manual-only, needs the Unity license secrets ([CI_SETUP.md](CI_SETUP.md)) <!-- TODO(verify): unity-tests CI run URL --> |
 
 ## Phase 4 — Desktop native builds + CI
@@ -83,17 +84,17 @@ Details: [MODELS.md](MODELS.md).
 |---|---|
 | `native-build.yml`: macOS arm64 / x86_64 / universal, Linux x86_64 / aarch64 (manylinux_2_28), Windows x64 (clang-cl), Windows arm64 (opt-in) | ✅ every label: 12 exports, dependency check, real-model smoke, golden check |
 | Windows reading bug of the previous pin (clang-cl evaluation order) | ✅ fixed in pymecari `b481dc9` ([BUILDING.md § 3.2](BUILDING.md#32-windows)) |
-| macOS standalone player, Mono | ✅ 6000.0.87f1 and 6000.3.19f1, arm64 and x86_64 (Rosetta) |
-| Windows / Linux Editors and players | 🚧 not run <!-- TODO(verify): Windows / Linux player smoke --> |
+| macOS standalone player, Mono | ✅ 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1, arm64 and x86_64 (Rosetta) |
+| Windows / Linux Editors and players | ✅ players: 6000.3.19f1 Windows x64 Mono, Linux x86_64 Mono / IL2CPP, built on macOS, run on GitHub-hosted runners (`player-run.yml`); 🚧 Editors not run <!-- TODO(verify): Windows / Linux Editor --> |
 | Mono player builds + headless Linux player (`unity-build.yml`) | 🚧 not run on CI (license secrets) <!-- TODO(verify): unity-build CI run URL --> |
 | Compatibility with the official CLI (`compatibility.yml`) | ✅ Linux x86_64 CI |
-| Benchmarks ([BENCHMARKS.md](BENCHMARKS.md)) | ✅ local results; 🚧 `benchmark.yml` not run on CI |
+| Benchmarks ([BENCHMARKS.md](BENCHMARKS.md)) | ✅ formal local run on `b481dc9` (macOS arm64, .NET, 391 sentences); 🚧 Unity players indicative only; `benchmark.yml` not run on CI |
 
 ## Phase 5 — IL2CPP and mobile
 
 | Item | Status |
 |---|---|
-| IL2CPP standalone players (macOS / Windows / Linux), stripping (`unity-il2cpp.yml`) | 🚧 not run <!-- TODO(verify): IL2CPP desktop player results per platform --> |
+| IL2CPP standalone players (macOS / Windows / Linux), stripping (`unity-il2cpp.yml`) | ✅ macOS (6000.3.19f1, 6000.5.11f1; arm64 and x86_64 under Rosetta); ✅ Linux x86_64 (6000.3.19f1, built on macOS, run on a GitHub-hosted runner); 🚧 Windows not built (needs a Windows host); `unity-il2cpp.yml` not run <!-- TODO(verify): IL2CPP Windows player --> |
 | Android arm64-v8a: native build (NDK, 16 KB-aligned `LOAD` segments) | ✅ CI |
 | Android: Unity IL2CPP player | ✅ arm64 emulator (6000.3.19f1, API 36, 4 KB pages); 🚧 16 KB-page device, physical device <!-- TODO(verify): 16 KB-page device; physical device --> |
 | iOS: static library (`__Internal`) + XCFramework, C smoke in the Simulator | ✅ CI |
@@ -110,10 +111,11 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 
 | Item | Status |
 |---|---|
-| Archives for Emscripten 3.1.38 (Unity 6000.0–6000.3) and 4.0.19 (6000.5+) | ✅ CI; 3.1.38 also local |
+| Archives for Emscripten 3.1.38 (Unity 6000.0–6000.4) and 4.0.19 (6000.5+) | ✅ CI; 3.1.38 also local |
 | Node test with the real model, byte-identical to the native library (16/16) | ✅ on the previous pin `09bec65`; 🚧 not re-run on `b481dc9` <!-- TODO(verify): local em4 archive (size, 16/16 compare_native.py) on b481dc9 --> |
 | Unity WebGL player (IL2CPP, no threads) with the 3.1.38 archive, model from StreamingAssets, headless Chrome | ✅ 6000.0.87f1 and 6000.3.19f1 |
-| Unity 6000.5+ (Emscripten 4.x, `em4` archive) | 🚧 not run <!-- TODO(verify): Unity 6000.5 WebGL build --> |
+| Unity 6000.5+ (Emscripten 4.x, `em4` archive) | ✅ 6000.5.11f1 (Emscripten 4.0.20-git), *WebAssembly 2023* on and off, headless Chromium; 🚧 6000.6+ <!-- TODO(verify): Unity 6000.6+ WebGL build --> |
+| Both archives in the package, `MecariWebGLPluginSelector` keeps one | ✅ embedded package on 6000.3.19f1 (em3) and 6000.5.11f1 (em4); 🚧 from an installed `.tgz` / Git URL |
 | Other browsers, real devices, Unity-side gzip / Brotli builds | 🚧 not run <!-- TODO(verify): other browsers / devices --> |
 | In-browser model download (CORS, IndexedDB quotas) | 🚧 not verified <!-- TODO(verify): model download on WebGL --> |
 | CI `native-webgl.yml` (archives, node smoke, symbol check) | ✅ |
@@ -124,7 +126,7 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 | Item | Status |
 |---|---|
 | Release workflow (`release.yml`): `.tgz`, native zips, `SHA256SUMS`, license-free package check, draft release | ✅ [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506); its Unity install test was skipped (no license secret) and run locally instead |
-| `upm` branch + `upm/vX.Y.Z` tags with binaries | ✅ `upm/v0.1.0-preview.1` (pushed by hand from the release run's `upm-package` artifact; [DISTRIBUTION.md](DISTRIBUTION.md)). The workflow's own `upm-branch` job has not pushed a release yet |
+| `upm` branch + `upm/vX.Y.Z` tags with binaries | ✅ `upm/v0.1.0-preview.1` (pushed by hand from the release run's `upm-package` artifact; [DISTRIBUTION.md](DISTRIBUTION.md)). 🚧 `upm-publish.yml` (publish from an existing release without rebuilding) and the `upm-branch` job of `release.yml` have not pushed a release yet |
 | First preview release `0.1.0-preview.1` | ✅ published as a pre-release on 2026-12-16 after [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) §2–§7 passed |
 | Install from Git URL / `.tgz` into a fresh project | ✅ Git URL on 6000.0.87f1; `.tgz` on 6000.0.87f1 and 6000.3.19f1 |
 | OpenUPM | ⏳ |
@@ -136,15 +138,17 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 
 **Not verified yet**
 
-- Unity Editor and players on **Windows / Linux** (only the libraries are checked there).
-- **IL2CPP desktop players** (macOS / Windows / Linux); IL2CPP mobile players on 6000.0.
+- Unity Editor and players on **Windows / Linux** (only the libraries are checked there; players are built, the
+  runs on GitHub-hosted runners are in progress).
+- **IL2CPP desktop players** on Windows / Linux; IL2CPP mobile players on 6000.0 and 6000.5.
 - **Devices:** physical iOS / Android devices, a 16 KB-page Android device.
-- **WebGL:** browsers other than headless Chrome, real devices, Unity 6000.5+ (em4), model download
-  on WebGL, `webgl.yml` on GitHub.
+- **WebGL:** browsers other than headless Chrome / Chromium, real devices, Unity 6000.4 and 6000.6+, a
+  build from an installed `.tgz` / Git URL package, model download on WebGL, `webgl.yml` on GitHub.
 - **Unity workflows on GitHub** (`unity-tests.yml`, `unity-build.yml`, `unity-il2cpp.yml`,
   `webgl.yml`): manual-only and they need the Unity license secrets; the Unity-side checks follow
   [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) before a release.
 - Local Android / iOS rebuilds and the local em4 archive on `b481dc9`.
+- Unity player benchmarks under the formal protocol (today's player numbers are indicative).
 - **OpenJTalk full-context compatibility** of the phoneme / prosody output ([PHONEMES.md](PHONEMES.md)).
 - The **`tenji`** model with the native library.
 
@@ -154,7 +158,5 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 - Delete each **staged platform patch** when pymecari ships an equivalent
   ([UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md)); only the WebGL clang 17 patch and the
   `-DUCaseMap=UMecariUCaseMap` flag remain.
-- A way for `release.yml` to push the `upm` branch from an earlier run's artifact (today the
-  workflow rebuilds everything; see [DISTRIBUTION.md](DISTRIBUTION.md)).
 - **Code signing / notarization** of macOS binaries and attestations for release artifacts.
 - **OpenUPM** publication.

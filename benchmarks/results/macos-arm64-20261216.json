@@ -1,0 +1,1428 @@
+{
+  "schema": "umecari-bench/1",
+  "platform": "macos-arm64",
+  "date_utc": "2026-12-16T06:06:41Z",
+  "machine": {
+    "os": "macOS 26.2.0",
+    "os_version": "macOS 26.2 (25C56)",
+    "arch": "Arm64",
+    "model": "Mac16,6",
+    "cpu": "Apple M4 Max",
+    "logical_cpus": 16,
+    "performance_cores": 12,
+    "efficiency_cores": 4,
+    "memory_bytes": 68719476736,
+    "runtime": ".NET 10.0.10",
+    "server_gc": false,
+    "load_avg1m_at_start": 4.2080078125,
+    "git_sha": "a6f81e1"
+  },
+  "options": {
+    "iterations": 5,
+    "warmup_passes": 1,
+    "quick": false,
+    "tag": "r2",
+    "concurrency": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "corpus": "test_sentences.tsv",
+    "corpus_sentences": 391,
+    "corpus_utf8_bytes": 26533
+  },
+  "native": {
+    "library": "build/native/macos-arm64/libmecari_capi.dylib",
+    "library_bytes": 5208552,
+    "load_ms": 1.3074,
+    "rss_delta_kb": 1072,
+    "abi_version": 1,
+    "build_info": "{\"abi_version\":1,\"pymecari_native_version\":\"0.1.dev1+gb481dc9\",\"upstream_commit\":\"8c688b865ea15adec1c7d8a7454d5dee6aa8ea95\",\"compiler\":\"clang 17.0.0\",\"cxx_stdlib\":\"libc++ 200100\",\"icu_data\":\"embedded\"}",
+    "library_sha256": "66d9a016dddf87dcba7fd6b4fd5134d0c623c9e5d242967de3f30aff4149684a",
+    "pymecari_commit": "b481dc94e5ef91835de8b8875db15a5dc9c5ccbb",
+    "upstream_commit": "8c688b865ea15adec1c7d8a7454d5dee6aa8ea95",
+    "repo_pin": "b481dc94e5ef91835de8b8875db15a5dc9c5ccbb"
+  },
+  "sizes": {
+    "model_file_bytes": {
+      "readings": 14992092,
+      "readings_pitch": 25918132,
+      "prons": 15010172,
+      "prons_pitch": 25876900
+    },
+    "model_decompressed_bytes": {
+      "readings": 17265192,
+      "readings_pitch": 29469600,
+      "prons": 17263472,
+      "prons_pitch": 29374808
+    },
+    "package_bytes_without_plugins": 660887,
+    "package_bytes_with_plugins": 11292239,
+    "package_files": 174,
+    "plugin_bytes_by_platform": {
+      "macOS": 10631352
+    }
+  },
+  "models": [
+    {
+      "model": "readings",
+      "pron_type": "Readings",
+      "has_pitch_accent": false,
+      "model_file_bytes": 14992092,
+      "file_read_ms": 1.4238,
+      "init_ms": 370.1655,
+      "first_call_ms": 3.5637,
+      "memory_before_init": {
+        "working_set_kb": 56448,
+        "ps_rss_kb": 56464,
+        "managed_heap_kb": 502
+      },
+      "memory_after_init": {
+        "working_set_kb": 159808,
+        "ps_rss_kb": 159808,
+        "managed_heap_kb": 15212
+      },
+      "memory_after_run": {
+        "working_set_kb": 255696,
+        "ps_rss_kb": 255696,
+        "managed_heap_kb": 41767
+      },
+      "memory_after_dispose": {
+        "working_set_kb": 250320,
+        "ps_rss_kb": 250336,
+        "managed_heap_kb": 41767
+      },
+      "engine_rss_delta_kb": 103344,
+      "isolated_memory": {
+        "before_init_kb": 43824,
+        "after_init_kb": 148848,
+        "after_first_pass_kb": 164640,
+        "after_dispose_kb": 164672,
+        "init_delta_kb": 105024
+      },
+      "engine_native_delta_kb": 88634,
+      "measured_calls": 1955,
+      "errors": 0,
+      "load_avg1m_before": 4.2080078125,
+      "latency_us": {
+        "p50": 193.541,
+        "p95": 381.125,
+        "p99": 3893.084,
+        "mean": 335.94790690537076,
+        "min": 0.583,
+        "max": 37423.5
+      },
+      "cpu_us": {
+        "p50": 193.70799999998417,
+        "p95": 381.25,
+        "p99": 3893.3329999998678,
+        "mean": 336.0430976982105,
+        "min": 0.75,
+        "max": 37424.125
+      },
+      "single_thread_sentences_per_second": 2972.7832569197517,
+      "raw_json_latency_us": {
+        "p50": 171.458,
+        "p95": 335,
+        "p99": 3618.167,
+        "mean": 294.98178567774943,
+        "min": 0.375,
+        "max": 28109.292
+      },
+      "raw_json_cpu_us": {
+        "p50": 171.625,
+        "p95": 335.4580000001006,
+        "p99": 3618.375,
+        "mean": 295.1161345268553,
+        "min": 0.5,
+        "max": 28109.5
+      },
+      "alloc_analyze": {
+        "bytes_per_call": 27771.36368286445,
+        "bytes_per_input_char": 1149.7885641677256,
+        "gen0_collections": 3,
+        "gen1_collections": 1,
+        "gen2_collections": 0
+      },
+      "alloc_raw_json": {
+        "bytes_per_call": 10147.539641943735,
+        "bytes_per_input_char": 420.1279119017365,
+        "gen0_collections": 1,
+        "gen1_collections": 0,
+        "gen2_collections": 0
+      },
+      "tokens_per_sentence": 15.061381074168798,
+      "categories": [
+        {
+          "category": "long",
+          "sentences": 4,
+          "p50_us": 6154.167,
+          "mean_us": 13833.960499999997
+        },
+        {
+          "category": "date",
+          "sentences": 12,
+          "p50_us": 375.667,
+          "mean_us": 357.18680000000006
+        },
+        {
+          "category": "person_name",
+          "sentences": 15,
+          "p50_us": 255.333,
+          "mean_us": 253.94166666666666
+        },
+        {
+          "category": "context_reading",
+          "sentences": 45,
+          "p50_us": 235.792,
+          "mean_us": 239.78704888888893
+        },
+        {
+          "category": "proper_noun",
+          "sentences": 16,
+          "p50_us": 222.833,
+          "mean_us": 235.96970000000002
+        },
+        {
+          "category": "time",
+          "sentences": 11,
+          "p50_us": 218.291,
+          "mean_us": 232.2499454545455
+        },
+        {
+          "category": "money",
+          "sentences": 11,
+          "p50_us": 197.208,
+          "mean_us": 226.30372727272723
+        },
+        {
+          "category": "alnum_mixed",
+          "sentences": 13,
+          "p50_us": 197.708,
+          "mean_us": 224.8814
+        },
+        {
+          "category": "normal",
+          "sentences": 44,
+          "p50_us": 222.708,
+          "mean_us": 220.9832818181817
+        },
+        {
+          "category": "number",
+          "sentences": 16,
+          "p50_us": 219,
+          "mean_us": 219.29633750000008
+        },
+        {
+          "category": "counter",
+          "sentences": 23,
+          "p50_us": 194,
+          "mean_us": 217.1938260869566
+        },
+        {
+          "category": "unknown_word",
+          "sentences": 13,
+          "p50_us": 215.667,
+          "mean_us": 217.04356923076924
+        },
+        {
+          "category": "dash_number",
+          "sentences": 32,
+          "p50_us": 215.75,
+          "mean_us": 209.5278749999999
+        },
+        {
+          "category": "place_name",
+          "sentences": 16,
+          "p50_us": 185.5,
+          "mean_us": 192.23640000000006
+        },
+        {
+          "category": "english",
+          "sentences": 13,
+          "p50_us": 154.375,
+          "mean_us": 171.59606153846147
+        },
+        {
+          "category": "special_unicode",
+          "sentences": 23,
+          "p50_us": 147.916,
+          "mean_us": 164.41412173913042
+        },
+        {
+          "category": "fullwidth_halfwidth",
+          "sentences": 13,
+          "p50_us": 140.042,
+          "mean_us": 139.6537384615384
+        },
+        {
+          "category": "multi_part",
+          "sentences": 16,
+          "p50_us": 112.541,
+          "mean_us": 110.87965
+        },
+        {
+          "category": "newline",
+          "sentences": 11,
+          "p50_us": 118,
+          "mean_us": 102.60525454545454
+        },
+        {
+          "category": "emoji",
+          "sentences": 13,
+          "p50_us": 97.542,
+          "mean_us": 101.64490769230771
+        },
+        {
+          "category": "offset_change",
+          "sentences": 16,
+          "p50_us": 73.417,
+          "mean_us": 96.18176249999999
+        },
+        {
+          "category": "whitespace",
+          "sentences": 13,
+          "p50_us": 61.667,
+          "mean_us": 74.4602
+        },
+        {
+          "category": "empty",
+          "sentences": 2,
+          "p50_us": 1.125,
+          "mean_us": 1.2292
+        }
+      ],
+      "batch_async": [
+        {
+          "workers": 1,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 617.4249,
+          "median_wall_ms": 636.2322,
+          "sentences_per_second": 3166.3769958095313,
+          "median_sentences_per_second": 3072.7775173906634,
+          "speedup": 1,
+          "efficiency": 1
+        },
+        {
+          "workers": 2,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 311.8668,
+          "median_wall_ms": 326.2435,
+          "sentences_per_second": 6268.7018945267655,
+          "median_sentences_per_second": 5992.456554689979,
+          "speedup": 1.979771171538618,
+          "efficiency": 0.989885585769309
+        },
+        {
+          "workers": 4,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 171.0107,
+          "median_wall_ms": 183.8363,
+          "sentences_per_second": 11432.033200261738,
+          "median_sentences_per_second": 10634.461202711325,
+          "speedup": 3.6104460130272544,
+          "efficiency": 0.9026115032568136
+        },
+        {
+          "workers": 8,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 101.6133,
+          "median_wall_ms": 114.1021,
+          "sentences_per_second": 19239.60741359645,
+          "median_sentences_per_second": 17133.77755536489,
+          "speedup": 6.076221321421507,
+          "efficiency": 0.7595276651776883
+        }
+      ],
+      "threads": [
+        {
+          "workers": 1,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 612.7668,
+          "median_wall_ms": 616.0314,
+          "sentences_per_second": 3190.4470020242616,
+          "median_sentences_per_second": 3173.5395306148357,
+          "speedup": 1,
+          "efficiency": 1
+        },
+        {
+          "workers": 2,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 306.8017,
+          "median_wall_ms": 307.1692,
+          "sentences_per_second": 6372.194156681662,
+          "median_sentences_per_second": 6364.570406147492,
+          "speedup": 1.9972731572217495,
+          "efficiency": 0.9986365786108747
+        },
+        {
+          "workers": 4,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 170.707,
+          "median_wall_ms": 176.5691,
+          "sentences_per_second": 11452.371607491199,
+          "median_sentences_per_second": 11072.15248874237,
+          "speedup": 3.5895821495310676,
+          "efficiency": 0.8973955373827669
+        },
+        {
+          "workers": 8,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 100.0752,
+          "median_wall_ms": 102.1309,
+          "sentences_per_second": 19535.309447295636,
+          "median_sentences_per_second": 19142.100970421292,
+          "speedup": 6.123063456280876,
+          "efficiency": 0.7653829320351095
+        }
+      ]
+    },
+    {
+      "model": "readings_pitch",
+      "pron_type": "Readings",
+      "has_pitch_accent": true,
+      "model_file_bytes": 25918132,
+      "file_read_ms": 2.5325,
+      "init_ms": 577.5311,
+      "first_call_ms": 2.5494,
+      "memory_before_init": {
+        "working_set_kb": 177696,
+        "ps_rss_kb": 177696,
+        "managed_heap_kb": 1083
+      },
+      "memory_after_init": {
+        "working_set_kb": 255152,
+        "ps_rss_kb": 255168,
+        "managed_heap_kb": 26464
+      },
+      "memory_after_run": {
+        "working_set_kb": 305120,
+        "ps_rss_kb": 305120,
+        "managed_heap_kb": 56343
+      },
+      "memory_after_dispose": {
+        "working_set_kb": 299584,
+        "ps_rss_kb": 299632,
+        "managed_heap_kb": 56343
+      },
+      "engine_rss_delta_kb": 77472,
+      "isolated_memory": {
+        "before_init_kb": 43920,
+        "after_init_kb": 195392,
+        "after_first_pass_kb": 211888,
+        "after_dispose_kb": 211888,
+        "init_delta_kb": 151472
+      },
+      "engine_native_delta_kb": 52091,
+      "measured_calls": 1955,
+      "errors": 0,
+      "load_avg1m_before": 3.93896484375,
+      "latency_us": {
+        "p50": 449.917,
+        "p95": 785.959,
+        "p99": 9780.25,
+        "mean": 739.3765375959075,
+        "min": 0.583,
+        "max": 68058.75
+      },
+      "cpu_us": {
+        "p50": 450.20800000056624,
+        "p95": 786.125,
+        "p99": 9780.625,
+        "mean": 739.5535667519151,
+        "min": 0.7080000001005828,
+        "max": 68054.4589999998
+      },
+      "single_thread_sentences_per_second": 1351.7498984621482,
+      "raw_json_latency_us": {
+        "p50": 436.458,
+        "p95": 745.125,
+        "p99": 9758.416,
+        "mean": 724.80358516624,
+        "min": 0.334,
+        "max": 67324.625
+      },
+      "raw_json_cpu_us": {
+        "p50": 436.625,
+        "p95": 745.2910000002012,
+        "p99": 9758.75,
+        "mean": 724.9638388746711,
+        "min": 0.4589999997988343,
+        "max": 67319.04200000037
+      },
+      "alloc_analyze": {
+        "bytes_per_call": 32081.145780051153,
+        "bytes_per_input_char": 1328.2219398559932,
+        "gen0_collections": 6,
+        "gen1_collections": 2,
+        "gen2_collections": 0
+      },
+      "alloc_raw_json": {
+        "bytes_per_call": 10105.002557544756,
+        "bytes_per_input_char": 418.3667937314697,
+        "gen0_collections": 1,
+        "gen1_collections": 0,
+        "gen2_collections": 0
+      },
+      "tokens_per_sentence": 15.061381074168798,
+      "categories": [
+        {
+          "category": "long",
+          "sentences": 4,
+          "p50_us": 12036.375,
+          "mean_us": 29368.6418
+        },
+        {
+          "category": "date",
+          "sentences": 12,
+          "p50_us": 787.916,
+          "mean_us": 707.9951666666668
+        },
+        {
+          "category": "alnum_mixed",
+          "sentences": 13,
+          "p50_us": 528.042,
+          "mean_us": 583.2788923076922
+        },
+        {
+          "category": "person_name",
+          "sentences": 15,
+          "p50_us": 546.709,
+          "mean_us": 561.8317066666666
+        },
+        {
+          "category": "number",
+          "sentences": 16,
+          "p50_us": 515.916,
+          "mean_us": 551.9895875000001
+        },
+        {
+          "category": "context_reading",
+          "sentences": 45,
+          "p50_us": 551.5,
+          "mean_us": 542.4964666666665
+        },
+        {
+          "category": "unknown_word",
+          "sentences": 13,
+          "p50_us": 524.75,
+          "mean_us": 531.5679538461538
+        },
+        {
+          "category": "proper_noun",
+          "sentences": 16,
+          "p50_us": 497.333,
+          "mean_us": 523.215575
+        },
+        {
+          "category": "money",
+          "sentences": 11,
+          "p50_us": 454.209,
+          "mean_us": 511.36516363636366
+        },
+        {
+          "category": "dash_number",
+          "sentences": 32,
+          "p50_us": 478.375,
+          "mean_us": 488.61063125
+        },
+        {
+          "category": "time",
+          "sentences": 11,
+          "p50_us": 478.458,
+          "mean_us": 488.29925454545463
+        },
+        {
+          "category": "normal",
+          "sentences": 44,
+          "p50_us": 480.292,
+          "mean_us": 476.5785772727272
+        },
+        {
+          "category": "place_name",
+          "sentences": 16,
+          "p50_us": 434.333,
+          "mean_us": 450.6979125
+        },
+        {
+          "category": "counter",
+          "sentences": 23,
+          "p50_us": 410.75,
+          "mean_us": 444.56013043478254
+        },
+        {
+          "category": "english",
+          "sentences": 13,
+          "p50_us": 422.042,
+          "mean_us": 428.95900000000006
+        },
+        {
+          "category": "special_unicode",
+          "sentences": 23,
+          "p50_us": 326.834,
+          "mean_us": 338.781156521739
+        },
+        {
+          "category": "fullwidth_halfwidth",
+          "sentences": 13,
+          "p50_us": 300.625,
+          "mean_us": 317.7865846153846
+        },
+        {
+          "category": "emoji",
+          "sentences": 13,
+          "p50_us": 282.75,
+          "mean_us": 284.2513384615384
+        },
+        {
+          "category": "multi_part",
+          "sentences": 16,
+          "p50_us": 291.458,
+          "mean_us": 281.53861250000006
+        },
+        {
+          "category": "newline",
+          "sentences": 11,
+          "p50_us": 257.75,
+          "mean_us": 220.41516363636364
+        },
+        {
+          "category": "offset_change",
+          "sentences": 16,
+          "p50_us": 163.166,
+          "mean_us": 211.71405
+        },
+        {
+          "category": "whitespace",
+          "sentences": 13,
+          "p50_us": 137.208,
+          "mean_us": 156.81283076923074
+        },
+        {
+          "category": "empty",
+          "sentences": 2,
+          "p50_us": 0.834,
+          "mean_us": 1.0751
+        }
+      ],
+      "batch_async": [
+        {
+          "workers": 1,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 1467.0797,
+          "median_wall_ms": 1495.3891,
+          "sentences_per_second": 1332.5792729597445,
+          "median_sentences_per_second": 1307.3520463670625,
+          "speedup": 1,
+          "efficiency": 1
+        },
+        {
+          "workers": 2,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 716.4848,
+          "median_wall_ms": 735.0958,
+          "sentences_per_second": 2728.5994064354195,
+          "median_sentences_per_second": 2659.5173037310237,
+          "speedup": 2.0476075696232496,
+          "efficiency": 1.0238037848116248
+        },
+        {
+          "workers": 4,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 394.3681,
+          "median_wall_ms": 424.8845,
+          "sentences_per_second": 4957.297509610945,
+          "median_sentences_per_second": 4601.250457477267,
+          "speedup": 3.7200770041998834,
+          "efficiency": 0.9300192510499709
+        },
+        {
+          "workers": 8,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 227.528,
+          "median_wall_ms": 249.8875,
+          "sentences_per_second": 8592.349073520623,
+          "median_sentences_per_second": 7823.520584262918,
+          "speedup": 6.447908389297143,
+          "efficiency": 0.8059885486621429
+        }
+      ],
+      "threads": [
+        {
+          "workers": 1,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 1416.6728,
+          "median_wall_ms": 1436.449,
+          "sentences_per_second": 1379.994025437631,
+          "median_sentences_per_second": 1360.9950649135471,
+          "speedup": 1,
+          "efficiency": 1
+        },
+        {
+          "workers": 2,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 703.1806,
+          "median_wall_ms": 704.51,
+          "sentences_per_second": 2780.224596639896,
+          "median_sentences_per_second": 2774.9783537494145,
+          "speedup": 2.0146642270847632,
+          "efficiency": 1.0073321135423816
+        },
+        {
+          "workers": 4,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 390.2197,
+          "median_wall_ms": 395.6872,
+          "sentences_per_second": 5009.998213826724,
+          "median_sentences_per_second": 4940.77139720466,
+          "speedup": 3.63044920592169,
+          "efficiency": 0.9076123014804225
+        },
+        {
+          "workers": 8,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 230.1542,
+          "median_wall_ms": 235.7819,
+          "sentences_per_second": 8494.305122391857,
+          "median_sentences_per_second": 8291.560972237477,
+          "speedup": 6.155320215751005,
+          "efficiency": 0.7694150269688756
+        }
+      ]
+    },
+    {
+      "model": "prons",
+      "pron_type": "Prons",
+      "has_pitch_accent": false,
+      "model_file_bytes": 15010172,
+      "file_read_ms": 1.3707,
+      "init_ms": 350.4661,
+      "first_call_ms": 0.4565,
+      "memory_before_init": {
+        "working_set_kb": 234480,
+        "ps_rss_kb": 234480,
+        "managed_heap_kb": 1058
+      },
+      "memory_after_init": {
+        "working_set_kb": 248848,
+        "ps_rss_kb": 248848,
+        "managed_heap_kb": 15788
+      },
+      "memory_after_run": {
+        "working_set_kb": 269440,
+        "ps_rss_kb": 269440,
+        "managed_heap_kb": 41771
+      },
+      "memory_after_dispose": {
+        "working_set_kb": 264064,
+        "ps_rss_kb": 264096,
+        "managed_heap_kb": 41771
+      },
+      "engine_rss_delta_kb": 14368,
+      "isolated_memory": {
+        "before_init_kb": 43840,
+        "after_init_kb": 148848,
+        "after_first_pass_kb": 164544,
+        "after_dispose_kb": 164544,
+        "init_delta_kb": 105008
+      },
+      "engine_native_delta_kb": -362,
+      "measured_calls": 1955,
+      "errors": 0,
+      "load_avg1m_before": 4.435546875,
+      "latency_us": {
+        "p50": 186.458,
+        "p95": 360.25,
+        "p99": 3930.25,
+        "mean": 316.6789989769819,
+        "min": 0.583,
+        "max": 31400.416
+      },
+      "cpu_us": {
+        "p50": 186.625,
+        "p95": 360.375,
+        "p99": 3924.5830000005662,
+        "mean": 316.81362966752425,
+        "min": 0.7080000005662441,
+        "max": 31403.332999999635
+      },
+      "single_thread_sentences_per_second": 3154.7251506386506,
+      "raw_json_latency_us": {
+        "p50": 189.167,
+        "p95": 371.25,
+        "p99": 3874.125,
+        "mean": 324.1239386189259,
+        "min": 0.375,
+        "max": 32877.167
+      },
+      "raw_json_cpu_us": {
+        "p50": 189.33400000073016,
+        "p95": 371.375,
+        "p99": 3874.5,
+        "mean": 324.1397237851511,
+        "min": 0.5,
+        "max": 32793.70900000073
+      },
+      "alloc_analyze": {
+        "bytes_per_call": 27756.583120204603,
+        "bytes_per_input_char": 1149.1766200762388,
+        "gen0_collections": 3,
+        "gen1_collections": 1,
+        "gen2_collections": 0
+      },
+      "alloc_raw_json": {
+        "bytes_per_call": 10152.347826086956,
+        "bytes_per_input_char": 420.32698009318085,
+        "gen0_collections": 1,
+        "gen1_collections": 0,
+        "gen2_collections": 0
+      },
+      "tokens_per_sentence": 15.069053708439897,
+      "categories": [
+        {
+          "category": "long",
+          "sentences": 4,
+          "p50_us": 5092.75,
+          "mean_us": 12956.720899999998
+        },
+        {
+          "category": "date",
+          "sentences": 12,
+          "p50_us": 349.25,
+          "mean_us": 337.72086666666667
+        },
+        {
+          "category": "person_name",
+          "sentences": 15,
+          "p50_us": 239.666,
+          "mean_us": 245.31326666666666
+        },
+        {
+          "category": "context_reading",
+          "sentences": 45,
+          "p50_us": 231.583,
+          "mean_us": 232.69018222222226
+        },
+        {
+          "category": "proper_noun",
+          "sentences": 16,
+          "p50_us": 211.083,
+          "mean_us": 222.979675
+        },
+        {
+          "category": "time",
+          "sentences": 11,
+          "p50_us": 205.375,
+          "mean_us": 218.1461636363637
+        },
+        {
+          "category": "money",
+          "sentences": 11,
+          "p50_us": 187,
+          "mean_us": 213.9998727272727
+        },
+        {
+          "category": "number",
+          "sentences": 16,
+          "p50_us": 194.75,
+          "mean_us": 209.99107499999997
+        },
+        {
+          "category": "normal",
+          "sentences": 44,
+          "p50_us": 207.334,
+          "mean_us": 209.311990909091
+        },
+        {
+          "category": "unknown_word",
+          "sentences": 13,
+          "p50_us": 207.917,
+          "mean_us": 208.385276923077
+        },
+        {
+          "category": "alnum_mixed",
+          "sentences": 13,
+          "p50_us": 192.708,
+          "mean_us": 205.7307692307692
+        },
+        {
+          "category": "dash_number",
+          "sentences": 32,
+          "p50_us": 216.958,
+          "mean_us": 204.69811875000002
+        },
+        {
+          "category": "counter",
+          "sentences": 23,
+          "p50_us": 177.542,
+          "mean_us": 199.65800000000002
+        },
+        {
+          "category": "place_name",
+          "sentences": 16,
+          "p50_us": 182.875,
+          "mean_us": 184.23702500000002
+        },
+        {
+          "category": "english",
+          "sentences": 13,
+          "p50_us": 149.667,
+          "mean_us": 159.04549230769229
+        },
+        {
+          "category": "special_unicode",
+          "sentences": 23,
+          "p50_us": 147.334,
+          "mean_us": 150.7743130434783
+        },
+        {
+          "category": "fullwidth_halfwidth",
+          "sentences": 13,
+          "p50_us": 130.792,
+          "mean_us": 126.5133846153846
+        },
+        {
+          "category": "multi_part",
+          "sentences": 16,
+          "p50_us": 99.166,
+          "mean_us": 106.08691250000001
+        },
+        {
+          "category": "newline",
+          "sentences": 11,
+          "p50_us": 99.541,
+          "mean_us": 93.75829090909092
+        },
+        {
+          "category": "offset_change",
+          "sentences": 16,
+          "p50_us": 74.5,
+          "mean_us": 91.36404999999999
+        },
+        {
+          "category": "emoji",
+          "sentences": 13,
+          "p50_us": 76.916,
+          "mean_us": 90.54039999999998
+        },
+        {
+          "category": "whitespace",
+          "sentences": 13,
+          "p50_us": 53.917,
+          "mean_us": 67.45450769230769
+        },
+        {
+          "category": "empty",
+          "sentences": 2,
+          "p50_us": 0.833,
+          "mean_us": 0.9958
+        }
+      ],
+      "batch_async": [
+        {
+          "workers": 1,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 639.651,
+          "median_wall_ms": 645.7825,
+          "sentences_per_second": 3056.35416813231,
+          "median_sentences_per_second": 3027.3350547591485,
+          "speedup": 1,
+          "efficiency": 1
+        },
+        {
+          "workers": 2,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 321.8361,
+          "median_wall_ms": 341.0429,
+          "sentences_per_second": 6074.52054011343,
+          "median_sentences_per_second": 5732.4166549135025,
+          "speedup": 1.9875054414343198,
+          "efficiency": 0.9937527207171599
+        },
+        {
+          "workers": 4,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 172.832,
+          "median_wall_ms": 197.088,
+          "sentences_per_second": 11311.562673578968,
+          "median_sentences_per_second": 9919.426855008931,
+          "speedup": 3.70099865765599,
+          "efficiency": 0.9252496644139975
+        },
+        {
+          "workers": 8,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 101.19,
+          "median_wall_ms": 101.9045,
+          "sentences_per_second": 19320.090918074908,
+          "median_sentences_per_second": 19184.62874554117,
+          "speedup": 6.321286688407945,
+          "efficiency": 0.7901608360509931
+        }
+      ],
+      "threads": [
+        {
+          "workers": 1,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 619.7789,
+          "median_wall_ms": 621.0672,
+          "sentences_per_second": 3154.3506886084697,
+          "median_sentences_per_second": 3147.807515837256,
+          "speedup": 1,
+          "efficiency": 1
+        },
+        {
+          "workers": 2,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 311.8965,
+          "median_wall_ms": 312.2805,
+          "sentences_per_second": 6268.104964307069,
+          "median_sentences_per_second": 6260.397303065673,
+          "speedup": 1.9871300255052557,
+          "efficiency": 0.9935650127526279
+        },
+        {
+          "workers": 4,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 171.5407,
+          "median_wall_ms": 172.1682,
+          "sentences_per_second": 11396.71226711795,
+          "median_sentences_per_second": 11355.174765142458,
+          "speedup": 3.6130137046193704,
+          "efficiency": 0.9032534261548426
+        },
+        {
+          "workers": 8,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 104.5702,
+          "median_wall_ms": 106.4445,
+          "sentences_per_second": 18695.574838720782,
+          "median_sentences_per_second": 18366.37872318438,
+          "speedup": 5.926917037549895,
+          "efficiency": 0.7408646296937369
+        }
+      ]
+    },
+    {
+      "model": "prons_pitch",
+      "pron_type": "Prons",
+      "has_pitch_accent": true,
+      "model_file_bytes": 25876900,
+      "file_read_ms": 2.3209,
+      "init_ms": 579.6902,
+      "first_call_ms": 0.8323,
+      "memory_before_init": {
+        "working_set_kb": 215264,
+        "ps_rss_kb": 215280,
+        "managed_heap_kb": 1064
+      },
+      "memory_after_init": {
+        "working_set_kb": 251872,
+        "ps_rss_kb": 251888,
+        "managed_heap_kb": 26406
+      },
+      "memory_after_run": {
+        "working_set_kb": 292000,
+        "ps_rss_kb": 292000,
+        "managed_heap_kb": 60415
+      },
+      "memory_after_dispose": {
+        "working_set_kb": 286464,
+        "ps_rss_kb": 286464,
+        "managed_heap_kb": 60415
+      },
+      "engine_rss_delta_kb": 36608,
+      "isolated_memory": {
+        "before_init_kb": 43952,
+        "after_init_kb": 195200,
+        "after_first_pass_kb": 212144,
+        "after_dispose_kb": 212144,
+        "init_delta_kb": 151248
+      },
+      "engine_native_delta_kb": 11266,
+      "measured_calls": 1955,
+      "errors": 0,
+      "load_avg1m_before": 4.61474609375,
+      "latency_us": {
+        "p50": 442.334,
+        "p95": 772.792,
+        "p99": 10105.333,
+        "mean": 739.7892296675191,
+        "min": 0.584,
+        "max": 71713.625
+      },
+      "cpu_us": {
+        "p50": 442.95900000073016,
+        "p95": 772.9170000012964,
+        "p99": 10105.708000000566,
+        "mean": 739.9778358056321,
+        "min": 0.7090000007301569,
+        "max": 71703.9579999987
+      },
+      "single_thread_sentences_per_second": 1350.972604636152,
+      "raw_json_latency_us": {
+        "p50": 429.708,
+        "p95": 746.5,
+        "p99": 9204.333,
+        "mean": 715.4263820971868,
+        "min": 0.333,
+        "max": 67167.584
+      },
+      "raw_json_cpu_us": {
+        "p50": 429.875,
+        "p95": 746.7090000007302,
+        "p99": 9204.625,
+        "mean": 715.5667314578153,
+        "min": 0.4590000007301569,
+        "max": 67168.20900000073
+      },
+      "alloc_analyze": {
+        "bytes_per_call": 32062.09718670077,
+        "bytes_per_input_char": 1327.4332909783989,
+        "gen0_collections": 6,
+        "gen1_collections": 2,
+        "gen2_collections": 0
+      },
+      "alloc_raw_json": {
+        "bytes_per_call": 10104,
+        "bytes_per_input_char": 418.32528589580687,
+        "gen0_collections": 1,
+        "gen1_collections": 0,
+        "gen2_collections": 0
+      },
+      "tokens_per_sentence": 15.058823529411764,
+      "categories": [
+        {
+          "category": "long",
+          "sentences": 4,
+          "p50_us": 12051.584,
+          "mean_us": 30048.527000000002
+        },
+        {
+          "category": "date",
+          "sentences": 12,
+          "p50_us": 803.542,
+          "mean_us": 708.3708333333333
+        },
+        {
+          "category": "alnum_mixed",
+          "sentences": 13,
+          "p50_us": 523.125,
+          "mean_us": 567.4577538461539
+        },
+        {
+          "category": "number",
+          "sentences": 16,
+          "p50_us": 505.792,
+          "mean_us": 544.542725
+        },
+        {
+          "category": "unknown_word",
+          "sentences": 13,
+          "p50_us": 558.958,
+          "mean_us": 544.2769076923079
+        },
+        {
+          "category": "person_name",
+          "sentences": 15,
+          "p50_us": 519.458,
+          "mean_us": 542.7616133333333
+        },
+        {
+          "category": "context_reading",
+          "sentences": 45,
+          "p50_us": 537.5,
+          "mean_us": 530.9875644444444
+        },
+        {
+          "category": "proper_noun",
+          "sentences": 16,
+          "p50_us": 493.334,
+          "mean_us": 510.8301375
+        },
+        {
+          "category": "money",
+          "sentences": 11,
+          "p50_us": 439.208,
+          "mean_us": 509.39225454545453
+        },
+        {
+          "category": "time",
+          "sentences": 11,
+          "p50_us": 474.334,
+          "mean_us": 492.906
+        },
+        {
+          "category": "dash_number",
+          "sentences": 32,
+          "p50_us": 486.333,
+          "mean_us": 485.699175
+        },
+        {
+          "category": "normal",
+          "sentences": 44,
+          "p50_us": 485.75,
+          "mean_us": 476.97387727272724
+        },
+        {
+          "category": "counter",
+          "sentences": 23,
+          "p50_us": 416.75,
+          "mean_us": 434.7967739130434
+        },
+        {
+          "category": "place_name",
+          "sentences": 16,
+          "p50_us": 411.583,
+          "mean_us": 430.44739999999985
+        },
+        {
+          "category": "english",
+          "sentences": 13,
+          "p50_us": 414.458,
+          "mean_us": 419.9973846153845
+        },
+        {
+          "category": "special_unicode",
+          "sentences": 23,
+          "p50_us": 316.5,
+          "mean_us": 322.93840869565213
+        },
+        {
+          "category": "fullwidth_halfwidth",
+          "sentences": 13,
+          "p50_us": 296.417,
+          "mean_us": 307.67250769230765
+        },
+        {
+          "category": "multi_part",
+          "sentences": 16,
+          "p50_us": 298.125,
+          "mean_us": 293.14639999999997
+        },
+        {
+          "category": "emoji",
+          "sentences": 13,
+          "p50_us": 265.25,
+          "mean_us": 280.0596307692308
+        },
+        {
+          "category": "newline",
+          "sentences": 11,
+          "p50_us": 251.667,
+          "mean_us": 208.1887090909091
+        },
+        {
+          "category": "offset_change",
+          "sentences": 16,
+          "p50_us": 162.5,
+          "mean_us": 207.89533749999995
+        },
+        {
+          "category": "whitespace",
+          "sentences": 13,
+          "p50_us": 130.667,
+          "mean_us": 146.91666153846154
+        },
+        {
+          "category": "empty",
+          "sentences": 2,
+          "p50_us": 0.667,
+          "mean_us": 0.9666
+        }
+      ],
+      "batch_async": [
+        {
+          "workers": 1,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 1454.6258,
+          "median_wall_ms": 1455.7903,
+          "sentences_per_second": 1343.9882614484081,
+          "median_sentences_per_second": 1342.9131929234588,
+          "speedup": 1,
+          "efficiency": 1
+        },
+        {
+          "workers": 2,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 753.3605,
+          "median_wall_ms": 753.5434,
+          "sentences_per_second": 2595.0391611983905,
+          "median_sentences_per_second": 2594.409293479314,
+          "speedup": 1.9308495733450322,
+          "efficiency": 0.9654247866725161
+        },
+        {
+          "workers": 4,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 405.8747,
+          "median_wall_ms": 435.9382,
+          "sentences_per_second": 4816.757486978124,
+          "median_sentences_per_second": 4484.580612573067,
+          "speedup": 3.5839282418933727,
+          "efficiency": 0.8959820604733432
+        },
+        {
+          "workers": 8,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 227.739,
+          "median_wall_ms": 237.0244,
+          "sentences_per_second": 8584.388269027264,
+          "median_sentences_per_second": 8248.095976616753,
+          "speedup": 6.387249439050844,
+          "efficiency": 0.7984061798813555
+        }
+      ],
+      "threads": [
+        {
+          "workers": 1,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 1429.55,
+          "median_wall_ms": 1450.7437,
+          "sentences_per_second": 1367.5632191948516,
+          "median_sentences_per_second": 1347.5846905280373,
+          "speedup": 1,
+          "efficiency": 1
+        },
+        {
+          "workers": 2,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 697.8716,
+          "median_wall_ms": 699.447,
+          "sentences_per_second": 2801.37492340998,
+          "median_sentences_per_second": 2795.065244400219,
+          "speedup": 2.048442722128254,
+          "efficiency": 1.024221361064127
+        },
+        {
+          "workers": 4,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 389.1442,
+          "median_wall_ms": 389.7161,
+          "sentences_per_second": 5023.844631373152,
+          "median_sentences_per_second": 5016.472247361605,
+          "speedup": 3.673573960501017,
+          "efficiency": 0.9183934901252543
+        },
+        {
+          "workers": 8,
+          "calls": 1955,
+          "runs": 3,
+          "wall_ms": 225.8003,
+          "median_wall_ms": 230.7204,
+          "sentences_per_second": 8658.093014048254,
+          "median_sentences_per_second": 8473.45965072876,
+          "speedup": 6.331036761244338,
+          "efficiency": 0.7913795951555422
+        }
+      ]
+    }
+  ],
+  "formal": {
+    "protocol": "1 warm-up + 5 measured passes; best of 3 rounds (lowest sum of per-model p50)",
+    "selected_round": "r2",
+    "p50_sum_us_by_round": {
+      "r1": 1280.0,
+      "r2": 1272.2,
+      "r3": 1335.5
+    },
+    "loadavg_1m_by_round": {
+      "r1": 3.982421875,
+      "r2": 4.2080078125,
+      "r3": 4.09765625
+    },
+    "environment": {
+      "date_utc": "2026-12-16T06:05:31Z",
+      "os": "Darwin-25.2.0-arm64-arm-64bit-Mach-O",
+      "os_version": "macOS 26.2 (25C56)",
+      "arch": "arm64",
+      "logical_cpus": 16,
+      "cpu": "Apple M4 Max",
+      "model": "Mac16,6",
+      "loadavg_at_start": [
+        3.89404296875,
+        6.80810546875,
+        7.7568359375
+      ],
+      "umecari_commit": "a6f81e1067fd72e21d4624fbcfa857f75072771b",
+      "umecari_dirty": false,
+      "repo_pin": {
+        "repo": "https://github.com/ayutaz/pymecari.git",
+        "commit": "b481dc94e5ef91835de8b8875db15a5dc9c5ccbb",
+        "upstream_commit": "8c688b865ea15adec1c7d8a7454d5dee6aa8ea95"
+      },
+      "library": "libmecari_capi.dylib",
+      "library_sha256": "66d9a016dddf87dcba7fd6b4fd5134d0c623c9e5d242967de3f30aff4149684a",
+      "library_build_info": {
+        "platform": "macos-arm64",
+        "library": "libmecari_capi.dylib",
+        "abi_version": 1,
+        "native_source": "pymecari",
+        "pymecari_repo": "https://github.com/ayutaz/pymecari.git",
+        "pymecari_commit": "b481dc94e5ef91835de8b8875db15a5dc9c5ccbb",
+        "upstream_commit": "8c688b865ea15adec1c7d8a7454d5dee6aa8ea95",
+        "umecari_commit": "30fc04a55555e676d3b721d2e8c1306c74b6096d",
+        "bazel": "bazel 9.3.3",
+        "compiler": "Apple clang version 17.0.0 (clang-1700.3.19.1)",
+        "build_seconds": 298,
+        "sha256": "66d9a016dddf87dcba7fd6b4fd5134d0c623c9e5d242967de3f30aff4149684a"
+      },
+      "models": {
+        "readings": {
+          "file": "mecari_readings.bin.xz",
+          "sha256": "2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca"
+        },
+        "readings_pitch": {
+          "file": "mecari_readings_pitch.bin.xz",
+          "sha256": "dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8"
+        },
+        "prons": {
+          "file": "mecari_prons.bin.xz",
+          "sha256": "c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5"
+        },
+        "prons_pitch": {
+          "file": "mecari_prons_pitch.bin.xz",
+          "sha256": "43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3"
+        }
+      },
+      "dotnet": "10.0.302",
+      "python": "3.14.5",
+      "cc": [
+        "Apple clang version 17.0.0 (clang-1700.3.19.1)"
+      ],
+      "loadavg_1m_at_end": 4.05
+    }
+  }
+}

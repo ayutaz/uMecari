@@ -164,7 +164,7 @@ jobs:
           rm -rf "$dl" && mkdir -p "$dl"
           gh release download "$RELEASE_TAG" --repo "$REPO" --dir "$dl" --pattern "$ASSET"
           test -s "$dl/$ASSET" || { echo "::error::$ASSET was not downloaded"; exit 1; }
-          got="$(sha256sum "$dl/$ASSET" | cut -d' ' -f1)"
+          got="$(sha256sum < "$dl/$ASSET" | cut -d' ' -f1)"
           if [ "$HAS_SUMS" = true ]; then
             mkdir -p "$RUNNER_TEMP/sums"
             gh release download "$RELEASE_TAG" --repo "$REPO" --dir "$RUNNER_TEMP/sums" --pattern SHA256SUMS
@@ -258,7 +258,8 @@ jobs:
           MODEL_FILE: ${{ steps.model.outputs.file }}
           MODEL_SHA256: ${{ steps.model.outputs.sha256 }}
         run: |
-          if command -v sha256sum >/dev/null; then s="$(sha256sum "build/models/$MODEL_FILE" | cut -d' ' -f1)"; else s="$(shasum -a 256 "build/models/$MODEL_FILE" | cut -d' ' -f1)"; fi
+          # stdin, not a path: GNU sha256sum on Windows escapes a name with a backslash and prefixes the hash with "\"
+          if command -v sha256sum >/dev/null; then s="$(sha256sum < "build/models/$MODEL_FILE" | cut -d' ' -f1)"; else s="$(shasum -a 256 < "build/models/$MODEL_FILE" | cut -d' ' -f1)"; fi
           [ "$s" = "$MODEL_SHA256" ] || { echo "::error::model checksum mismatch: $s"; exit 1; }
           echo "model ok: $MODEL_FILE $s"
 
@@ -273,7 +274,8 @@ jobs:
         run: |
           set -euo pipefail
           dl="$RUNNER_TEMP/player-download"
-          if command -v sha256sum >/dev/null; then got="$(sha256sum "$dl/$ASSET" | cut -d' ' -f1)"; else got="$(shasum -a 256 "$dl/$ASSET" | cut -d' ' -f1)"; fi
+          # stdin, not a path: GNU sha256sum on Windows escapes a name with a backslash and prefixes the hash with "\"
+          if command -v sha256sum >/dev/null; then got="$(sha256sum < "$dl/$ASSET" | cut -d' ' -f1)"; else got="$(shasum -a 256 < "$dl/$ASSET" | cut -d' ' -f1)"; fi
           want="$(cut -d' ' -f1 "$dl/fetched.sha256")"
           [ "$got" = "$want" ] || { echo "::error::$ASSET sha256 $got != $want recorded by the Fetch job"; exit 1; }
           echo "sha256=$got" >> "$GITHUB_OUTPUT"
@@ -325,9 +327,17 @@ jobs:
             args+=(-umecariBench "$PWD/tests/golden/test_sentences.tsv" -umecariBenchIterations "$BENCH_ITERATIONS"
                    -umecariBenchWarmup 1 -umecariBenchOut "$PWD/out/bench.json")
           fi
-          echo "running: $exe ${args[*]}"
+          # Without an X display, Unity 6000.3.19f1 Linux players (Mono and IL2CPP) crashed with SIGSEGV in
+          # PlayerMain right after loading the first scene, even with -batchmode -nographics ("Selected window
+          # backend: (null)"; run 49728441281). Under xvfb-run they pass (run 49732709768).
+          wrap=()
+          if [ -z "${DISPLAY:-}" ]; then
+            command -v xvfb-run >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null; }
+            wrap=(xvfb-run -a -s "-screen 0 1024x768x24")
+          fi
+          echo "running: ${wrap[*]} $exe ${args[*]}"
           set +e  # the default bash shell runs with -e; keep going to record the exit code and print the log
-          timeout "$TIMEOUT_SEC" "$exe" "${args[@]}"
+          timeout "$TIMEOUT_SEC" "${wrap[@]}" "$exe" "${args[@]}"
           rc=$?
           set -e
           echo "exit_code=$rc" >> "$GITHUB_OUTPUT"

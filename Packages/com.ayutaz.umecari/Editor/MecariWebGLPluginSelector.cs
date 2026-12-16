@@ -15,8 +15,8 @@ namespace UMecari.Editor
     /// The split follows Unity's manual page "Web native plug-ins for Emscripten" (the 6000.0–6000.4
     /// manuals list Emscripten 3.1.38-unity, the 6000.5–6000.7 manuals 4.0.19-unity for 6000.5 and
     /// later) and the 6000.5.0a9 release notes ("from earlier Emscripten 3.1.38 to version 4.0.19").
-    /// Measured: 6000.0.87f1 and 6000.3.19f1 bundle 3.1.39-git and link the em3 archive; 6000.4 and
-    /// 6000.5+ (em4) have not been run.
+    /// Measured: 6000.0.87f1 and 6000.3.19f1 bundle 3.1.39-git and link the em3 archive; 6000.5.11f1
+    /// bundles 4.0.20-git and links the em4 archive. 6000.4 and 6000.6+ have not been run.
     /// </para>
     /// <para>
     /// The archives' PluginImporter <c>defineConstraints</c> are not applied to native static

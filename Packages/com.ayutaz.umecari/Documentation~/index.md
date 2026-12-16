@@ -18,7 +18,7 @@ Contents: [Requirements](#requirements) · [Installation](#installation) · [Con
 
 ## Requirements
 
-- Unity **6000.0** or later (tested on 6000.0.87f1 and 6000.3.19f1).
+- Unity **6000.0** or later (tested on 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1).
 - A platform with a native `mecari_capi` binary (see [Platform status](#platform-status)).
 - Network access the first time a model is used, unless you ship the model files yourself.
 
@@ -332,18 +332,18 @@ More: [TROUBLESHOOTING.md](https://github.com/ayutaz/uMecari/blob/main/docs/TROU
 ## Platform status
 
 Legend: ✅ Verified · 🚧 In progress · ❌ Not supported · ⏳ Planned. Native library: pymecari `b481dc9`
-(google/mecari `8c688b8`). Summary for `0.1.0-preview.1`; the full record with environments, dates and
-CI runs is in [docs/STATUS.md](https://github.com/ayutaz/uMecari/blob/main/docs/STATUS.md).
+(google/mecari `8c688b8`). Summary as of 2026-12-16 (`0.1.0-preview.1` and the development branch after it);
+the full record with environments, dates and CI runs is in [docs/STATUS.md](https://github.com/ayutaz/uMecari/blob/main/docs/STATUS.md).
 
 | Platform | Unity Editor | Player | Notes |
 |---|---|---|---|
-| macOS (Apple silicon) | ✅ 6000.0.87f1, 6000.3.19f1 | ✅ Mono (both versions) | 🚧 IL2CPP player not run |
-| macOS (Intel) | 🚧 | ✅ Mono, x86_64 under Rosetta | No Intel Mac run |
-| Windows x64 | 🚧 | 🚧 | Native library verified on GitHub Actions only |
-| Linux x86_64 | 🚧 | 🚧 | Native library verified on GitHub Actions only |
+| macOS (Apple silicon) | ✅ 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 | ✅ Mono (all three); IL2CPP (6000.3.19f1, 6000.5.11f1) | – |
+| macOS (Intel) | 🚧 | ✅ Mono and IL2CPP, x86_64 under Rosetta | No Intel Mac run |
+| Windows x64 | 🚧 | ✅ Mono (6000.3.19f1, built on macOS, run on a GitHub-hosted runner) | 🚧 IL2CPP |
+| Linux x86_64 | 🚧 | ✅ Mono and IL2CPP (6000.3.19f1, built on macOS, run on a GitHub-hosted runner) | Headless players need an X display (e.g. `xvfb-run`) |
 | Android arm64-v8a | – | ✅ IL2CPP on an arm64 emulator (6000.3.19f1) | 🚧 physical devices, 16 KB-page devices |
 | iOS | – | ✅ IL2CPP in the iOS Simulator (6000.3.19f1) | 🚧 physical devices |
-| WebGL | – | ✅ 6000.0.87f1, 6000.3.19f1 in headless Chrome | Not in the package yet ([WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)); 🚧 other browsers, devices, model download |
+| WebGL | – | ✅ 6000.0.87f1, 6000.3.19f1 (em3) and 6000.5.11f1 (em4) in headless Chrome / Chromium | Archives in the package from `0.1.0-preview.2` (not in `0.1.0-preview.1`; [WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)); 🚧 other browsers, devices, model download |
 
 Please report results on other platforms in the [issue tracker](https://github.com/ayutaz/uMecari/issues).
 
