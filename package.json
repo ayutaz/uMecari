@@ -1,6 +1,6 @@
 {
   "name": "com.ayutaz.umecari",
-  "version": "0.1.0-preview.1",
+  "version": "0.1.0-preview.2",
   "displayName": "uMecari",
   "description": "Unofficial, community-maintained Unity SDK for Google Mecari: Japanese reading (furigana), pronunciation and lexical pitch-accent prediction. Runs the official Mecari C++ library through a native plugin and downloads the official models on demand. Not affiliated with or endorsed by Google.",
   "unity": "6000.0",
