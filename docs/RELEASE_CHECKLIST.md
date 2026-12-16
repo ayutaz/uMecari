@@ -16,12 +16,13 @@ mark a check as passed that was not run; write "not run" instead.
 ## Last run (2026-12-15)
 
 macOS 26.2, Apple M4 Max; model `mecari_prons_pitch` (and `readings` for the Editor tests). The §2 Editor
-tests were re-run with the macos-arm64 library built from the current pin `b481dc9`; every other check
-(§3–§7) ran with native libraries built from the previous pin `09bec65` and has not been repeated on
-`b481dc9` yet (🚧).
+tests were re-run with the macos-arm64 library built from the current pin `b481dc9`, and §7 (2026-12-16)
+with the `v0.1.0-preview.1` release tarball (its universal macOS library reports `0.1.dev1+gb481dc9`); the
+player checks (§3–§6) ran with native libraries built from the previous pin `09bec65` and have not been
+repeated on `b481dc9` yet (🚧).
 Every player printed `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
 今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL).
-<!-- TODO(verify): re-run §3–§7 (players, tarball install) with libraries built on b481dc9 -->
+<!-- TODO(verify): re-run §3–§6 (players) with libraries built on b481dc9 -->
 
 | Check | Unity | Result |
 |---|---|---|
@@ -32,11 +33,12 @@ Every player printed `今日はいい天気ですね。` → `きょーわいー
 | §4 iOS IL2CPP player, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
 | §5 Android IL2CPP player, arm64-v8a, emulator API 36 (4 KB pages) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
 | §6 WebGL player, headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.0.87f1, 6000.3.19f1 | ✅ backend `webgl`, `isRealInference` true |
-| §7 `.tgz` (and `file:`, `git+file://`) install into a fresh project | 6000.3.19f1 | ✅ 0 compile errors, real inference; package tests EditMode 4/4, PlayMode 21/21 (counted before later test additions) |
+| §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
 
 Not covered by that run: physical devices, a 16 KB-page Android image, Windows / Linux players,
-macOS IL2CPP, IL2CPP / devices on 6000.0, the tarball install on 6000.0, browsers other than
-headless Chrome. <!-- TODO(verify): re-run §7 with the current package test count -->
+macOS IL2CPP, IL2CPP / devices on 6000.0, browsers other than headless Chrome; the `file:` and
+`git+file://` install forms were last tried before `b481dc9`.
 
 ## Pass criteria (every check)
 
@@ -237,6 +239,8 @@ draft's `SHA256SUMS`).
 cp com.ayutaz.umecari-X.Y.Z.tgz build/consumer/Packages/
 # In build/consumer/Packages/manifest.json add
 #   "com.ayutaz.umecari": "file:com.ayutaz.umecari-X.Y.Z.tgz"   (dependencies)
+#   "com.unity.test-framework": "1.4.6"                          (dependencies; a project created
+#                                                                 with -createProject may not have it)
 #   "testables": ["com.ayutaz.umecari"]                          (top level)
 for mode in EditMode PlayMode; do
   "$UNITY" -batchmode -nographics -projectPath "$PWD/build/consumer" \
