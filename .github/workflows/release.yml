@@ -567,32 +567,9 @@ jobs:
           name: upm-package
           path: ${{ runner.temp }}/pkg
 
-      - name: Commit and tag
+      - name: Commit, tag and push (scripts/ci/publish_upm_branch.sh)
         env:
           SHA: ${{ github.sha }}
-        run: |
-          upm_tag="upm/v$VERSION"
-          if git ls-remote --exit-code --tags origin "refs/tags/$upm_tag" >/dev/null; then
-            echo "::error::tag $upm_tag already exists"; exit 1
-          fi
-          big="$(find "$RUNNER_TEMP/pkg" -type f -size +95M)"
-          [ -z "$big" ] || { echo "::error::files too large for git (100 MB limit): $big"; exit 1; }
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          wt="$RUNNER_TEMP/upm"
-          if git ls-remote --exit-code --heads origin upm >/dev/null; then
-            git fetch origin upm
-            git worktree add -B upm "$wt" origin/upm
-          else
-            git worktree add --orphan -b upm "$wt"
-          fi
-          cd "$wt"
-          git rm -rq --ignore-unmatch . || true
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -a "$RUNNER_TEMP/pkg/." .
-          git add -A
-          git commit -m "upm: $PKG_NAME $VERSION (from $SHA)"
-          git tag -a "$upm_tag" -m "$PKG_NAME $VERSION for Git URL installs"
-          git push origin upm
-          git push origin "$upm_tag"
-          echo "Pushed branch upm and tag $upm_tag. Install with https://github.com/${{ github.repository }}.git#$upm_tag" >> "$GITHUB_STEP_SUMMARY"
+        # Fails if upm/v<version> exists; plain (atomic) push, never --force. Also used by
+        # upm-publish.yml to publish an existing release's tarball without rebuilding.
+        run: bash scripts/ci/publish_upm_branch.sh "$RUNNER_TEMP/pkg" "$VERSION" "$SHA"
