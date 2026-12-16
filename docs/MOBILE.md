@@ -14,11 +14,14 @@ On the current pin `b481dc9`, both targets were built by GitHub Actions *Native 
 ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362), commit `ff728ea`, 2026-12-15) — the first build **without** the removed `0200` Android
 staging patch (pymecari now carries the fix). Android: static checks only (ELF checks, every `LOAD`
 segment ≥ 16 KB aligned). iOS: device + simulator libraries built and `capi_smoke` run in the iOS
-Simulator with the real model. Every **local** result on this page is from **previous pins**
-(`09bec65`, or the earlier `e574794` where stated, e.g. the Unity players). 🚧 Not repeated on
-`b481dc9`: the local rebuilds (`build_mobile.sh`, `smoke_ios_sim.sh`, `verify_android.sh --adb`), the
-Android emulator smoke and both IL2CPP players.
-<!-- TODO(verify): local iOS / Android rebuilds on pin b481dc9 (build_mobile.sh, smoke_ios_sim.sh, verify_android.sh --adb) and both IL2CPP players. -->
+Simulator with the real model. The release workflow built the same libraries for the
+`v0.1.0-preview.1` draft release ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)),
+and **both Unity IL2CPP players were re-run on `b481dc9`** with those release libraries (2026-12-16, §6
+below). The local native rebuilds on this page (sizes, C smoke timings) are from **previous pins**
+(`09bec65`, or the earlier `e574794` where stated). 🚧 Not repeated on `b481dc9`: the local rebuilds
+(`build_mobile.sh`, `smoke_ios_sim.sh`, `verify_android.sh --adb`) and the Android C smoke on the
+emulator.
+<!-- TODO(verify): local iOS / Android rebuilds on pin b481dc9 (build_mobile.sh, smoke_ios_sim.sh, verify_android.sh --adb). -->
 
 | Label | Output | Build | Executed with the real model | Notes |
 |---|---|---|---|---|
@@ -26,10 +29,10 @@ Android emulator smoke and both IL2CPP players.
 | `ios-simulator-arm64` | `libmecari_capi.a` (static, simulator) | ✅ local | ✅ iOS 26.0 Simulator (iPhone 17 Pro), `xcrun simctl spawn` | minos 14.0 (the lowest the arm64 simulator supports). |
 | `ios` | `MecariCapi.xcframework` (device + simulator) | ✅ local | (same binaries as above) | |
 | `android-arm64` | `libmecari_capi.so` (arm64-v8a) | ✅ local (NDK r28c, clang 19.0.1) | ✅ arm64 emulator, Android 16 (API 36), 4 KB pages | API 24, c++_static, 16 KB-aligned. Not run on a 16 KB-page device/image or on a physical device. |
-| Unity IL2CPP player, iOS | Xcode project → Simulator app (Unity 6000.3.19f1) | ✅ local | ✅ iOS 26.0 Simulator (iPhone 17 Pro, arm64), real model | Links the `ios-simulator-arm64` slice (§5). No device run. |
-| Unity IL2CPP player, Android | APK, 19,095,589 B, arm64-v8a only, minSdk 25 / targetSdk 36 (Unity 6000.3.19f1) | ✅ local | ✅ arm64 emulator, API 36, 4 KB pages, real model | Not run on a 16 KB-page device/image or on a physical device. |
+| Unity IL2CPP player, iOS | Xcode project → Simulator app (Unity 6000.3.19f1) | ✅ local (pin `b481dc9`, release library) | ✅ iOS 26.0 Simulator (iPhone 17 Pro, arm64), real model | Links the `ios-simulator-arm64` slice (§5). No device run. |
+| Unity IL2CPP player, Android | APK, 19,069,693 B on `b481dc9` (19,095,589 B on `e574794`), arm64-v8a only, minSdk 25 / targetSdk 36 (Unity 6000.3.19f1) | ✅ local (pin `b481dc9`, release library) | ✅ arm64 emulator, API 36, 4 KB pages, real model | Not run on a 16 KB-page device/image or on a physical device. |
 | CI ([native-mobile.yml](../.github/workflows/native-mobile.yml)) | artifacts `native-ios-arm64`, `native-ios-xcframework`, `native-android-arm64` | ✅ GitHub Actions on pin `b481dc9`, [run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362) (commit `ff728ea`, without the `0200` patch); earlier ✅ [run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087) (pin `09bec65`, commit `e0179eb`) | ✅ iOS: Simulator smoke in CI (`b481dc9`: `engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー`). Android: static checks only (no emulator in CI) | GitHub-hosted runners; CI timings are not device timings. |
-| Release ([release.yml](../.github/workflows/release.yml)) | ships `android-arm64`, `ios-arm64`, `ios-simulator-arm64` in the package (calls native-mobile.yml via `workflow_call`) | ⏳ no release yet | — | Only a local dry run of the staged package exists (§5). |
+| Release ([release.yml](../.github/workflows/release.yml)) | ships `android-arm64`, `ios-arm64`, `ios-simulator-arm64` in the package (calls native-mobile.yml via `workflow_call`) | ✅ `v0.1.0-preview.1` draft release, [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506) (pin `b481dc9`) | ✅ the release's `ios-simulator-arm64` `.a` and `android-arm64` `.so` in the IL2CPP players (§6) | Zips `umecari-native-{android-arm64,ios-arm64,ios-simulator-arm64,ios-xcframework}-v0.1.0-preview.1.zip`, checked against the release's `SHA256SUMS`. |
 
 **Overall: 🚧.** Native builds and both IL2CPP players are verified on a simulator / emulator only:
 no physical-device run, no run on a 16 KB-page Android image. On CI only the native build, static
@@ -56,7 +59,8 @@ patch. ✅ GitHub Actions *Native Mobile* ([run 49530804362](https://github.com/
 passed the ELF checks with every `LOAD` segment ≥ 16 KB aligned (static checks only); iOS device +
 simulator built, and `capi_smoke` in the iOS Simulator with the real model gave `engine_create`
 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー` (GitHub-hosted runner; not comparable with the local
-timings above). 🚧 Not rebuilt locally, no Android emulator smoke and no IL2CPP player on `b481dc9`.
+timings above). Both IL2CPP players ran on `b481dc9` with the release libraries (below). 🚧 Not
+rebuilt locally and no Android C smoke on the emulator on `b481dc9`.
 <!-- TODO(verify): local iOS / Android build and smoke results (Simulator, emulator) on pin b481dc9. -->
 
 **Rebuild on the previous pin `09bec65`.** After the pin moved to pymecari `09bec65` (google/mecari `8c688b8`;
@@ -71,11 +75,19 @@ the C ABI header is unchanged), both targets were rebuilt and re-checked locally
 
 The ~0.55 ms figure is from a single smoke run, not a benchmark, and is not comparable with the table above.
 
-The Unity IL2CPP players (§6) were run on the same Mac (macOS 26.2, Apple M4 Max, Xcode 26.0.1) with the
-library built from pymecari `e574794` (google/mecari `8c688b8`), before the pin moved to `09bec65`.
-<!-- TODO(verify): re-run both IL2CPP players with the library built from pin b481dc9. --> Both smoke results reported
-`backend = native`, `isRealInference = true`, `今日はいい天気ですね。` → `きょーわいーてんきですね`, and the accent
-phrases 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL).
+**Unity IL2CPP players on the current pin** (§6; 2026-12-16, same Mac, macOS 26.2, Apple M4 Max,
+Xcode 26.0.1, Unity 6000.3.19f1). The libraries are the `v0.1.0-preview.1` draft release artifacts
+(checked against its `SHA256SUMS`, `mecari_build_info` → `0.1.dev1+gb481dc9`):
+
+| Player | Library | Result |
+|---|---|---|
+| iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64) | `ios-simulator-arm64` `libmecari_capi.a`, 19,527,728 B | ✅ `backend = native`, `isRealInference = true`, ABI 1; analysis 34.4 ms |
+| Android emulator (arm64-v8a, API 36, 4 KB pages) | `android-arm64` `libmecari_capi.so`, 3,974,112 B | ✅ `backend = native`, `isRealInference = true`, ABI 1; analysis 39.2 ms |
+
+Both builds had 0 `error CS`, and both players printed `今日はいい天気ですね。` → `きょーわいーてんきですね` with
+the accent phrases 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL). The analysis times are one
+smoke-test call each (emulator / simulator), not benchmarks. The same players were first run on
+pymecari `e574794` (before the pin moved to `09bec65`) with the same output.
 
 ## 2. How it is built
 
@@ -209,7 +221,8 @@ scripts/install_native.sh android-arm64       build/native/android-arm64
 
 Both players run the demo's smoke runner (`Assets/Demo/Scripts/MecariSmokeRunner.cs`), which loads a
 model from a path, analyzes one sentence, writes a JSON result and quits. Verified locally with Unity
-6000.3.19f1 (IL2CPP), the pymecari-built library and the real `prons_pitch` model; results in §1.
+6000.3.19f1 (IL2CPP), the pymecari-built library (pin `b481dc9`, release artifacts) and the real
+`prons_pitch` model; results in §1.
 
 ### iOS Simulator
 
@@ -234,7 +247,7 @@ No device run yet.
 ### Android emulator
 
 1. Install the library: `scripts/install_native.sh android-arm64 build/native/android-arm64`.
-   Build an IL2CPP APK for arm64-v8a (verified: 19,095,589 B, minSdk 25, targetSdk 36).
+   Build an IL2CPP APK for arm64-v8a (verified: 19,069,693 B on `b481dc9`, minSdk 25, targetSdk 36).
 2. **Model location.** A model pushed with `adb push` into `/sdcard/Android/data/<pkg>/files/` is not
    readable by the app (`UnauthorizedAccessException`) until you run `adb shell chmod 0666 <file>`.
    Alternatively copy it into a path the app owns.

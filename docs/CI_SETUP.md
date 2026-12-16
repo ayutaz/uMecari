@@ -109,7 +109,7 @@ The native library comes from pymecari at the commit pinned in `native/upstream/
 (currently `b481dc9`). Native Build, Native Mobile and Native WebGL run on a change to the pin
 because it lives under `native/`.
 
-### Current state (2026-12-15)
+### Current state (2026-12-15, release run 2026-12-16)
 
 The runs below are on the current pin **`b481dc9`** (commit `ff728ea` unless noted, GitHub-hosted
 runners). Results from the previous pin `09bec65` are kept where they are still the only data
@@ -125,14 +125,15 @@ runners). Results from the previous pin `09bec65` are kept where they are still 
 | Native WebGL | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)): `wasm32 (emscripten 3.1.38)` and `wasm32 (emscripten 4.0.19)` archives built (with both `subako_nlp` patches), node smoke test and the ICU `UCaseMap` symbol check (`UMecariUCaseMap`) green. |
 | Benchmark | ⏳ no run yet. <!-- TODO(verify): run URL --> |
 | Unity Tests, Unity Build, Unity IL2CPP, WebGL | ⏳ manual only; never run on GitHub. The Unity license secrets are not configured, so a manual run would fail in its `License` job by design. |
-| Release | ⏳ never run; nothing has been published (no release, no `v*` tag, no `upm` branch). See [DISTRIBUTION.md](DISTRIBUTION.md). |
+| Release | ✅ tag `v0.1.0-preview.1` (commit `5e64ed4`, pin `b481dc9`, [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)): `Verify version and licenses`, every native build / verify job (desktop labels incl. `macos-universal`, Android arm64-v8a, iOS device + simulator), `Package` and `Verify package (license-free)` green; draft release created with the `.tgz`, 11 native zips and `SHA256SUMS`. `Install test` **skipped** (no Unity license secret; the draft body says "Unity install test NOT run (no license)"); `Publish upm branch` skipped (not requested). The install test and the player checks were then run locally with the draft's artifacts ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)). Not yet published at the time of writing; no `upm` branch. See [DISTRIBUTION.md](DISTRIBUTION.md). |
 
 The rest of this page describes what the workflows are designed to do, not measured results.
 Unity tests and players were run locally, not on CI (Unity 6000.3.19f1 and 6000.0.87f1 on macOS
-arm64: Editor EditMode 4/4 and PlayMode 34/34 with the `b481dc9` library and real models; WebGL
-players in a local headless Chrome and IL2CPP players in the iOS Simulator and an Android emulator
-were last run on the previous pin `09bec65` and have not been re-run on `b481dc9` 🚧
-<!-- TODO(verify): Unity players (macOS Mono, iOS Simulator / Android emulator IL2CPP, WebGL in headless Chrome) on b481dc9 -->; see [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [ROADMAP.md](ROADMAP.md)
+arm64: Editor EditMode 4/4 and PlayMode 34/34 with the `b481dc9` library and real models; on
+2026-12-16, with the `v0.1.0-preview.1` draft-release libraries on `b481dc9`, macOS Mono players on
+both editors, IL2CPP players in the iOS Simulator and an Android emulator on 6000.3.19f1, WebGL players
+in a local headless Chrome on both editors, and the release `.tgz` installed into fresh projects; see
+[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [ROADMAP.md](ROADMAP.md)
 and [WEBGL.md](WEBGL.md)). No Unity workflow has run on GitHub with the CI Unity versions
 `6000.0.87f1` / `6000.3.30f1` yet.
 

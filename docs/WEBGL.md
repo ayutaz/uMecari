@@ -13,8 +13,8 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 | Rebuilt on the current pin (pymecari `b481dc9`, google/mecari `8c688b8`) | ✅ 3.1.38 archive rebuilt locally (macOS 26.2, Apple M4 Max, with `-DUCaseMap=UMecariUCaseMap`): `libmecari_capi_webgl.a` 19,217,190 B; node smoke OK (今朝の気温は-5度まで下がった。 → けさのきおんわまいなすごどまでさがった). ✅ Both the 3.1.38 and the 4.0.19 archive built on GitHub Actions on `b481dc9` (`native-webgl.yml`, [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245), with both `subako_nlp` patches; node smoke test and `UCaseMap` symbol check green). 🚧 The 4.0.19 archive was not rebuilt locally on `b481dc9`, and the local 16/16 `compare_native.py` comparison was not re-run on this pin <!-- TODO(verify): local em4 (4.0.19) archive rebuild and size on b481dc9; 16/16 compare_native.py (em3 + em4) on b481dc9 --> |
 | Rebuilt on the previous pin (pymecari `09bec65`) | ✅ both archives rebuilt locally: 3.1.38: 19,214,148 B, 4.0.19: 19,392,198 B, node smoke OK, 16/16 byte-identical to native. These sizes are from before the `UCaseMap` rename (§4); the 3.1.38 archive was then rebuilt with it (node smoke OK) |
 | C# backend (`MecariWebGLBackend`) marshalling code run against the same C ABI | ✅ via a test define against the macOS dylib, and in browser players (below) |
-| **Unity 6000.3.19f1 WebGL player** (IL2CPP, no threads, em3 archive) built and run in **headless Chrome 159** on macOS (local server), real model | ✅ on the previous pin `09bec65`: backend `webgl`, `IsRealInference == true`, output identical to the native golden data (§6). 🚧 not rebuilt on `b481dc9` <!-- TODO(verify): Unity WebGL builds (6000.0.87f1 / 6000.3.19f1) + headless Chrome on b481dc9 --> |
-| **Unity 6000.0.87f1 WebGL player**, same settings and browser | ✅ on the previous pin `09bec65`: same output as 6000.3.19f1 (2 runs, §6); 🚧 not rebuilt on `b481dc9` |
+| **Unity 6000.3.19f1 WebGL player** (IL2CPP, no threads, em3 archive) built and run in **headless Chrome 159** on macOS (local server), real model | ✅ on the current pin `b481dc9` (2026-12-16): backend `webgl`, `IsRealInference == true`, output identical to the native golden data (§6). Also ✅ on the previous pin `09bec65` (2026-12-15) |
+| **Unity 6000.0.87f1 WebGL player**, same settings and browser | ✅ on `b481dc9` (2026-12-16): same output as 6000.3.19f1 (§6). Also ✅ on `09bec65` (2 runs) |
 | Model loaded from StreamingAssets in the browser (`CreateFromStreamingAssetsAsync`) | ✅ (the path used by the runs above) |
 | Core `*Async` APIs run inline on WebGL (`MecariTaskRunner`) | ✅ for the StreamingAssets path in the players above; 🚧 paths with real asynchronous work (model download through the model manager, `Task.Delay` retries) were not run on WebGL |
 | Model download (`MecariModelManager`) and IndexedDB cache in a browser | 🚧 not run; ship the model in StreamingAssets (§5) |
@@ -25,11 +25,10 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 | CI workflow `webgl.yml` (Unity WebGL build + browser test) | 🚧 manual-only; not run on GitHub (needs the Unity license secrets, which are not configured) |
 
 **Overall: ✅ for a Unity WebGL build + headless Chrome on Unity 6000.0.87f1 and 6000.3.19f1
-(macOS 26.2, Apple M4 Max, local server), measured on the previous pin `09bec65`; on the current pin
-`b481dc9` the em3 archive + node smoke test were redone locally and both archives (em3 / em4) were
-built and smoke-tested by `native-webgl.yml` on GitHub Actions; the Unity WebGL players were not
-re-run on `b481dc9`. 🚧 for everything else** (Unity WebGL players on `b481dc9`, model download on
-WebGL, other browsers and devices, Unity-side compression, 6000.5 / em4 in Unity, the Unity
+(macOS 26.2, Apple M4 Max, local server) on the current pin `b481dc9` (em3 archive built locally on
+that pin; both archives (em3 / em4) also built and smoke-tested by `native-webgl.yml` on GitHub
+Actions). 🚧 for everything else** (model download on WebGL, other browsers and devices, Unity-side
+compression, 6000.5 / em4 in Unity, the local em4 rebuild and 16/16 comparison on `b481dc9`, the Unity
 `webgl.yml` workflow).
 
 ### Experiments (all with the real `mecari_prons_pitch.bin.xz`, macOS arm64; node 25 unless a Unity build is named)
@@ -257,38 +256,43 @@ fails the browser smoke unless the page reports `backend` `webgl` and `isRealInf
 - **Do not use `Task.Run` on WebGL** around uMecari calls; call synchronously (or through the
   `*Async` helpers that complete synchronously on WebGL).
 
-## 6. Unity WebGL builds run in a browser (2026-12-15)
+## 6. Unity WebGL builds run in a browser (2026-12-16, pin `b481dc9`)
 
 Environment: macOS 26.2, Apple M4 Max; the build served from `127.0.0.1` by a local HTTP server and
 opened in **headless Chrome 159.0.8154.59** (driven by playwright-core, SwiftShader rendering). Player
 settings: WebGL, IL2CPP, threads off, WebGL template `uMecari` (`Assets/WebGLTemplates/uMecari`),
-*Compression Format: Disabled*. The em3 archive was built with upstream emsdk 3.1.38 on pymecari
-`09bec65` (the previous pin; these builds have not been redone on `b481dc9`) with
-`-DUCaseMap=UMecariUCaseMap`. The page runs the smoke runner with the real
+*Compression Format: Disabled*. The em3 archive was built locally with upstream emsdk 3.1.38 on
+pymecari `b481dc9` with `-DUCaseMap=UMecariUCaseMap` (`libmecari_capi_webgl.a`, 19,217,190 B; both
+editors bundle Emscripten 3.1.39-git). The same builds were first made on the previous pin `09bec65`
+(2026-12-15) with the same output. The page runs the smoke runner with the real
 `mecari_prons_pitch.bin.xz`, loaded from StreamingAssets with `CreateFromStreamingAssetsAsync`.
 
 | Unity | Result |
 |---|---|
-| 6000.3.19f1 | ✅ backend `webgl`, `IsRealInference == true`; 今日はいい天気ですね。 → きょーわいーてんきですね, accent phrases 今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL) — identical to the golden data (`normal-001`) of the native library |
-| 6000.0.87f1 | ✅ build succeeded with 0 errors (em3 and em4 archives both installed; `MecariWebGLPluginSelector` kept em3 only); 2 runs in the same browser: backend `webgl`, `IsRealInference == true`, same output as 6000.3.19f1 |
+| 6000.3.19f1 | ✅ build with 0 `error CS`; backend `webgl`, `IsRealInference == true`, ABI 1; 今日はいい天気ですね。 → きょーわいーてんきですね, accent phrases 今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL) — identical to the golden data (`normal-001`) of the native library |
+| 6000.0.87f1 | ✅ build with 0 `error CS`; backend `webgl`, `IsRealInference == true`, same output as 6000.3.19f1. (On `09bec65`, with the em3 and em4 archives both installed, `MecariWebGLPluginSelector` kept em3 only.) |
 
-Timings (single page loads as reported by the smoke page; not a benchmark):
+Timings (single page loads as reported by the smoke page; not a benchmark). `Analyze` of the smoke
+sentence on `b481dc9`: 10.5 ms (6000.3.19f1), 11.2 ms (6000.0.87f1). The other rows are from the
+previous pin `09bec65` and were not recorded again:
 
-| | 6000.3.19f1 | 6000.0.87f1 |
+| `09bec65` | 6000.3.19f1 | 6000.0.87f1 |
 |---|---|---|
 | StreamingAssets fetch of the model | ≈2.1 s | — |
 | `CreateFromBytes` (XZ decompression + verification) | ≈0.99–1.0 s | — |
 | `Analyze` of the smoke sentence | ≈10 ms | 11.7 ms / 10.7 ms |
 | Page load → result ready | ≈4.9 s | 5.09 s / 4.90 s |
 
-<!-- TODO(verify): StreamingAssets fetch and CreateFromBytes times on 6000.0.87f1 were not recorded. -->
+<!-- TODO(verify): StreamingAssets fetch, CreateFromBytes and page-load times on b481dc9; none recorded on 6000.0.87f1. -->
 
-Build output sizes (uncompressed build as written by Unity; gzip `-9` and Brotli quality 11 measured
-locally on the files, not produced by Unity):
+Build output sizes on `b481dc9` (uncompressed build as written by Unity; gzip `-9` and Brotli quality 11
+measured locally on the files, not produced by Unity; the whole build folder including the model is
+53,009,244 B on 6000.3.19f1 and 49,933,363 B on 6000.0.87f1). On `09bec65` the `.wasm` files were
+22,199,975 B (6000.3.19f1) and 18,921,478 B (6000.0.87f1); the other files had the same sizes:
 
 | File | 6000.3.19f1 | 6000.0.87f1 |
 |---|---|---|
-| `.wasm` | 22,199,975 B (gzip 7,179,961 B / Brotli 5,245,702 B) | 18,921,478 B (gzip 5,968,658 B / Brotli 4,371,610 B) |
+| `.wasm` | 22,200,375 B (gzip 7,180,134 B / Brotli 5,244,706 B) | 18,921,880 B (gzip 5,968,174 B / Brotli 4,368,293 B) |
 | `.data` | 4,494,361 B | 4,710,070 B |
 | `.framework.js` | 407,668 B | 395,100 B |
 | `.loader.js` | 26,982 B | 26,455 B |

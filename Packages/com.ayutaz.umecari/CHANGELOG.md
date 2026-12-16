@@ -60,16 +60,16 @@ native layer from pymecari `b481dc9` (pinned in `native/upstream/PYMECARI`, goog
 
 ### Known limitations
 
-- Verified (locally, 2026-12-15, macOS 26.2, Apple M4 Max, real inference):
-  - Editor, library built from `b481dc9`: Unity 6000.3.19f1 and 6000.0.87f1 macOS arm64 Editor (Mono; EditMode 4/4,
-    PlayMode 34/34 including `NativeBackendTests` 4/4, 0 skipped, no `error CS`).
-  - Players, library built from the previous pin `09bec65` (not re-run on `b481dc9` yet): Unity 6000.3.19f1 macOS
-    standalone player (Mono), IL2CPP players in the iOS Simulator (iOS 26.0, arm64) and on an Android arm64 emulator
-    (API 36, 4 KB pages), a WebGL player in headless Chrome 159; Unity 6000.0.87f1 macOS standalone Mono player on
-    arm64 and on x86_64 under Rosetta, a WebGL player in headless Chrome 159.
+- Verified (locally, 2026-12-15 / 2026-12-16, macOS 26.2, Apple M4 Max, real inference, library built from `b481dc9`):
+  - Editor: Unity 6000.3.19f1 and 6000.0.87f1 macOS arm64 Editor (Mono; EditMode 4/4, PlayMode 34/34 including
+    `NativeBackendTests` 4/4, 0 skipped, no `error CS`), in the repository project and with the release
+    `com.ayutaz.umecari-0.1.0-preview.1.tgz` installed into fresh projects.
+  - Players (native libraries from the draft release, `0.1.dev1+gb481dc9`): macOS standalone Mono player (universal)
+    on Unity 6000.3.19f1 and 6000.0.87f1, each on arm64 and on x86_64 under Rosetta; on 6000.3.19f1 IL2CPP players in
+    the iOS Simulator (iOS 26.0, arm64) and on an Android arm64 emulator (API 36, 4 KB pages); WebGL players (local em3
+    archive) in headless Chrome 159 on 6000.0.87f1 and 6000.3.19f1.
   - The five code samples compile on both editors (0 errors / warnings on 6000.0.87f1; checked on the previous pin;
     not run).
-  <!-- TODO(verify): re-run the players on b481dc9. -->
 - WebGL: ship the model in StreamingAssets and load it with `MecariUnityAnalyzer.CreateFromStreamingAssetsAsync`
   (the verified path). Model download through `MecariModelManager` has not been run in a browser.
 - `MecariToken.SemioticType` is filled when Mecari reports a semiotic class (e.g. `INTEGER`), otherwise `null`.
@@ -78,7 +78,6 @@ native layer from pymecari `b481dc9` (pinned in `native/upstream/PYMECARI`, goog
   other than WebGL on Unity 6000.0.x, physical iOS / Android devices, 16 KB-page Android devices; for WebGL:
   browsers other than headless Chrome, real devices, Unity-side compression, Unity 6000.5+ (em4 archive; the
   archive builds on GitHub Actions, but no Unity 6000.5 player has run).
-  <!-- TODO(verify): update this list with the platforms verified before the release. -->
 
 [Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.1...HEAD
 [0.1.0-preview.1]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1

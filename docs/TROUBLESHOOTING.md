@@ -247,8 +247,8 @@ issue. IL2CPP status (🚧 overall): verified locally with Unity 6000.3.19f1 in 
 player (iPhone 17 Pro, iOS 26.0, arm64) and an **Android** player on an arm64 emulator (API 36), both
 with real native inference ([MOBILE.md](MOBILE.md#6-unity-player-smoke-test-il2cpp)), and with Unity
 6000.0.87f1 and 6000.3.19f1 in **WebGL** players run in headless Chrome 159 on macOS
-([WEBGL.md](WEBGL.md) §6); these players ran with libraries built from earlier pins (WebGL `09bec65`, iOS /
-Android `e574794`) and have not been re-run on `b481dc9` yet. On Unity 6000.0.87f1 no IL2CPP player other than WebGL has been run. Standalone IL2CPP
+([WEBGL.md](WEBGL.md) §6); all of them were re-run on the current pin `b481dc9` (2026-12-16; iOS / Android with
+the `v0.1.0-preview.1` release libraries). On Unity 6000.0.87f1 no IL2CPP player other than WebGL has been run. Standalone IL2CPP
 players (macOS, Windows, Linux) have not been run (the Mac IL2CPP module is not installed), and
 `unity-il2cpp.yml` has not run on CI (the Unity license secrets are not configured).
 <!-- TODO(verify): standalone IL2CPP player results (macOS/Windows/Linux) and the managed stripping level tested -->
@@ -279,9 +279,10 @@ StreamingAssets.
 
 🚧 Verified on an emulator only: `libmecari_capi.so` (arm64-v8a, API 24, 16 KB-aligned) passes its smoke
 test, and a Unity 6000.3.19f1 IL2CPP player (minSdk 25, targetSdk 36) ran real inference on an arm64
-emulator (API 36, 4 KB pages) — the player with the library from the earlier pin `e574794`. On `b481dc9` the
-GitHub Actions Native Mobile run built the `.so` without the former `0200` staging patch and passed the ELF /
-16 KB `LOAD` alignment checks ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362); static checks only); emulator and player not re-run. No
+emulator (API 36, 4 KB pages). On `b481dc9` the GitHub Actions Native Mobile run built the `.so` without the
+former `0200` staging patch and passed the ELF / 16 KB `LOAD` alignment checks
+([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362); static checks only), and the IL2CPP player was re-run on the emulator
+with the `.so` of the `v0.1.0-preview.1` release (2026-12-16); the C smoke on the emulator was not re-run. No
 physical-device run and no 16 KB-page device/image yet ([MOBILE.md](MOBILE.md)). For models in StreamingAssets see
 [the section above](#android-model-in-streamingassets-is-not-found).
 

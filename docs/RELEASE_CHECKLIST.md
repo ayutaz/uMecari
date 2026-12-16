@@ -13,26 +13,29 @@ list before a draft release is published:
 Record the results (OS, CPU, Unity version, backend, pass/fail) in the draft release body. Never
 mark a check as passed that was not run; write "not run" instead.
 
-## Last run (2026-12-15)
+## Last run (2026-12-15 / 2026-12-16)
 
-macOS 26.2, Apple M4 Max; model `mecari_prons_pitch` (and `readings` for the Editor tests). The §2 Editor
-tests were re-run with the macos-arm64 library built from the current pin `b481dc9`, and §7 (2026-12-16)
-with the `v0.1.0-preview.1` release tarball (its universal macOS library reports `0.1.dev1+gb481dc9`); the
-player checks (§3–§6) ran with native libraries built from the previous pin `09bec65` and have not been
-repeated on `b481dc9` yet (🚧).
+macOS 26.2, Apple M4 Max; model `mecari_prons_pitch` (and `readings` for the Editor tests). Every check
+ran on the current pin `b481dc9`: §2 (2026-12-15) with the locally built macos-arm64 library; §3–§7
+(2026-12-16) with the libraries of the `v0.1.0-preview.1` draft release (release run
+[49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506), every artifact checked against
+its `SHA256SUMS`, `mecari_build_info` → `0.1.dev1+gb481dc9`), except §6, which used the locally built
+3.1.38 archive from the same pin (19,217,190 B; both editors bundle Emscripten 3.1.39-git). The release
+run's own install test was skipped (no Unity license secret), so §7 was run here.
 Every player printed `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
-今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL).
-<!-- TODO(verify): re-run §3–§6 (players) with libraries built on b481dc9 -->
+今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL); every build had 0 `error CS`. The analysis times
+below are a single smoke-test call, not benchmarks.
 
 | Check | Unity | Result |
 |---|---|---|
 | §2 Editor tests, real models, library from `b481dc9` | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
 | §2 Editor tests, real models, library from `b481dc9` | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
-| §3 macOS standalone player (Mono) | 6000.0.87f1 | ✅ arm64 and x86_64 (Rosetta): backend `native`, `isRealInference` true |
-| §3 macOS standalone player (Mono) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
-| §4 iOS IL2CPP player, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
-| §5 Android IL2CPP player, arm64-v8a, emulator API 36 (4 KB pages) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
-| §6 WebGL player, headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.0.87f1, 6000.3.19f1 | ✅ backend `webgl`, `isRealInference` true |
+| §3 macOS standalone player (Mono), universal dylib | 6000.0.87f1 | ✅ arm64 (5.1 ms) and x86_64 under Rosetta (42.0 ms): backend `native`, `isRealInference` true |
+| §3 macOS standalone player (Mono), universal dylib | 6000.3.19f1 | ✅ arm64 (4.66 ms) and x86_64 under Rosetta (34.8 ms): backend `native`, `isRealInference` true |
+| §4 iOS IL2CPP player, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1), release `ios-simulator-arm64` `libmecari_capi.a` (19,527,728 B) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true (34.4 ms) |
+| §5 Android IL2CPP player, arm64-v8a, emulator API 36 (4 KB pages), release `libmecari_capi.so` (3,974,112 B) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true (39.2 ms) |
+| §6 WebGL player (IL2CPP), headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.0.87f1 | ✅ backend `webgl`, `isRealInference` true (11.2 ms); build output 49,933,363 B |
+| §6 WebGL player (IL2CPP), headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.3.19f1 | ✅ backend `webgl`, `isRealInference` true (10.5 ms); build output 53,009,244 B |
 | §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
 | §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
 

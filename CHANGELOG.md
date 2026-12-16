@@ -57,9 +57,9 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 ### Verified
 
-On 2026-12-15, locally on macOS 26.2 (Apple M4 Max) or on GitHub-hosted runners where a run is linked. Items marked
-**(b481dc9)** were run with the library built from the current pin, pymecari `b481dc9` (google/mecari `8c688b8`);
-the others with the previous pin `09bec65`, unless stated otherwise. Full list: [README — Status](README.md#status).
+On 2026-12-15 / 2026-12-16, locally on macOS 26.2 (Apple M4 Max) or on GitHub-hosted runners where a run is linked.
+Items marked **(b481dc9)** were run with the library built from the current pin, pymecari `b481dc9` (google/mecari
+`8c688b8`); the others with the previous pin `09bec65`, unless stated otherwise. Full list: [README — Status](README.md#status).
 
 - **(b481dc9)** Native library `macos-arm64` (5,208,552 B, 12 exports, minimum macOS 11.0) + smoke test; output
   byte-identical to `tests/golden` (4 models × 391) and its `mcorpus` output to pymecari's `tests/data/golden`
@@ -102,19 +102,26 @@ the others with the previous pin `09bec65`, unless stated otherwise. Full list: 
   from `b481dc9`): EditMode 4/4, PlayMode 34/34 (including `NativeBackendTests` 4/4 with real native inference),
   0 skipped, no `error CS`. On the previous pin: five code samples compile without errors or warnings on both
   editors (not run); Test Framework 1.6.0 on 6000.0.87f1.
-- Players (previous pin `09bec65`; not re-run on `b481dc9`), Unity 6000.3.19f1, real `prons_pitch` model, native
-  backend: macOS standalone (Mono), iOS IL2CPP in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64), Android IL2CPP
-  (APK 19,095,589 B, arm64-v8a, minSdk 25 / target 36) on an arm64 emulator (API 36, 4 KB pages):
-  `今日はいい天気ですね。` → `きょーわいーてんきですね`. Unity 6000.0.87f1: macOS standalone Mono player (universal) on
-  arm64 and on x86_64 under Rosetta, same output. See [docs/MOBILE.md](docs/MOBILE.md).
+- **(b481dc9)** Release workflow ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506),
+  tag `v0.1.0-preview.1`): every native label built and verified, package built, license-free package verification,
+  **draft** GitHub Release created (not published). Its Unity install test was skipped (no Unity license secret).
+- **(b481dc9)** Players (2026-12-16) with the draft release's native artifacts (checked against its `SHA256SUMS`,
+  `0.1.dev1+gb481dc9`), real `prons_pitch` model, native backend, `isRealInference` true: macOS standalone Mono
+  player (universal) on Unity 6000.3.19f1 and 6000.0.87f1, each on arm64 and on x86_64 under Rosetta; on 6000.3.19f1
+  iOS IL2CPP in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1) and Android IL2CPP (arm64-v8a) on an
+  arm64 emulator (API 36, 4 KB pages). Each returned `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
+  今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL). See [docs/MOBILE.md](docs/MOBILE.md).
+- **(b481dc9)** The draft release's `com.ayutaz.umecari-0.1.0-preview.1.tgz` (checked against `SHA256SUMS`) installed
+  into fresh Unity 6000.0.87f1 and 6000.3.19f1 projects (2026-12-16): package tests with real models EditMode 4/4,
+  PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4, no `error CS`.
 - WebGL static wasm archive (upstream Emscripten 3.1.38 / 4.0.19): node output byte-identical to native (16/16)
   (previous pin). **(b481dc9)** 3.1.38 archive rebuilt locally (`libmecari_capi_webgl.a` 19,217,190 B), node smoke OK
   (今朝の気温は-5度まで下がった。 → けさのきおんわまいなすごどまでさがった). GitHub Actions *Native WebGL*
   ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)) built the 3.1.38 and 4.0.19 archives
   and passed the node smoke test and the `UCaseMap` symbol check. The 16/16 comparison was not repeated on `b481dc9`.
-- Unity WebGL players (previous pin `09bec65`; IL2CPP, no threads, em3 archive, compression disabled) on Unity 6000.3.19f1 and 6000.0.87f1,
-  served locally and run in headless Chrome 159 on macOS: backend `webgl`, real inference, output identical to the
-  native golden data; model loaded from StreamingAssets. Both editors bundle Emscripten 3.1.39-git (not
+- **(b481dc9)** Unity WebGL players (2026-12-16; IL2CPP, no threads, the local em3 archive built on `b481dc9`,
+  compression disabled) on Unity 6000.3.19f1 and 6000.0.87f1, served from 127.0.0.1 and run in headless Chrome 159 on
+  macOS: backend `webgl`, `isRealInference` true, same output as the players above; model loaded from StreamingAssets. Both editors bundle Emscripten 3.1.39-git (not
   "3.1.38-unity" as earlier docs said); the archive built with upstream emsdk 3.1.38 links. Sizes and timings:
   [docs/WEBGL.md](docs/WEBGL.md) §6.
 - Local release dry run (nothing published): the staged package (macOS universal + Android + iOS device / simulator
@@ -155,11 +162,9 @@ the others with the previous pin `09bec65`, unless stated otherwise. Full list: 
 
 - The official Mecari CLI does not build on macOS (gloop fibers).
 - Linux x86_64 / aarch64 and Windows x64 / arm64 were built and verified (smoke + golden) only on GitHub Actions;
-  no Unity Editor or player has run there. Android and iOS were built on `b481dc9` only on GitHub Actions (Android:
-  static checks, no emulator run); not rebuilt locally.
-- The Unity players (macOS Mono, iOS Simulator IL2CPP, Android emulator IL2CPP, WebGL in headless Chrome) were run on
-  the previous pin `09bec65` and have not been re-run on `b481dc9`.
-  <!-- TODO(verify): re-run the players on b481dc9; local Android / iOS rebuild + Android emulator smoke; em4 node 16/16 comparison. -->
+  no Unity Editor or player has run there. Android and iOS were built on `b481dc9` only on GitHub Actions and in the
+  Release workflow (their artifacts then ran in the IL2CPP players above); not rebuilt locally.
+  <!-- TODO(verify): local Android / iOS rebuild on b481dc9; em4 node 16/16 comparison on b481dc9. -->
 - CI: the Unity Editor workflows are manual-only (they need the Unity license secrets, not configured); push / PR
   run license-free checks only.
 - Not verified yet: IL2CPP players other than WebGL on Unity 6000.0.x, standalone IL2CPP (macOS / Windows / Linux),
@@ -168,7 +173,6 @@ the others with the previous pin `09bec65`, unless stated otherwise. Full list: 
 - WebGL, not verified yet: browsers other than headless Chrome, mobile browsers and real devices, Unity-side gzip /
   Brotli builds, model download and caching through the model manager in a browser (ship the model in
   StreamingAssets), Unity 6000.5+ (em4 archive), and `webgl.yml` on GitHub (not run yet; needs the Unity license secrets).
-  <!-- TODO(verify): add any newly verified platforms (and the release workflow run) before tagging the release. -->
 
 [Unreleased]: https://github.com/ayutaz/uMecari/compare/v0.1.0-preview.1...HEAD
 [0.1.0-preview.1]: https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1

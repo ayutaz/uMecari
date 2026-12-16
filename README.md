@@ -23,7 +23,8 @@ is built from the C ABI implementation of the sibling Python binding
 [pymecari](https://github.com/ayutaz/pymecari) at a pinned commit, so it is the same binary and ABI
 as pymecari's wheels. uMecari adds the C# / Unity side.
 
-> **Status: pre-release (`0.1.0-preview.1`), work in progress.** Nothing has been released yet.
+> **Status: pre-release (`0.1.0-preview.1`), work in progress.** The tag `v0.1.0-preview.1` exists; its GitHub
+> Release is still a **draft** (not published), and no `upm` branch exists yet.
 > Rows marked 🚧 or ⏳ below are not supported yet and must not be read as working.
 > <!-- TODO(verify): remove this banner once the first release (upm/v* tag + .tgz) is published. -->
 
@@ -67,11 +68,11 @@ The pitch accent is the **lexical** (dictionary-style) accent, **not** an acoust
 ### What has been verified
 
 The current pin is pymecari `b481dc9` (which pins google/mecari `8c688b8`; see `native/upstream/PYMECARI`;
-the C ABI header is unchanged from the previous pin `09bec65`). Everything below was run on 2026-12-15, either
-locally on macOS 26.2 (Apple M4 Max) — "local" means the maintainer's machine, not CI — or on GitHub-hosted
-runners where a run is linked. Items marked **(b481dc9)** were re-run on the current pin; everything else, unless
-stated otherwise, was run with a library built from an earlier pin (mostly `09bec65`) and has not been repeated on
-`b481dc9` yet.
+the C ABI header is unchanged from the previous pin `09bec65`). Everything below was run on 2026-12-15 or
+2026-12-16, either locally on macOS 26.2 (Apple M4 Max) — "local" means the maintainer's machine, not CI — or on
+GitHub-hosted runners where a run is linked. Items marked **(b481dc9)** were run on the current pin; everything
+else, unless stated otherwise, was run with a library built from an earlier pin (mostly `09bec65`) and has not been
+repeated on `b481dc9` yet.
 
 **Native library**
 
@@ -94,7 +95,9 @@ stated otherwise, was run with a library built from an earlier pin (mostly `09be
   0200 staging patch: Android arm64-v8a `.so` passed the ELF checks with every LOAD segment aligned to at least 16 KB
   (static checks only, not run); iOS arm64 device + simulator libraries built and `capi_smoke` ran in the iOS Simulator
   with the real model (`engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → ^きょ!ー).
-  <!-- TODO(verify): local Android / iOS rebuild on b481dc9 and an Android emulator smoke test with the b481dc9 .so. -->
+  The `b481dc9` libraries from the release workflow ran in Unity IL2CPP players on an Android emulator and in the iOS
+  Simulator (see *Players* below).
+  <!-- TODO(verify): local Android / iOS rebuild on b481dc9. -->
 - ✅ **WebGL static archive:** built with upstream emsdk 3.1.38 (for Unity 6000.0–6000.3; 6000.0.87f1 and 6000.3.19f1
   bundle Emscripten 3.1.39-git, upstream `a2ee372` with a Unity clang 17 fork; the 3.1.38 archive links fine) and 4.0.19;
   in a node test its output is byte-identical to the native library (16/16: 4 models × 4 sentences) (earlier pin
@@ -167,29 +170,30 @@ stated otherwise, was run with a library built from an earlier pin (mostly `09be
   4/4), 0 skipped, no `error CS`. On the previous pin: 0 compile errors / 0 warnings for the project, the tests and the
   5 samples (samples not run).
 
-**Players** (Unity 6000.3.19f1 unless stated, smoke runner, real `prons_pitch` model, native backend
-except on WebGL, `IsRealInference == true`). All were run with the library of the **previous pin `09bec65`** and
-have not been re-run on `b481dc9` (the native output for these platforms is byte-identical between the two pins,
-but that does not replace a player run). Each returned `今日はいい天気ですね。` → `きょーわいーてんきですね`,
-accent phrases 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL):
+**Players (b481dc9)** (2026-12-16, macOS 26.2, Apple M4 Max; Unity 6000.3.19f1 unless stated, smoke runner, real
+`prons_pitch` model, native backend except on WebGL, `IsRealInference == true`). The native libraries are the
+artifacts of the `v0.1.0-preview.1` draft release (checked against its `SHA256SUMS`, `0.1.dev1+gb481dc9`); the
+WebGL players used the local em3 (emsdk 3.1.38) archive built on `b481dc9`. Each returned
+`今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL):
 
-- ✅ macOS standalone player, Mono (6000.3.19f1; and 6000.0.87f1 as a universal player, run on arm64 and on
-  x86_64 under Rosetta).
+- ✅ macOS standalone player, Mono, universal library: 6000.3.19f1 and 6000.0.87f1, each run on arm64 and on
+  x86_64 under Rosetta.
 - ✅ iOS **IL2CPP** player in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1). No device run.
-- ✅ Android **IL2CPP** player (arm64-v8a APK 19,095,589 B, minSdk 25 / target 36) on an arm64 emulator
-  (API 36, 4 KB pages). No physical device; no 16 KB-page device.
+- ✅ Android **IL2CPP** player (arm64-v8a) on an arm64 emulator (API 36, 4 KB pages). No physical device; no
+  16 KB-page device.
 - ✅ **Unity WebGL** players (IL2CPP, no threads, compression disabled) built with Unity 6000.0.87f1 and
-  6000.3.19f1, run in headless Chrome 159 on macOS from a local server: `webgl` backend, model loaded from
-  StreamingAssets, output identical to the native golden data. Other browsers, real devices, Unity-side
-  gzip / brotli builds, model download on WebGL, Unity 6000.5 (Emscripten 4) and the GitHub `webgl.yml`
-  workflow are 🚧. Sizes and timings: [docs/WEBGL.md](docs/WEBGL.md).
-
-<!-- TODO(verify): re-run the players on b481dc9 (macOS Mono player, iOS Simulator IL2CPP, Android emulator IL2CPP, WebGL in headless Chrome on 6000.0.87f1 / 6000.3.19f1). -->
+  6000.3.19f1, run in headless Chrome 159 on macOS from a local server (127.0.0.1): `webgl` backend, model loaded
+  from StreamingAssets. Other browsers, real devices, Unity-side gzip / brotli builds, model download on WebGL,
+  Unity 6000.5 (Emscripten 4) and the GitHub `webgl.yml` workflow are 🚧. Sizes and timings:
+  [docs/WEBGL.md](docs/WEBGL.md).
+- ✅ **Release tarball** (`com.ayutaz.umecari-0.1.0-preview.1.tgz` from the draft release, checked against its
+  `SHA256SUMS`) installed into a fresh project on 6000.0.87f1 and 6000.3.19f1, package tests with real models:
+  EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4, no `error CS`.
 
 IL2CPP overall is 🚧: outside WebGL it is verified only in the two mobile runs above. Steps and pitfalls:
 [docs/MOBILE.md](docs/MOBILE.md).
 
-**Not verified yet:** any player on `b481dc9` (see above), non-WebGL IL2CPP players, mobile players and devices on
+**Not verified yet:** non-WebGL IL2CPP players other than the two mobile runs above, mobile players and devices on
 Unity 6000.0.x (only the Editor, the macOS Mono player and the WebGL player were run there), standalone IL2CPP on
 macOS / Windows / Linux, any Windows or Linux player or Editor, physical iOS / Android devices, 16 KB-page Android
 devices, WebGL in browsers other than headless Chrome and on real devices, Unity 6000.5, any Unity workflow on CI
@@ -204,15 +208,15 @@ Known limitations: the official Mecari CLI does not build on macOS (gloop fibers
 
 | Platform | Native library build | Native smoke / real inference | Unity Editor | Player (Mono) | Player (IL2CPP) |
 |---|---|---|---|---|---|
-| macOS arm64 | ✅ local, GHA (`b481dc9`) | ✅ smoke + golden 4 × 391 (local) / 391 (GHA) (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1 (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1 (`09bec65`) | 🚧 not run |
-| macOS x86_64 / universal | ✅ local, GHA (`b481dc9`) | ✅ golden (`b481dc9`: 4 × 391 locally, x86_64 under Rosetta; 391/391 in GHA) | 🚧 | ✅ 6000.0.87f1 universal player, x86_64 under Rosetta (`09bec65`) | 🚧 |
+| macOS arm64 | ✅ local, GHA (`b481dc9`) | ✅ smoke + golden 4 × 391 (local) / 391 (GHA) (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1 (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1 (`b481dc9`) | 🚧 not run |
+| macOS x86_64 / universal | ✅ local, GHA (`b481dc9`) | ✅ golden (`b481dc9`: 4 × 391 locally, x86_64 under Rosetta; 391/391 in GHA) | 🚧 | ✅ 6000.0.87f1, 6000.3.19f1 universal player, x86_64 under Rosetta (`b481dc9`) | 🚧 |
 | Linux aarch64 | ✅ GHA (`b481dc9`); local Docker (`e574794`) | ✅ smoke + golden 391/391 (GHA, `b481dc9`); CLI comparison (local, `e574794`) | ⏳ | ⏳ | ⏳ |
 | Linux x86_64 | ✅ GHA (`b481dc9`) | ✅ smoke + golden 391/391, .NET tests, CLI comparison 411/411 (GHA, `b481dc9`) | 🚧 | 🚧 | 🚧 |
 | Windows x64 | ✅ GHA (`b481dc9`, clang-cl) | ✅ smoke + golden 391/391 (GHA, `b481dc9`; was 354/359 on `09bec65`, evaluation-order bug, fixed) | 🚧 | 🚧 | 🚧 |
 | Windows arm64 | ✅ GHA (`b481dc9`, opt-in) | ✅ smoke + golden 359/359 (GHA, `b481dc9`, corpus of 359 at that commit) | ⏳ | ⏳ | ⏳ |
-| Android arm64-v8a | ✅ GHA (`b481dc9`, static ELF / 16 KB checks); local (earlier pins) | ✅ emulator (earlier pins) | – | 🚧 | ✅ emulator (API 36, 4 KB pages; `09bec65`) |
-| iOS (static library) | ✅ GHA (`b481dc9`); local (earlier pins) | ✅ Simulator (GHA `b481dc9`; local earlier pins) | – | – | ✅ Simulator (iOS 26.0; `09bec65`) |
-| WebGL (static wasm archive) | ✅ local (emsdk 3.1.38) and GHA (3.1.38 + 4.0.19) on `b481dc9` | ✅ node (smoke on `b481dc9`; 16/16 comparison on `09bec65`); ✅ headless Chrome 159 (macOS, `09bec65`) | – | – | ✅ 6000.0.87f1, 6000.3.19f1 in headless Chrome (`09bec65`); 🚧 other browsers, devices, 6000.5 |
+| Android arm64-v8a | ✅ GHA (`b481dc9`, static ELF / 16 KB checks); local (earlier pins) | ✅ emulator (earlier pins); IL2CPP player on the emulator (`b481dc9`) | – | 🚧 | ✅ emulator (API 36, 4 KB pages; `b481dc9`) |
+| iOS (static library) | ✅ GHA (`b481dc9`); local (earlier pins) | ✅ Simulator (GHA `b481dc9`; local earlier pins) | – | – | ✅ Simulator (iOS 26.0; `b481dc9`) |
+| WebGL (static wasm archive) | ✅ local (emsdk 3.1.38) and GHA (3.1.38 + 4.0.19) on `b481dc9` | ✅ node (smoke on `b481dc9`; 16/16 comparison on `09bec65`); ✅ headless Chrome 159 (macOS, `b481dc9`) | – | – | ✅ 6000.0.87f1, 6000.3.19f1 in headless Chrome (`b481dc9`); 🚧 other browsers, devices, 6000.5 |
 
 Per-OS build notes: [docs/BUILDING.md](docs/BUILDING.md). Android / iOS: [docs/MOBILE.md](docs/MOBILE.md).
 WebGL: [docs/WEBGL.md](docs/WEBGL.md). Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -260,8 +264,8 @@ described above (354/359); it is fixed in `b481dc9`.
 > [!NOTE]
 > Native binaries are **not** committed to `main` / `develop`. They are built by CI and are
 > included only in the release artifacts (`upm` branch / `upm/vX.Y.Z` tags and the GitHub Release `.tgz`).
-> **No release, `upm` branch or tag exists yet**, so options A and B do not work until the first release
-> is published. Until then use option C and build the native library yourself.
+> **No `upm` branch exists and the `v0.1.0-preview.1` GitHub Release is still a draft**, so options A and B do not
+> work until the first release is published. Until then use option C and build the native library yourself.
 > See [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 ### Option A — Git URL with binaries (recommended, ⏳ after the first release)
@@ -296,6 +300,11 @@ EditMode 4/4 and PlayMode 21/21 (before later test additions). See [docs/DISTRIB
 Download `com.ayutaz.umecari-<version>.tgz` from [Releases](https://github.com/ayutaz/uMecari/releases),
 then **Package Manager > + > Add package from tarball…**.
 
+The `0.1.0-preview.1` tarball of the draft release (built by the Release workflow,
+[run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)) was installed into fresh projects on
+Unity 6000.0.87f1 and 6000.3.19f1 (macOS arm64, 2026-12-16): package tests with real models EditMode 4/4,
+PlayMode 34/34, 0 skipped, no `error CS`.
+
 ### Option C — Git URL of the source tree (developers)
 
 ```
@@ -303,7 +312,7 @@ https://github.com/ayutaz/uMecari.git?path=/Packages/com.ayutaz.umecari
 ```
 
 After a release you can pin a version with its tag, e.g. `…?path=/Packages/com.ayutaz.umecari#v0.1.0-preview.1`
-(no tag exists yet).
+(the tag `v0.1.0-preview.1` exists on `main`).
 This installs the C# sources **without native binaries**: build the library yourself and copy it
 into `Runtime/Plugins/<platform>/` ([docs/BUILDING.md](docs/BUILDING.md)). Otherwise
 `MecariAnalyzer` throws `MecariNativeException` ("native library could not be loaded").
