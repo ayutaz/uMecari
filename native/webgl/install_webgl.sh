@@ -6,8 +6,9 @@
 # Usage: native/webgl/install_webgl.sh <dir-with-libmecari_capi_webgl.a-and-build_info.json>...
 #
 # The archive must be built with the Emscripten of the Unity editor line, so one archive per
-# line is installed side by side; PluginImporter define constraints pick the right one:
-#   emscripten 3.x -> Plugins/WebGL/libmecari_capi_webgl_em3.a  (!UNITY_6000_5_OR_NEWER; 6000.0-6000.3 = 3.1.38)
+# line is installed side by side; Editor/MecariWebGLPluginSelector.cs keeps the right one in a
+# player build (PluginImporter define constraints are not applied to static libraries):
+#   emscripten 3.x -> Plugins/WebGL/libmecari_capi_webgl_em3.a  (!UNITY_6000_5_OR_NEWER; 6000.0-6000.4 = 3.1.38 per Unity docs)
 #   emscripten 4.x -> Plugins/WebGL/libmecari_capi_webgl_em4.a  (UNITY_6000_5_OR_NEWER; 4.0.19)
 # Set UNITY_EMSCRIPTEN to the editor's Emscripten version (the content of
 #   <Editor>/PlaybackEngines/WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt)

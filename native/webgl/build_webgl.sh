@@ -5,8 +5,8 @@
 #
 # Usage: native/webgl/build_webgl.sh <out-dir>
 # Env:
-#   EM_VERSION   emscripten version (default 3.1.38 = Unity 6000.0-6000.3;
-#                4.0.19 = Unity 6000.5+).
+#   EM_VERSION   emscripten version (default 3.1.38 = Unity 6000.0-6000.4;
+#                4.0.19 = Unity 6000.5+; per Unity's "Web native plug-ins for Emscripten" manual).
 #   EH_MODE      exception mode of the only C++ dependency built with exceptions
 #                (marisa-trie, via upstream .bazelrc):
 #                  portable (default) -fignore-exceptions: throw -> __cxa_throw,

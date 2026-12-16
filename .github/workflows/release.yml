@@ -1,6 +1,7 @@
 # Release: verify version + licenses, build and verify native libraries (native-build.yml for
-# desktop, native-mobile.yml for Android arm64-v8a / iOS device + simulator), stage them into
-# the UPM package, `npm pack` the package, then:
+# desktop, native-mobile.yml for Android arm64-v8a / iOS device + simulator, native-webgl.yml for
+# the WebGL static archives built with Emscripten 3.1.38 (Unity 6000.0-6000.4) and 4.0.19 (Unity
+# 6000.5+)), stage them into the UPM package, `npm pack` the package, then:
 #   - verify-package (license-free, always runs): extract the tarball, check its layout with
 #     scripts/ci/check_unity_package.py and run the .NET tests (UMECARI_REQUIRE_NATIVE=1) against
 #     the linux-x86_64 library taken from the extracted package, with the real models;
@@ -14,6 +15,7 @@
 # Optional (workflow_dispatch input publish_upm_branch, default false): push the staged
 # package (including native binaries) to the `upm` branch and tag `upm/v<version>` so that
 # Git URL installs (https://github.com/<owner>/<repo>.git#upm/v<version>) get binaries.
+# To do that later from the finished release without rebuilding, use upm-publish.yml.
 name: Release
 
 on:
@@ -43,6 +45,9 @@ env:
   # Labels that have a plugin folder in the package (see docs/design/CONTRACT.md).
   # Android ships only the stripped .so; its symbols/ go into the per-label release zip.
   INSTALL_LABELS: macos-universal linux-x86_64 windows-x64 android-arm64 ios-arm64 ios-simulator-arm64
+  # WebGL archives shipped in the package (native/webgl/install_webgl.sh installs both;
+  # Editor/MecariWebGLPluginSelector.cs keeps the one of the editor's Emscripten line in a build).
+  WEBGL_EMSCRIPTEN: "3.1.38 4.0.19"
   UNITY_VERSION: 6000.0.87f1
   MODEL_RELEASE: models-20261212
   DOTNET_NOLOGO: "1"
@@ -115,9 +120,17 @@ jobs:
     with:
       targets: all
 
+  webgl:
+    name: Native libraries (WebGL)
+    needs: prepare
+    uses: ./.github/workflows/native-webgl.yml
+    with:
+      # Must match WEBGL_EMSCRIPTEN above (artifacts native-webgl-em<version>).
+      emscripten: "3.1.38,4.0.19"
+
   package:
     name: Package
-    needs: [prepare, native, mobile]
+    needs: [prepare, native, mobile, webgl]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -159,6 +172,41 @@ jobs:
           extra="$(find "$plugins" \( -path '*symbols*' -o -name '*.dSYM' -o -name build_info.json -o -name SHA256SUMS \))"
           [ -z "$extra" ] || { echo "::error::unexpected files in $plugins:"; echo "$extra"; exit 1; }
 
+      - name: Verify and stage the WebGL archives
+        run: |
+          set -euo pipefail
+          # Provenance: each archive must come from the pinned pymecari commit, C ABI v1 and exactly
+          # the Emscripten release of its Unity line. The per-version release zip
+          # (umecari-native-webgl-em<version>-v<version>.zip, staged above) keeps build_info.json.
+          pin="$(sed -n 's/^commit=//p' native/upstream/PYMECARI)"
+          [[ "$pin" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::cannot read the pymecari pin from native/upstream/PYMECARI"; exit 1; }
+          dirs=()
+          for em in $WEBGL_EMSCRIPTEN; do
+            d="build/native/webgl-em$em"
+            a="$d/libmecari_capi_webgl.a"
+            [ -s "$a" ] && [ -f "$d/build_info.json" ] || { echo "::error::WebGL archive for emscripten $em missing ($d)"; exit 1; }
+            jq . "$d/build_info.json"
+            jq -e --arg pin "$pin" --arg em "$em" --arg sha "$(sha256sum "$a" | cut -d' ' -f1)" '
+              .platform == "webgl-wasm32" and .library == "libmecari_capi_webgl.a" and .abi_version == 1
+              and .native_source == "pymecari" and .pymecari_commit == $pin
+              and .emscripten == $em and .sha256 == $sha' "$d/build_info.json" >/dev/null || {
+              echo "::error::$d/build_info.json does not match (pymecari_commit == $pin, abi_version 1, emscripten $em, sha256 of the archive)"; exit 1; }
+            dirs+=("$d")
+          done
+          bash native/webgl/install_webgl.sh "${dirs[@]}"
+          plugins="$PKG_DIR/Runtime/Plugins"
+          for f in WebGL/libmecari_capi_webgl_em3.a WebGL/libmecari_capi_webgl_em4.a; do
+            test -s "$plugins/$f" && test -f "$plugins/$f.meta" || { echo "::error::expected $plugins/$f (+ .meta) after install_webgl.sh"; exit 1; }
+          done
+          extra="$(find "$plugins/WebGL" -type f ! -name 'libmecari_capi_webgl_em[34].a' ! -name 'libmecari_capi_webgl_em[34].a.meta')"
+          [ -z "$extra" ] || { echo "::error::unexpected files in $plugins/WebGL:"; echo "$extra"; exit 1; }
+          {
+            echo "### WebGL archives (pymecari \`$pin\`)"
+            for em in $WEBGL_EMSCRIPTEN; do
+              echo "- emscripten $em: \`$(jq -r .sha256 "build/native/webgl-em$em/build_info.json")\`, $(jq -r .archive_bytes "build/native/webgl-em$em/build_info.json") bytes"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Check .meta files
         run: |
           # Immutable (tarball / Git URL) packages ignore assets without .meta files.
@@ -184,7 +232,9 @@ jobs:
           grep -qE '^package/LICENSE(\.md)?$' build/tgz-contents.txt || { echo "::error::LICENSE missing from $tgz"; exit 1; }
           for f in package/package.json "package/Runtime/Plugins/Windows/x86_64/mecari_capi.dll" "package/Runtime/Plugins/Linux/x86_64/libmecari_capi.so" \
                    "package/Runtime/Plugins/Android/arm64-v8a/libmecari_capi.so" "package/Runtime/Plugins/iOS/libmecari_capi.a" \
-                   "package/Runtime/Plugins/iOS/Simulator/libmecari_capi.a"; do
+                   "package/Runtime/Plugins/iOS/Simulator/libmecari_capi.a" \
+                   "package/Runtime/Plugins/WebGL/libmecari_capi_webgl_em3.a" "package/Runtime/Plugins/WebGL/libmecari_capi_webgl_em3.a.meta" \
+                   "package/Runtime/Plugins/WebGL/libmecari_capi_webgl_em4.a" "package/Runtime/Plugins/WebGL/libmecari_capi_webgl_em4.a.meta"; do
             grep -qxF "$f" build/tgz-contents.txt || { echo "::error::$f missing from $tgz"; exit 1; }
           done
           grep -qxF package/Runtime/Plugins/macOS/libmecari_capi.dylib build/tgz-contents.txt || { echo "::error::macOS dylib missing from $tgz"; exit 1; }

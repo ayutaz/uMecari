@@ -9,8 +9,10 @@
 # This does NOT run a Unity WebGL player; webgl.yml (Unity build + Playwright) does that.
 #
 # Artifacts: native-webgl-em<version>  = libmecari_capi_webgl.a + build_info.json + SHA256SUMS
-#   (3.1.38 = Unity 6000.0-6000.3, 4.0.19 = Unity 6000.5+; install both with
-#   native/webgl/install_webgl.sh, PluginImporter define constraints pick one)
+#   (3.1.38 = Unity 6000.0-6000.4, 4.0.19 = Unity 6000.5+ per Unity's documentation; install both
+#   with native/webgl/install_webgl.sh, Editor/MecariWebGLPluginSelector.cs keeps one in a build)
+#   log-native-webgl-em<version> = build log. Not named native-*: release.yml downloads the
+#   pattern native-* and expects a SHA256SUMS in every match.
 # Also usable as a reusable workflow (workflow_call) by webgl.yml / release.yml.
 name: Native WebGL
 
@@ -34,7 +36,7 @@ on:
   workflow_dispatch:
     inputs:
       emscripten:
-        description: "Comma separated Emscripten versions (3.1.38 = Unity 6000.0-6000.3, 4.0.19 = Unity 6000.5+)"
+        description: "Comma separated Emscripten versions (3.1.38 = Unity 6000.0-6000.4, 4.0.19 = Unity 6000.5+)"
         type: string
         default: "3.1.38,4.0.19"
   workflow_call:
@@ -245,7 +247,7 @@ jobs:
         if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-webgl-em${{ matrix.emscripten }}-log
+          name: log-native-webgl-em${{ matrix.emscripten }}
           path: build-webgl.log
           if-no-files-found: ignore
           retention-days: 7
