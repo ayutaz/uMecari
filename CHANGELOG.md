@@ -59,7 +59,7 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 On 2026-12-15 / 2026-12-16, locally on macOS 26.2 (Apple M4 Max) or on GitHub-hosted runners where a run is linked.
 Items marked **(b481dc9)** were run with the library built from the current pin, pymecari `b481dc9` (google/mecari
-`8c688b8`); the others with the previous pin `09bec65`, unless stated otherwise. Full list: [README — Status](README.md#status).
+`8c688b8`); the others with the previous pin `09bec65`, unless stated otherwise. Full list: [docs/STATUS.md](docs/STATUS.md).
 
 - **(b481dc9)** Native library `macos-arm64` (5,208,552 B, 12 exports, minimum macOS 11.0) + smoke test; output
   byte-identical to `tests/golden` (4 models × 391) and its `mcorpus` output to pymecari's `tests/data/golden`

@@ -2,48 +2,47 @@
 
 > uMecari is an **unofficial**, community Unity SDK for [Google Mecari](https://github.com/google/mecari). It is not a Google product and is not affiliated with or endorsed by Google.
 
-Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
+uMecari runs in Unity WebGL players: the same C ABI as the native platforms is compiled to a wasm
+static archive and linked into the player's own WebAssembly module (no JavaScript bridge, no second
+download). Ship the model in StreamingAssets; the output is byte-identical to the native library.
 
-| Item | Status |
+Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned. Full verification
+history: [STATUS.md](STATUS.md).
+
+| | Status |
 |---|---|
-| pymecari C ABI v1 + all deps compiled to a wasm32 static archive with upstream Emscripten 3.1.38 (for Unity 6000.0–6000.3; 6000.0.87f1 and 6000.3.19f1 bundle 3.1.39-git, see §5) | ✅ built locally (macOS arm64) |
-| Same with Emscripten 4.0.19 (Unity 6000.5+) | ✅ built locally from scratch (macOS arm64) |
-| Archive linked with `emcc` into a node test, real model, output byte-identical to the native library | ✅ 3.1.38 and 4.0.19 (both `EH_MODE=portable`): 16/16 model × sentence pairs identical to `libmecari_capi.dylib` (`native/webgl/test/compare_native.py`) |
-| One archive per Emscripten line works with every exception link mode (none / JS / wasm EH) | ✅ in `emcc` links + node |
-| Rebuilt on the current pin (pymecari `b481dc9`, google/mecari `8c688b8`) | ✅ 3.1.38 archive rebuilt locally (macOS 26.2, Apple M4 Max, with `-DUCaseMap=UMecariUCaseMap`): `libmecari_capi_webgl.a` 19,217,190 B; node smoke OK (今朝の気温は-5度まで下がった。 → けさのきおんわまいなすごどまでさがった). ✅ Both the 3.1.38 and the 4.0.19 archive built on GitHub Actions on `b481dc9` (`native-webgl.yml`, [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245), with both `subako_nlp` patches; node smoke test and `UCaseMap` symbol check green). 🚧 The 4.0.19 archive was not rebuilt locally on `b481dc9`, and the local 16/16 `compare_native.py` comparison was not re-run on this pin <!-- TODO(verify): local em4 (4.0.19) archive rebuild and size on b481dc9; 16/16 compare_native.py (em3 + em4) on b481dc9 --> |
-| Rebuilt on the previous pin (pymecari `09bec65`) | ✅ both archives rebuilt locally: 3.1.38: 19,214,148 B, 4.0.19: 19,392,198 B, node smoke OK, 16/16 byte-identical to native. These sizes are from before the `UCaseMap` rename (§4); the 3.1.38 archive was then rebuilt with it (node smoke OK) |
-| C# backend (`MecariWebGLBackend`) marshalling code run against the same C ABI | ✅ via a test define against the macOS dylib, and in browser players (below) |
-| **Unity 6000.3.19f1 WebGL player** (IL2CPP, no threads, em3 archive) built and run in **headless Chrome 159** on macOS (local server), real model | ✅ on the current pin `b481dc9` (2026-12-16): backend `webgl`, `IsRealInference == true`, output identical to the native golden data (§6). Also ✅ on the previous pin `09bec65` (2026-12-15) |
-| **Unity 6000.0.87f1 WebGL player**, same settings and browser | ✅ on `b481dc9` (2026-12-16): same output as 6000.3.19f1 (§6). Also ✅ on `09bec65` (2 runs) |
-| Model loaded from StreamingAssets in the browser (`CreateFromStreamingAssetsAsync`) | ✅ (the path used by the runs above) |
-| Core `*Async` APIs run inline on WebGL (`MecariTaskRunner`) | ✅ for the StreamingAssets path in the players above; 🚧 paths with real asynchronous work (model download through the model manager, `Task.Delay` retries) were not run on WebGL |
-| Model download (`MecariModelManager`) and IndexedDB cache in a browser | 🚧 not run; ship the model in StreamingAssets (§5) |
+| Unity 6000.0.87f1 / 6000.3.19f1 WebGL player, headless Chrome 159 (macOS, local server), model from StreamingAssets | ✅ pin `b481dc9` (2026-12-16) |
+| wasm archive, Emscripten 3.1.38 (Unity 6000.0–6000.3) | ✅ built locally and on GitHub Actions (`b481dc9`) |
+| wasm archive, Emscripten 4.0.19 (Unity 6000.5+) | ✅ built on GitHub Actions (`b481dc9`); 🚧 not linked by Unity |
+| Output byte-identical to the native library (node, 16/16 model × sentence pairs) | ✅ pin `09bec65`; 🚧 not re-run on `b481dc9` |
+| Unity 6000.4, Unity 6000.5+ (em4) players | 🚧 not run |
+| Core `*Async` APIs run inline on WebGL (`MecariTaskRunner`) | ✅ StreamingAssets path in the players above; 🚧 paths with real asynchronous work (model download, `Task.Delay` retries) not run |
+| Model download (`MecariModelManager`) and IndexedDB cache in a browser | 🚧 not run |
 | Other browsers (Firefox, Safari, headed Chrome), mobile browsers, real devices | 🚧 not run |
-| Unity builds with Unity-side compression (gzip / Brotli), threads, other exception settings | 🚧 not run (the runs above use *Compression Format: Disabled*) |
-| Unity 6000.5+ (em4 archive) WebGL player | 🚧 not run |
-| CI workflow `native-webgl.yml` (em3 + em4 archives, node smoke test, ICU `UCaseMap` symbol check) | ✅ GitHub Actions on the current pin `b481dc9`, commit `ff728ea`, [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245): Emscripten 3.1.38 and 4.0.19 archives built (with both `subako_nlp` patches), node smoke test and the `UMecariUCaseMap` symbol check green. Previous pin `09bec65`: [run 49494350269](https://github.com/ayutaz/uMecari/actions/runs/49494350269) (commit `c7540cb`) |
-| CI workflow `webgl.yml` (Unity WebGL build + browser test) | 🚧 manual-only; not run on GitHub (needs the Unity license secrets, which are not configured) |
+| Unity-side compression (gzip / Brotli), threads, other exception settings | 🚧 not run (the runs use *Compression Format: Disabled*) |
+| CI `native-webgl.yml` (em3 + em4 archives, node smoke, `UCaseMap` symbol check) | ✅ GitHub Actions, pin `b481dc9` |
+| CI `webgl.yml` (Unity WebGL build + browser test) | 🚧 manual-only; not run on GitHub (needs the Unity license secrets, which are not configured) |
+| WebGL archive in the release package | ⏳ not shipped yet: build and install it yourself (below) |
 
-**Overall: ✅ for a Unity WebGL build + headless Chrome on Unity 6000.0.87f1 and 6000.3.19f1
-(macOS 26.2, Apple M4 Max, local server) on the current pin `b481dc9` (em3 archive built locally on
-that pin; both archives (em3 / em4) also built and smoke-tested by `native-webgl.yml` on GitHub
-Actions). 🚧 for everything else** (model download on WebGL, other browsers and devices, Unity-side
-compression, 6000.5 / em4 in Unity, the local em4 rebuild and 16/16 comparison on `b481dc9`, the Unity
-`webgl.yml` workflow).
+<!-- TODO(verify): local em4 (4.0.19) archive rebuild and size on b481dc9; 16/16 compare_native.py (em3 + em4) on b481dc9 -->
 
-### Experiments (all with the real `mecari_prons_pitch.bin.xz`, macOS arm64; node 25 unless a Unity build is named)
+## Quick start
 
-| Experiment | Result |
-|---|---|
-| 3.1.38 archive, `EH_MODE=portable`, linked with 3.1.38 `emcc`: (1) default (no `-fexceptions`), (2) `-fexceptions -sDISABLE_EXCEPTION_CATCHING=0`, (3) `-fwasm-exceptions` | ✅ ✅ ✅ — archive has 0 `invoke_*` / `__cxa_find_matching_catch` / `__resumeException` imports |
-| 3.1.38 archive, `EH_MODE=js` (upstream flags), linked with `-fwasm-exceptions` | ❌ `compiler.js: Aborting compilation due to previous errors` (`___resumeException`) — why `portable` is the default |
-| 4.0.19 end-to-end from a clean workspace (`@emsdk` fetches 4.0.19 itself, no override) | ✅ 411 s wall time (16 cores), archive 19,392,198 B, smoke wasm 3,685,769 B |
-| 4.0.19 archive with JS EH / wasm EH links | ✅ ✅ |
-| 3.1.38 archive linked by 4.0.19 `emcc` (one archive for both Unity lines?) | ⚠️ only with a shim: 3.1.x objects import `_emscripten_err` (abseil raw logging), 4.x only provides `emscripten_err`. Works in node with the shim (all 3 EH modes), but uMecari ships **one archive per line** instead |
-| 3.1.38 incremental rebuild (cached) | 25 s |
-| 3.1.38 archive in a Unity 6000.3.19f1 WebGL link, without the `UCaseMap` rename | ❌ `wasm-ld: error: duplicate symbol: UCaseMap::UCaseMap(...)` against Unity's own ICU 73 — fixed by `-DUCaseMap=UMecariUCaseMap` (§4) |
-| em3 + em4 archives both installed, Unity 6000.3.19f1 WebGL build | ❌ `llvm-ar: error: ... 'coding.o': invalid relocation type: 26` — PluginImporter define constraints are ignored for static libraries; fixed by `MecariWebGLPluginSelector` (§3) |
+1. **Build the archive** for your editor's Emscripten line and install it into the package
+   ([§3](#3-building)). Unity 6000.0–6000.3 need the 3.1.38 archive, 6000.5+ the 4.0.19 one:
 
+   ```bash
+   MODEL=build/models/mecari_prons_pitch.bin.xz native/webgl/build_webgl.sh build/native/webgl-em3.1.38
+   native/webgl/install_webgl.sh build/native/webgl-em3.1.38
+   ```
+
+2. **Player Settings:** WebGL, IL2CPP, *multithreading off* (the default), *Maximum Memory Size* at
+   least the Unity 6 default (2048 MB). See [§5](#5-unity-requirements-and-limits).
+3. **Model:** put `mecari_prons_pitch.bin.xz` (or another model) under `Assets/StreamingAssets/` and
+   load it with `MecariUnityAnalyzer.CreateFromStreamingAssetsAsync`. Model download from GitHub does
+   not work in browsers (no CORS).
+4. **No threads:** do not wrap uMecari calls in `Task.Run`. The `*Async` APIs complete synchronously
+   on WebGL, so loading the model blocks the frame for about a second.
 
 ## 1. Design: one static archive linked into the Unity player
 
@@ -100,6 +99,8 @@ Unity player .wasm  ◄── linked in ── libmecari_capi_webgl.a  (mecari_c
 - **No unsafe code:** `UMecari.Runtime` does not allow `unsafe`; inputs are blittable `byte[]`
   (pinned by the marshaller), outputs are `IntPtr` + length copied with `Marshal.Copy` and freed
   with `mecari_free`.
+- **Tested outside the browser too:** the backend's marshalling code was also run against the macOS
+  dylib through a test define.
 
 ## 2. Approaches compared
 
@@ -187,7 +188,19 @@ artifact's `SHA256SUMS`, runs `install_webgl.sh` (with `UNITY_EMSCRIPTEN=3.1.39-
 6000.3.19f1; other editors must pass `unityEmscripten`, 6000.5+ is refused because it needs em4),
 stages the model in StreamingAssets, builds the player, checks that the archive was linked, and
 fails the browser smoke unless the page reports `backend` `webgl` and `isRealInference` true.
-`native-webgl.yml` ✅ ran on GitHub on pin `b481dc9` ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245), em3 + em4). `webgl.yml` has not run on GitHub yet (🚧); its Unity jobs need the license secrets.
+`native-webgl.yml` is ✅ green on pin `b481dc9` (em3 + em4; run links in [STATUS.md](STATUS.md)).
+`webgl.yml` has not run on GitHub yet (🚧); its Unity jobs need the license secrets.
+
+### Archive sizes
+
+| Archive | Size | Pin | Notes |
+|---|---|---|---|
+| `libmecari_capi_webgl.a`, Emscripten 3.1.38 | 19,217,190 B | `b481dc9` | local build (macOS 26.2, Apple M4 Max) with `-DUCaseMap=UMecariUCaseMap`; node smoke OK (今朝の気温は-5度まで下がった。 → けさのきおんわまいなすごどまでさがった) |
+| `libmecari_capi_webgl.a`, Emscripten 3.1.38 | 19,214,148 B | `09bec65` | before the `UCaseMap` rename (§4); node smoke OK, 16/16 byte-identical to native |
+| `libmecari_capi_webgl.a`, Emscripten 4.0.19 | 19,392,198 B | `09bec65` | before the `UCaseMap` rename; node smoke OK, 16/16 byte-identical to native |
+
+The archive itself is not downloaded by browsers: it is linked into the player's `.wasm` (player
+sizes in §6).
 
 ## 4. Toolchain findings
 
@@ -226,13 +239,27 @@ fails the browser smoke unless the page reports `backend` `webgl` and `isRealInf
 - **Archive contents:** no embind, no `EM_JS`, no `emval`; pthread functions resolve to
   Emscripten's single-threaded stubs.
 
+### Experiments
+
+All with the real `mecari_prons_pitch.bin.xz`, macOS arm64; node 25 unless a Unity build is named.
+
+| Experiment | Result |
+|---|---|
+| 3.1.38 archive, `EH_MODE=portable`, linked with 3.1.38 `emcc`: (1) default (no `-fexceptions`), (2) `-fexceptions -sDISABLE_EXCEPTION_CATCHING=0`, (3) `-fwasm-exceptions` | ✅ ✅ ✅ — archive has 0 `invoke_*` / `__cxa_find_matching_catch` / `__resumeException` imports |
+| 3.1.38 archive, `EH_MODE=js` (upstream flags), linked with `-fwasm-exceptions` | ❌ `compiler.js: Aborting compilation due to previous errors` (`___resumeException`) — why `portable` is the default |
+| 4.0.19 end-to-end from a clean workspace (`@emsdk` fetches 4.0.19 itself, no override) | ✅ 411 s wall time (16 cores), archive 19,392,198 B, smoke wasm 3,685,769 B |
+| 4.0.19 archive with JS EH / wasm EH links | ✅ ✅ |
+| 3.1.38 archive linked by 4.0.19 `emcc` (one archive for both Unity lines?) | ⚠️ only with a shim: 3.1.x objects import `_emscripten_err` (abseil raw logging), 4.x only provides `emscripten_err`. Works in node with the shim (all 3 EH modes), but uMecari ships **one archive per line** instead |
+| 3.1.38 incremental rebuild (cached) | 25 s |
+| 3.1.38 archive in a Unity 6000.3.19f1 WebGL link, without the `UCaseMap` rename | ❌ `wasm-ld: error: duplicate symbol: UCaseMap::UCaseMap(...)` against Unity's own ICU 73 — fixed by `-DUCaseMap=UMecariUCaseMap` (§4) |
+| em3 + em4 archives both installed, Unity 6000.3.19f1 WebGL build | ❌ `llvm-ar: error: ... 'coding.o': invalid relocation type: 26` — PluginImporter define constraints are ignored for static libraries; fixed by `MecariWebGLPluginSelector` (§3) |
+
 ## 5. Unity requirements and limits
 
 - **Emscripten must match the editor line.** Unity documents that plugins must be built with the
   editor's Emscripten. Unity 6000.0.87f1 and 6000.3.19f1 both bundle Emscripten **3.1.39-git**
   (upstream commit `a2ee372`, after the 3.1.38 release; Unity's clang 17 fork), read from
-  `emscripten-version.txt` of the installed editors. (Earlier versions of this document said
-  "3.1.38-unity"; that was wrong.) The archive built with upstream emsdk **3.1.38** links and runs
+  `emscripten-version.txt` of the installed editors. The archive built with upstream emsdk **3.1.38** links and runs
   in both (§6). 6000.5+ is expected to use 4.0.19 (`docs/RESEARCH.md` §5.5; not checked in an
   installed editor), 6000.4 is unverified.
 - **Unity's Emscripten is not a release.** The em3 archive is built with upstream 3.1.38; linking it

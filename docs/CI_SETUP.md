@@ -1,8 +1,15 @@
 # CI setup
 
-This page describes the GitHub Actions workflows under `.github/workflows/`, the secrets
-they need, and how to run them from the `gh` CLI. Every workflow runs on GitHub-hosted
-runners; there is no self-hosted runner.
+The GitHub Actions workflows under `.github/workflows/`, the secrets they need, and how to run
+them from the `gh` CLI. Every workflow runs on GitHub-hosted runners; there is no self-hosted
+runner. In short: license-free checks run on every push / PR; Unity Editor workflows are
+manual-only because they need a Unity license (not configured in this repository).
+
+**Contents:** [CI design](#ci-design) · [Workflows](#workflows) · [Current state](#current-state) ·
+[Secrets](#secrets) · [Compatibility workflow](#compatibility-workflow-design) ·
+[Running workflows with gh](#running-workflows-with-gh) (incl. releases) · [Artifacts](#artifacts) ·
+[Caches](#caches) · [GitHub Pages](#github-pages) · [Branch protection](#branch-protection-suggestions-main) ·
+[Conventions](#conventions-the-workflows-rely-on) · [Pinned versions](#pinned-versions)
 
 ## CI design
 
@@ -109,33 +116,25 @@ The native library comes from pymecari at the commit pinned in `native/upstream/
 (currently `b481dc9`). Native Build, Native Mobile and Native WebGL run on a change to the pin
 because it lives under `native/`.
 
-### Current state (2026-12-15, release run 2026-12-16)
+### Current state
 
-The runs below are on the current pin **`b481dc9`** (commit `ff728ea` unless noted, GitHub-hosted
-runners). Results from the previous pin `09bec65` are kept where they are still the only data
-(history).
+Latest results on GitHub Actions, pin `b481dc9` (2026-12-15 / 2026-12-16). Run links, sizes and
+history: [STATUS.md](STATUS.md).
 
-| Workflow | State on GitHub Actions |
+| Workflow | State |
 |---|---|
-| .NET Tests | ✅ all jobs green on commit `ff728ea`, pin `b481dc9` ([run 49530651869](https://github.com/ayutaz/uMecari/actions/runs/49530651869)): `Test (ubuntu-24.04)` 2141 tests: 2094 passed, 47 skipped (no native library / models in that job), 0 failed; **Native-backed tests (linux-x86_64)** — the NUnit suite against the CI-built linux-x86_64 library with the real models — green, only the real-download test skipped. Previous pin `09bec65`, commit `6f04201` ([run 49497091090](https://github.com/ayutaz/uMecari/actions/runs/49497091090)): 1981 tests, 1934 passed / 47 skipped; native-backed 1979 passed / 2 skipped. The Windows / macOS matrix (`main` / manual) has not run yet. <!-- TODO(verify): .NET Tests on windows / macos runners and the macos-arm64 native-backed job --> |
-| Unity Compile | ✅ green on commit `ff728ea` ([run 49530651853](https://github.com/ayutaz/uMecari/actions/runs/49530651853)): `Core (netstandard2.1, Unity defines)` and `Package layout and source rules`. No Unity Editor is started. |
-| Native Build | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)): every default label built and verified — exactly the 12 `mecari_*` exports (strict on Linux too: no `__start_pb_defaults` / `__stop_pb_defaults` any more, the exception was removed), dependency check, real-model smoke via `scripts/compat/smoke.py`, and `scripts/compat/check_golden.py` (`prons_pitch` output byte-identical to `tests/golden/prons_pitch.jsonl`, **391/391** sentences on every label). Sizes: linux-x86_64 `libmecari_capi.so` 5,818,824 B and linux-aarch64 5,991,768 B (manylinux_2_28, both max `GLIBC_2.27` / `GLIBCXX_3.4.21`); windows-x64 `mecari_capi.dll` 4,761,088 B (clang-cl 22.1.3, static CRT); macos-arm64 5,177,128 B; macos-x86_64 5,399,384 B; `macos-universal` (lipo) 10,600,232 B (golden check on the arm64 slice). `build_info` reports `pymecari_native_version` = `0.1.dev1+gb481dc9` on every label. Opt-in windows-arm64 ✅ on the same pin, commit `6502d36` ([run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942)): 4,412,928 B, 12 exports, smoke OK, golden 359/359 (the corpus had 359 sentences at that commit, including `-5度`, `03-1234-5678` and `offset_change-014` / `015`). History: on the previous pin `09bec65` ([run 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549), 359-sentence corpus) windows-x64 gave 354/359 identical because of the `subako_nlp` argument evaluation-order bug that affects only clang-cl (MSVC ABI) builds; pymecari `b481dc9` fixes it (`patches/0005`). |
-| Compatibility | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530652146](https://github.com/ayutaz/uMecari/actions/runs/49530652146), Linux x86_64): library vs the official CLI `mecari_analyze_main` on the 391-sentence corpus, all 4 models: 411 compared per model (CLI comparison units), 14 skipped by design (newline / empty), 0 differences; tokenization / pron / accent nucleus / phrase boundary / normalized text 411/411, `tokenization_exact` 409/411 (2 tolerated merges, as before). Previous pin `09bec65` ([run 49474627027](https://github.com/ayutaz/uMecari/actions/runs/49474627027)): 379 compared, 0 differences. |
-| Native Mobile | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)): the first build **without** the removed `0200` Android staging patch. `Android arm64-v8a`: ELF checks, all `LOAD` segments ≥ 16 KB aligned (static checks only; no emulator on CI). `iOS arm64 (device + simulator)`: `capi_smoke` in the iOS Simulator with the real model — `engine_create` 5039.5 ms, `analyze` 11.24 ms, 今日 → `^きょ!ー`. No device run and no Unity player on CI. |
-| Native WebGL | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)): `wasm32 (emscripten 3.1.38)` and `wasm32 (emscripten 4.0.19)` archives built (with both `subako_nlp` patches), node smoke test and the ICU `UCaseMap` symbol check (`UMecariUCaseMap`) green. |
+| .NET Tests | ✅ Linux job (47 native-backed tests skipped there by design) and the native-backed job on the CI-built linux-x86_64 library. 🚧 Windows / macOS matrix (`main` / manual) not run yet. <!-- TODO(verify): .NET Tests on windows / macos runners and the macos-arm64 native-backed job --> |
+| Unity Compile | ✅ both jobs. No Unity Editor is started. |
+| Native Build | ✅ every label: exactly 12 exports (strict on Linux too), dependency check, real-model smoke, golden check 391/391. Opt-in windows-arm64 ✅ (359/359 on the corpus of that time). |
+| Compatibility | ✅ library vs the official CLI, 4 models, 0 differences (2 tolerated merges). |
+| Native Mobile | ✅ Android ELF / 16 KB alignment checks (static only); iOS `capi_smoke` in the Simulator with a real model. No device, no Unity player on CI. |
+| Native WebGL | ✅ Emscripten 3.1.38 and 4.0.19 archives, node smoke, `UMecariUCaseMap` symbol check. |
 | Benchmark | ⏳ no run yet. <!-- TODO(verify): run URL --> |
-| Unity Tests, Unity Build, Unity IL2CPP, WebGL | ⏳ manual only; never run on GitHub. The Unity license secrets are not configured, so a manual run would fail in its `License` job by design. |
-| Release | ✅ tag `v0.1.0-preview.1` (commit `5e64ed4`, pin `b481dc9`, [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)): `Verify version and licenses`, every native build / verify job (desktop labels incl. `macos-universal`, Android arm64-v8a, iOS device + simulator), `Package` and `Verify package (license-free)` green; draft release created with the `.tgz`, 11 native zips and `SHA256SUMS`. `Install test` **skipped** (no Unity license secret; the draft body says "Unity install test NOT run (no license)"); `Publish upm branch` skipped (not requested). The install test and the player checks were then run locally with the draft's artifacts ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)); the release was [published as a prerelease](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1) on 2026-12-16 with those assets unchanged. The `upm` branch and `upm/v0.1.0-preview.1` were pushed by hand from this run's `upm-package` artifact (a `publish_upm_branch` run, 49692675662, was started and cancelled before its release job). See [DISTRIBUTION.md](DISTRIBUTION.md). |
+| Unity Tests, Unity Build, Unity IL2CPP, WebGL | ⏳ manual only, never run on GitHub (no Unity license secret, so a run would fail in its `License` job by design). |
+| Release | ✅ tag `v0.1.0-preview.1` ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)): every build / verify / package job green, draft created; `Install test` skipped (no license) and run locally instead; `Publish upm branch` not requested. Published as a pre-release on 2026-12-16; the `upm` branch was pushed by hand ([below](#running-workflows-with-gh)). |
 
+Unity tests and players run locally before a release, not on CI ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)).
 The rest of this page describes what the workflows are designed to do, not measured results.
-Unity tests and players were run locally, not on CI (Unity 6000.3.19f1 and 6000.0.87f1 on macOS
-arm64: Editor EditMode 4/4 and PlayMode 34/34 with the `b481dc9` library and real models; on
-2026-12-16, with the `v0.1.0-preview.1` release libraries on `b481dc9`, macOS Mono players on
-both editors, IL2CPP players in the iOS Simulator and an Android emulator on 6000.3.19f1, WebGL players
-in a local headless Chrome on both editors, and the release `.tgz` installed into fresh projects; see
-[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [ROADMAP.md](ROADMAP.md)
-and [WEBGL.md](WEBGL.md)). No Unity workflow has run on GitHub with the CI Unity versions
-`6000.0.87f1` / `6000.3.30f1` yet.
 
 ### What "ran" means
 
@@ -379,7 +378,8 @@ gh cache delete <key>        # or: gh cache delete --all
 ## Pinned versions
 
 All actions are pinned to full commit SHAs (version in a trailing comment); Dependabot
-(`.github/dependabot.yml`) proposes updates weekly. Unity versions: `6000.0.87f1` (LTS)
+(`.github/dependabot.yml`) proposes updates weekly. It ignores NUnit major updates: the .NET tests
+stay on NUnit 3, the version the Unity Test Framework ships. Unity versions: `6000.0.87f1` (LTS)
 and `6000.3.30f1`. When bumping, check that GameCI publishes images for the version:
 
 ```sh

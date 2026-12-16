@@ -2,10 +2,13 @@
 
 > uMecari is an **unofficial**, community-maintained Unity SDK for [Google Mecari](https://github.com/google/mecari). It is not a Google product and is not affiliated with or endorsed by Google.
 
-This reference lists the public C# API of the `com.ayutaz.umecari` package. It is written from
-the source under `Packages/com.ayutaz.umecari/Runtime/Core/`, `Runtime/Unity/` and `Editor/`. For the
-design behind it see [ARCHITECTURE.md](ARCHITECTURE.md); for models, caching and download errors see
-[MODELS.md](MODELS.md); for phonemes and prosody see [PHONEMES.md](PHONEMES.md).
+The public C# API of the `com.ayutaz.umecari` package: what each type and member does, which thread
+may call it, and what it throws. Start with [MecariAnalyzer](#mecarianalyzer); most apps need nothing
+else.
+
+Related: design in [ARCHITECTURE.md](ARCHITECTURE.md); models, caching and download errors in
+[MODELS.md](MODELS.md); phonemes and prosody in [PHONEMES.md](PHONEMES.md); verified platforms in
+[STATUS.md](STATUS.md).
 
 Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 
@@ -29,7 +32,7 @@ Contents:
 [UMecari.Json](#umecarijson) ·
 [UMecari.Unity](#umecariunity) ·
 [UMecari.Phonemes](#umecariphonemes) ·
-[UMecari.Unity.WebGL](#umecariunitywebgl-) ·
+[UMecari.Unity.WebGL](#umecariunitywebgl) ·
 [Editor](#editor-menu-items)
 
 ---
@@ -49,24 +52,16 @@ foreach (MecariAccentPhrase p in r.AccentPhrases)
     Debug.Log($"{p.Text} {p.Pronunciation} accent={(p.AccentType?.ToString() ?? "unknown")}");
 ```
 
-Native output of `prons_pitch` for this sentence (✅ from `tests/golden/prons_pitch.jsonl`, generated
-with the pymecari-built library on macOS arm64, 2026-12-15): 今日 = きょー (phrase start, part accent 1),
-は = わ (0), いい = いー (phrase start, 1), 天気 = てんき (phrase start, 1), です = です (0), ね = ね (0),
-。 = special `sil-m` (no accent information, so its part `AccentType` is `null`).
+Output with the `prons_pitch` model (from `tests/golden/prons_pitch.jsonl`, real library):
 
-Unity players built with Unity 6000.3.19f1 (smoke runner, real `prons_pitch` model, backend `native`,
-`IsRealInference == true`) returned for 「今日はいい天気ですね。」 `きょーわいーてんきですね` with accent
-phrases 今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL), 2026-12-15:
+| | Value |
+|---|---|
+| `r.Pronunciation` | `きょーわいーてんきですね` |
+| Tokens | 今日 = きょー (phrase start, part accent 1), は = わ (0), いい = いー (phrase start, 1), 天気 = てんき (phrase start, 1), です = です (0), ね = ね (0), 。 = special `sil-m` (part `AccentType` is `null`) |
+| Accent phrases | 今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL) |
 
-- ✅ macOS standalone player, Mono (OSXPlayer, Apple M4 Max).
-- ✅ iOS IL2CPP player in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64). No physical device run.
-- ✅ Android IL2CPP player, arm64-v8a, on an arm64 emulator (API 36, 4 KB pages). No physical device run.
-- ✅ WebGL player (IL2CPP, no threads), model from StreamingAssets, in headless Chrome 159 on macOS (local
-  server), backend `webgl`. Other browsers and real devices were not run.
-
-With Unity 6000.0.87f1 the macOS standalone Mono player (OSXUniversal, run on arm64 and on x86_64 under
-Rosetta) and the WebGL player in headless Chrome 159 returned the same output. Mac standalone IL2CPP and
-Windows / Linux players were not run (🚧). Details: [MOBILE.md](MOBILE.md), [WEBGL.md](WEBGL.md).
+The same output was returned by real Unity players (Mono, IL2CPP, WebGL); which ones is listed in
+[STATUS.md](STATUS.md).
 
 ---
 
@@ -169,12 +164,12 @@ This applies to `MecariAnalyzer.CreateAsync` (loading step), `CreateFromFileAsyn
 `MecariModelManager.ComputeFileSha256Async` and the StreamingAssets hash check also hash synchronously
 on WebGL players. Model loading therefore blocks the frame on WebGL.
 In WebGL players the Unity glue (`MecariStreamingAssets`, `MecariUnityAnalyzer`) resumes its `await`s on
-the captured main-thread context instead of `ConfigureAwait(false)`: a continuation queued to the
-ThreadPool never runs there, which made `CreateFromStreamingAssetsAsync` hang before the fix.
-✅ `MecariUnityAnalyzer.CreateFromStreamingAssetsAsync` followed by analysis ran in Unity 6000.3.19f1 and
-6000.0.87f1 WebGL players in headless Chrome 159 (macOS, local server, 2026-12-15).
-🚧 Paths with real asynchronous work on WebGL (model download through `CreateAsync`, download retries with
-`Task.Delay`) have not been run in a browser.
+the captured main-thread context instead of `ConfigureAwait(false)`, because a continuation queued to the
+ThreadPool never runs there.
+
+- ✅ `MecariUnityAnalyzer.CreateFromStreamingAssetsAsync` followed by analysis runs in WebGL players.
+- 🚧 Paths with real asynchronous work on WebGL (model download through `CreateAsync`, download retries
+  with `Task.Delay`) have not been run in a browser.
 <!-- TODO(verify): model download / retry paths in a Unity WebGL player in a browser. -->
 
 ---
@@ -289,9 +284,8 @@ phrase and belong to none.
 | `MecariStatusCode` | `Ok = 0`, `Cancelled = 1`, `Unknown = 2`, `InvalidArgument = 3`, `NotFound = 5`, `ResourceExhausted = 8`, `FailedPrecondition = 9`, `OutOfRange = 11`, `Unimplemented = 12`, `Internal = 13` (same values as `absl::StatusCode`) |
 | `MecariModelErrorKind` | `NotFound = 0`, `DownloadFailed = 1`, `IntegrityMismatch = 2`, `LoadFailed = 3`, `TooLarge = 4`, `Busy = 5` |
 
-Model status: `Readings`, `ReadingsPitch`, `Prons`, `PronsPitch` ✅ each analyzed the 359-sentence
-golden corpus with the pymecari-built native library (macOS arm64, 2026-12-15).
-`Tenji` 🚧 not yet verified.
+Model status: `Readings`, `ReadingsPitch`, `Prons`, `PronsPitch` ✅ (each analyzed the 391-sentence golden
+corpus with the real library). `Tenji` 🚧 not yet verified.
 <!-- TODO(verify): Tenji model load + analysis with the real native library. -->
 
 ---
@@ -491,7 +485,7 @@ the library built from pymecari at the commit pinned in `native/upstream/PYMECAR
 | `string Name` | any | `"native"`. |
 | `bool IsRealInference` | any | `true`. |
 | `uint AbiVersion` | any | Loads the library on first use. |
-| `string BuildInfoJson` | any | Static build info from pymecari's library: `{"abi_version":1,"pymecari_native_version":"…","upstream_commit":"8c688b8…","compiler":"…","cxx_stdlib":"…","icu_data":"embedded"}`. `pymecari_native_version` currently reads `0.0.0+unknown` (pymecari limitation). uMecari's separate `build/native/<label>/build_info.json` adds the pymecari commit. |
+| `string BuildInfoJson` | any | Static build info from pymecari's library: `{"abi_version":1,"pymecari_native_version":"…","upstream_commit":"8c688b8…","compiler":"…","cxx_stdlib":"…","icu_data":"embedded"}`. `pymecari_native_version` names the pymecari commit (e.g. `0.1.dev1+gb481dc9`; libraries built before `b481dc9` read `0.0.0+unknown`). uMecari's separate `build/native/<label>/build_info.json` adds the pymecari commit. |
 | `MecariBuildInfo BuildInfo` | any | Parsed build info. |
 | `void EnsureLoaded()` | any | Loads the library and checks ABI v1. Throws `MecariNativeException` (`FailedPrecondition`) with an actionable message. An ABI mismatch or a failed type initialization is cached for the process; "library not found / wrong format / missing entry point" is retried on the next call (so installing the plugin and pressing Refresh in the Native Status window works without a restart). |
 | `bool TryEnsureLoaded(out Exception? error)` | any | Non-throwing variant. |
@@ -586,12 +580,10 @@ Kana → phonemes and piper-plus style prosody symbols, a C# port of pymecari's
 `src/pymecari/phonemes.py`. See [PHONEMES.md](PHONEMES.md) for semantics, symbol inventory and
 compatibility notes. Thread: any (static, stateless).
 
-✅ Parity with pymecari's Python conversion (macOS arm64, library built from pymecari `b481dc9`,
-2026-12-15): 1584 cases (pymecari unit data 4 + golden 391 × 4 models + 16 accent-information edge cases
-analyzed with the real pitch models) identical in tokens, offsets, pron parts, accent phrases, nucleus,
-pitch, phonemes, prosody symbols and mora prosody. The only difference is representational
-([PHONEMES.md](PHONEMES.md#differences-from-pymecari)): pymecari's `MoraProsody.accent_type` / `high` of
-`None` (unknown accent) is `HasAccentInfo == false` with placeholders `AccentType = 0` / `High = false`.
+✅ Same output as pymecari's Python conversion (1584 cases checked field by field). The only difference
+is representational ([PHONEMES.md](PHONEMES.md#differences-from-pymecari)): pymecari's
+`MoraProsody.accent_type` / `high` of `None` (unknown accent) is `HasAccentInfo == false` with placeholders
+`AccentType = 0` / `High = false`.
 <!-- TODO(verify): comparison against piper-plus / dot-net-g2p output. -->
 
 Use a **prons** model, ideally `PronsPitch`. Readings models give ruby readings (は stays は,
@@ -657,12 +649,10 @@ pitch accent.
 
 Assembly `UMecari.Runtime`. Real inference on Unity WebGL through the same C ABI v1, statically
 linked into the player (`libmecari_capi_webgl.a`). Design, build and status: [WEBGL.md](WEBGL.md).
-The archive is verified outside Unity (Emscripten 3.1.38 and 4.0.19 builds; node smoke output
-byte-identical to the native library, 16/16 = 4 models × 4 sentences).
-✅ Unity WebGL player builds with Unity 6000.3.19f1 and 6000.0.87f1 (3.1.38 archive) ran in headless
-Chrome 159 on macOS (local server, 2026-12-15): backend `webgl`, `IsRealInference == true`, output
-identical to the golden data for the sentence tested.
-🚧 Not run: other browsers, real devices, Unity 6000.5+ (em4 archive), model download on WebGL.
+
+- ✅ Unity 6000.0.87f1 and 6000.3.19f1 WebGL players (em3 archive) in headless Chrome: backend `webgl`,
+  `IsRealInference == true`, output identical to the golden data.
+- 🚧 Not run: other browsers, real devices, Unity 6000.5+ (em4 archive), model download on WebGL.
 <!-- TODO(verify): MecariWebGLBackend on other browsers / devices / Unity 6000.5+ (em4). -->
 
 ### MecariWebGLBackend
