@@ -11,11 +11,13 @@ history: [STATUS.md](STATUS.md).
 
 | | Status |
 |---|---|
-| Unity 6000.0.87f1 / 6000.3.19f1 WebGL player, headless Chrome 159 (macOS, local server), model from StreamingAssets | ✅ pin `b481dc9` (2026-12-16) |
+| Unity 6000.0.87f1 / 6000.3.19f1 WebGL player (em3), headless Chrome 159 (macOS, local server), model from StreamingAssets | ✅ pin `b481dc9` (2026-12-16) |
+| Unity 6000.5.11f1 WebGL player (em4; Unity bundles Emscripten 4.0.20-git), headless Chromium 160, *WebAssembly 2023* on and off | ✅ pin `b481dc9` (2026-12-16), embedded package ([§6](#later-runs-2026-12-16-em4-on-unity-6000511f1-both-archives-installed)) |
 | wasm archive, Emscripten 3.1.38 (Unity 6000.0–6000.3) | ✅ built locally and on GitHub Actions (`b481dc9`) |
-| wasm archive, Emscripten 4.0.19 (Unity 6000.5+) | ✅ built on GitHub Actions (`b481dc9`); 🚧 not linked by Unity |
+| wasm archive, Emscripten 4.0.19 (Unity 6000.5+) | ✅ built on GitHub Actions (`b481dc9`); ✅ linked and run by Unity 6000.5.11f1 |
 | Output byte-identical to the native library (node, 16/16 model × sentence pairs) | ✅ pin `09bec65`; 🚧 not re-run on `b481dc9` |
-| Unity 6000.4, Unity 6000.5+ (em4) players | 🚧 not run |
+| `MecariWebGLPluginSelector` with both archives installed (only one reaches the link) | ✅ 6000.0.87f1 (pin `09bec65`), 6000.3.19f1 → em3 and 6000.5.11f1 → em4 (`b481dc9`), embedded package; `MecariWebGLPluginSelectorTests` 7/7 in the 6000.3.19f1 and 6000.5.11f1 Editors |
+| Unity 6000.4, Unity 6000.6+ players | 🚧 not run |
 | Core `*Async` APIs run inline on WebGL (`MecariTaskRunner`) | ✅ StreamingAssets path in the players above; 🚧 paths with real asynchronous work (model download, `Task.Delay` retries) not run |
 | Model download (`MecariModelManager`) and IndexedDB cache in a browser | 🚧 not run |
 | Other browsers (Firefox, Safari, headed Chrome), mobile browsers, real devices | 🚧 not run |
@@ -167,7 +169,7 @@ PluginImporter meta (`native/webgl/unity-meta/`, WebGL only) to
 | Archive | Emscripten | Define constraint | Unity |
 |---|---|---|---|
 | `libmecari_capi_webgl_em3.a` | 3.x (built with 3.1.38) | `!UNITY_6000_5_OR_NEWER` | 6000.0–6000.4 per Unity's manual (✅ 6000.0.87f1, 6000.3.19f1; 🚧 6000.4 not run) |
-| `libmecari_capi_webgl_em4.a` | 4.x (4.0.19) | `UNITY_6000_5_OR_NEWER` | 6000.5+ per Unity's manual (🚧 not run in Unity) |
+| `libmecari_capi_webgl_em4.a` | 4.x (4.0.19) | `UNITY_6000_5_OR_NEWER` | 6000.5+ per Unity's manual (✅ 6000.5.11f1; 🚧 6000.6+ not run) |
 
 **Only one archive may reach the build.** PluginImporter `defineConstraints` are not applied to
 native static libraries: with both archives installed, Unity 6000.3.19f1 passed both to `emar` and
@@ -175,13 +177,16 @@ the build failed (`llvm-ar: error: ... 'coding.o': invalid relocation type: 26`;
 come from a newer LLVM). The editor script `MecariWebGLPluginSelector` (assembly `UMecari.Editor`)
 sets an include-in-build delegate on the archives so that only the one for the editor's
 Emscripten line is included (`em4` when `UNITY_6000_5_OR_NEWER`, otherwise `em3`). With both
-archives installed, the Unity 6000.0.87f1 build kept only em3 and succeeded.
+archives installed, the Unity 6000.0.87f1 build kept only em3 and succeeded (pin `09bec65`); on `b481dc9`
+(2026-12-16) 6000.3.19f1 linked only em3 and 6000.5.11f1 only em4 (read from the build graph
+`Library/Bee/Player*.dag.json`; `Editor.log` does not show the link command). These runs used the embedded
+package; a build from an installed `.tgz` / Git URL package has not run.
 
 Set `UNITY_EMSCRIPTEN` to the content of the editor's `emscripten-version.txt` to make
 `install_webgl.sh` refuse an archive of the same major line built with another release. Unity
 bundles upstream development snapshots: `X.Y.Z-git` is a commit after release `X.Y.(Z-1)`, so
 `UNITY_EMSCRIPTEN=3.1.39-git` (Unity 6000.0.87f1 and 6000.3.19f1) expects an archive built with
-3.1.38. Other suffixes (e.g. `-unity`) are dropped; a plain `X.Y.Z` must match exactly. If the
+3.1.38, and `4.0.20-git` (Unity 6000.5.11f1) one built with 4.0.19. Other suffixes (e.g. `-unity`) are dropped; a plain `X.Y.Z` must match exactly. If the
 matching archive is missing, the Unity WebGL link fails with undefined `mecari_*` symbols.
 
 CI: `.github/workflows/native-webgl.yml` (push/PR on `native/webgl/**` and the pymecari pin,
@@ -260,6 +265,8 @@ All with the real `mecari_prons_pitch.bin.xz`, macOS arm64; node 25 unless a Uni
 | 3.1.38 incremental rebuild (cached) | 25 s |
 | 3.1.38 archive in a Unity 6000.3.19f1 WebGL link, without the `UCaseMap` rename | ❌ `wasm-ld: error: duplicate symbol: UCaseMap::UCaseMap(...)` against Unity's own ICU 73 — fixed by `-DUCaseMap=UMecariUCaseMap` (§4) |
 | em3 + em4 archives both installed, Unity 6000.3.19f1 WebGL build | ❌ `llvm-ar: error: ... 'coding.o': invalid relocation type: 26` — PluginImporter define constraints are ignored for static libraries; fixed by `MecariWebGLPluginSelector` (§3) |
+| em3 + em4 archives both installed, with `MecariWebGLPluginSelector`, Unity 6000.3.19f1 (*WebAssembly 2023* off) | ✅ only em3 linked, no `llvm-ar` / relocation error; runs in headless Chromium (§6) |
+| em4 archive in Unity 6000.5.11f1 (Emscripten 4.0.20-git), *WebAssembly 2023* on (default) and off | ✅ ✅ links and runs in headless Chromium (§6) |
 
 ## 5. Unity requirements and limits
 
@@ -274,18 +281,19 @@ All with the real `mecari_prons_pitch.bin.xz`, macOS arm64; node 25 unless a Uni
   [6000.5](https://docs.unity.com/en-us/engine/6000.5/manual/platform-specific/webgl/develop/native-plugins-with-emscripten));
   the [6000.5.0a9 release notes](https://unity.com/releases/editor/whats-new/6000.5.0a9) say
   "Updated Emscripten SDK compiler toolchain used by Unity's Web platform from earlier Emscripten
-  3.1.38 to version 4.0.19". Hence em3 for 6000.0–6000.4 and em4 for 6000.5+. The
-  `emscripten-version.txt` of a 6000.4 or 6000.5+ editor has not been read, and no uMecari build ran
-  on those lines. <!-- TODO(verify): emscripten-version.txt of 6000.4 and 6000.5+ editors; WebGL build on 6000.4 (em3) and 6000.5+ (em4) -->
+  3.1.38 to version 4.0.19". Hence em3 for 6000.0–6000.4 and em4 for 6000.5+. Unity 6000.5.11f1
+  bundles Emscripten **4.0.20-git** (its `emscripten-version.txt`), and the em4 archive (built with
+  upstream 4.0.19) links and runs there (§6). 6000.4 and 6000.6+ editors were not checked.
+  <!-- TODO(verify): emscripten-version.txt of 6000.4 and 6000.6+ editors; WebGL build on 6000.4 (em3) and 6000.6+ (em4) -->
 - **Unity 6000.5 enables *WebAssembly 2023* by default** (same 6000.5.0a9 release notes). For that
   target Unity's 6000.5 manual lists the plug-in compiler flags `-msimd128 -fwasm-exceptions
   -mbulk-memory -mnontrapping-fptoint -msse4.2 -sSUPPORT_LONGJMP=wasm`. The em4 archive is built with
-  the default flags plus `EH_MODE=portable` (it links with `-fwasm-exceptions` under `emcc`, §4);
-  whether Unity 6000.5+ links and runs it with *WebAssembly 2023* on is not verified.
-  <!-- TODO(verify): em4 archive in a Unity 6000.5+ WebGL build with WebAssembly 2023 on -->
+  the default flags plus `EH_MODE=portable` (it links with `-fwasm-exceptions` under `emcc`, §4).
+  ✅ Unity 6000.5.11f1 linked and ran it with *WebAssembly 2023* on (link flags `-fwasm-exceptions
+  -sWASM_LEGACY_EXCEPTIONS=1 -sSUPPORT_LONGJMP=wasm -msimd128 -mbulk-memory -mnontrapping-fptoint`) and off.
 - **Unity's Emscripten is not a release.** The em3 archive is built with upstream 3.1.38; linking it
   with Unity's 3.1.39-git toolchain and sysroot (libc++, JS libraries) is verified only for the two
-  editors above. The em4 archive has not been linked by Unity.
+  editors above, and the em4 archive (upstream 4.0.19) with Unity's 4.0.20-git only for 6000.5.11f1.
 - **WebGL multithreading must stay off** (the default). Objects built without `-pthread`
   cannot be linked into a shared-memory module.
 - **Memory:** the model is downloaded into a managed `byte[]`, copied once into the C heap and
@@ -360,7 +368,24 @@ Fixes needed for these runs (all in the repository now):
 
 Also, `install_webgl.sh` maps `UNITY_EMSCRIPTEN=X.Y.Z-git` to release `X.Y.(Z-1)` (§3).
 
+### Later runs (2026-12-16): em4 on Unity 6000.5.11f1, both archives installed
+
+macOS 26.2, Apple M4 Max, pin `b481dc9`, develop `a6f81e1`, the repository project (embedded package) with
+**both** the em3 (3.1.38) and em4 (4.0.19) archives of `b481dc9` installed; served from `127.0.0.1` and opened
+in **headless Chromium** (Playwright 1.66.0, Chromium headless shell 160.0.8195.19, SwiftShader); IL2CPP,
+threads off, model from StreamingAssets. Every run: backend `webgl`, `IsRealInference == true`, the same output
+as above. The runtime `mecari_build_info` names the archive's compiler: clang 17 (em3) on 6000.3.19f1, clang 22
+(em4) on 6000.5.11f1.
+
+| Unity | Archive linked | *WebAssembly 2023* | Result |
+|---|---|---|---|
+| 6000.3.19f1 (Emscripten 3.1.39-git) | em3 only | off | ✅ no `llvm-ar` / relocation error; `Analyze` 10.1 ms (single call) |
+| 6000.5.11f1 (Emscripten 4.0.20-git) | em4 only | on (default) and off | ✅ both builds; `Analyze` 7.9 ms and 8.6 ms (single calls of the two runs) |
+
+Corpus timings of these players (bench mode, indicative, busy machine): [BENCHMARKS.md](BENCHMARKS.md#unity-players-indicative).
+Build sizes were not recorded for these runs.
+
 Not verified: other browsers and headed Chrome, mobile browsers and real devices, Unity-side
-gzip/Brotli builds, `webgl.yml` / GameCI on GitHub, Unity 6000.4, Unity 6000.5+ (em4 archive), a build
+gzip/Brotli builds, `webgl.yml` / GameCI on GitHub, Unity 6000.4 and 6000.6+, a build
 from the archive inside an immutable package (release `.tgz` / Git URL), and Core async paths with
 real asynchronous work on WebGL (model download, `Task.Delay` retries).

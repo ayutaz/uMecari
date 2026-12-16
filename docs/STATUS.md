@@ -20,25 +20,26 @@ Contents: [Summary](#summary) · [Native library](#native-library) · [Correctne
 
 | Platform | Native library build | Native smoke / real inference | Unity Editor | Player (Mono) | Player (IL2CPP) |
 |---|---|---|---|---|---|
-| macOS arm64 | ✅ local, GHA (`b481dc9`) | ✅ smoke + golden 4 × 391 (local) / 391 (GHA) (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1 (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1 (`b481dc9`) | 🚧 not run |
-| macOS x86_64 / universal | ✅ local, GHA (`b481dc9`) | ✅ golden (`b481dc9`: 4 × 391 locally, x86_64 under Rosetta; 391/391 in GHA) | 🚧 | ✅ 6000.0.87f1, 6000.3.19f1 universal player, x86_64 under Rosetta (`b481dc9`) | 🚧 |
+| macOS arm64 | ✅ local, GHA (`b481dc9`) | ✅ smoke + golden 4 × 391 (local) / 391 (GHA) (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 (`b481dc9`) | ✅ 6000.3.19f1, 6000.5.11f1 (`b481dc9`) |
+| macOS x86_64 / universal | ✅ local, GHA (`b481dc9`) | ✅ golden (`b481dc9`: 4 × 391 locally, x86_64 under Rosetta; 391/391 in GHA) | 🚧 | ✅ 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 universal player, x86_64 under Rosetta (`b481dc9`) | ✅ 6000.3.19f1, 6000.5.11f1 universal player, x86_64 under Rosetta (`b481dc9`) |
 | Linux aarch64 | ✅ GHA (`b481dc9`); local Docker (`e574794`) | ✅ smoke + golden 391/391 (GHA, `b481dc9`); CLI comparison (local, `e574794`) | ⏳ | ⏳ | ⏳ |
-| Linux x86_64 | ✅ GHA (`b481dc9`) | ✅ smoke + golden 391/391, .NET tests, CLI comparison 411/411 (GHA, `b481dc9`) | 🚧 | 🚧 | 🚧 |
-| Windows x64 | ✅ GHA (`b481dc9`, clang-cl) | ✅ smoke + golden 391/391 (GHA, `b481dc9`; was 354/359 on `09bec65`, evaluation-order bug, fixed — see [History](#history)) | 🚧 | 🚧 | 🚧 |
+| Linux x86_64 | ✅ GHA (`b481dc9`) | ✅ smoke + golden 391/391, .NET tests, CLI comparison 411/411 (GHA, `b481dc9`) | 🚧 | 🚧 built (6000.3.19f1, on macOS), not run yet | 🚧 built (6000.3.19f1, on macOS), not run yet |
+| Windows x64 | ✅ GHA (`b481dc9`, clang-cl) | ✅ smoke + golden 391/391 (GHA, `b481dc9`; was 354/359 on `09bec65`, evaluation-order bug, fixed — see [History](#history)) | 🚧 | 🚧 built (6000.3.19f1, on macOS), not run yet | 🚧 |
 | Windows arm64 | ✅ GHA (`b481dc9`, opt-in) | ✅ smoke + golden 359/359 (GHA, `b481dc9`, corpus of 359 at that commit) | ⏳ | ⏳ | ⏳ |
 | Android arm64-v8a | ✅ GHA (`b481dc9`, static ELF / 16 KB checks); local (earlier pins) | ✅ emulator (earlier pins); IL2CPP player on the emulator (`b481dc9`) | – | 🚧 | ✅ emulator (API 36, 4 KB pages; `b481dc9`) |
 | iOS (static library) | ✅ GHA (`b481dc9`); local (earlier pins) | ✅ Simulator (GHA `b481dc9`; local earlier pins) | – | – | ✅ Simulator (iOS 26.0; `b481dc9`) |
-| WebGL (static wasm archive) | ✅ local (emsdk 3.1.38) and GHA (3.1.38 + 4.0.19) on `b481dc9` | ✅ node (smoke on `b481dc9`; 16/16 comparison on `09bec65`); ✅ headless Chrome 159 (macOS, `b481dc9`) | – | – | ✅ 6000.0.87f1, 6000.3.19f1 in headless Chrome (`b481dc9`); 🚧 other browsers, devices, 6000.5 |
+| WebGL (static wasm archive) | ✅ local (emsdk 3.1.38) and GHA (3.1.38 + 4.0.19) on `b481dc9` | ✅ node (smoke on `b481dc9`; 16/16 comparison on `09bec65`); ✅ headless Chrome 159 (macOS, `b481dc9`) | – | – | ✅ 6000.0.87f1, 6000.3.19f1 (em3) and 6000.5.11f1 (em4) in headless Chrome / Chromium (`b481dc9`); 🚧 other browsers, devices |
 
-IL2CPP overall is 🚧: outside WebGL it is verified only in the two mobile runs (iOS Simulator, Android emulator).
-On Linux and Windows only the native library was run (Python ctypes smoke and golden check; .NET tests and the
-CLI comparison on Linux x86_64) — no Unity Editor or player.
+IL2CPP outside WebGL is verified in the macOS standalone players (6000.3.19f1, 6000.5.11f1) and the two mobile
+runs (iOS Simulator, Android emulator). On Linux and Windows only the native library was run (Python ctypes smoke
+and golden check; .NET tests and the CLI comparison on Linux x86_64). Windows x64 Mono, Linux x86_64 Mono and
+Linux x86_64 IL2CPP players were built on macOS (6000.3.19f1); running them on GitHub-hosted runners is 🚧.
 
 Per-OS build notes: [BUILDING.md](BUILDING.md). Android / iOS: [MOBILE.md](MOBILE.md). WebGL: [WEBGL.md](WEBGL.md).
 Plan: [ROADMAP.md](ROADMAP.md).
 
-<!-- TODO(verify): Unity Editor / players (Mono, IL2CPP) on Linux x86_64 / aarch64, Windows x64 / arm64 and macOS x86_64; standalone IL2CPP players (macOS / Windows / Linux). -->
-<!-- TODO(verify): WebGL in other browsers / on devices, WebGL model download, Unity 6000.5 (Emscripten 4) WebGL build; iOS / Android physical-device runs (including a 16 KB-page Android device). -->
+<!-- TODO(verify): run the Windows x64 Mono and Linux x86_64 Mono / IL2CPP players built on 2026-12-16; Windows IL2CPP player; Unity Editors on Linux / Windows; Linux aarch64, Windows arm64, Intel Mac. -->
+<!-- TODO(verify): WebGL in other browsers / on devices, WebGL model download, WebGL from an installed package (.tgz / Git URL), Unity 6000.4 and 6000.6+; iOS / Android physical-device runs (including a 16 KB-page Android device). -->
 
 ## Native library
 
@@ -156,15 +157,23 @@ every label.
 - ✅ **Unity 6000.0.87f1 Editor (b481dc9)** (same setup): EditMode 4/4, PlayMode 34/34 (including
   `NativeBackendTests` 4/4), 0 skipped, no `error CS`. On the previous pin: 0 compile errors / 0 warnings for the
   project, the tests and the 5 samples (samples not run).
+- ✅ **Unity 6000.3.19f1 Editor, develop `a6f81e1` (b481dc9)** (2026-12-16, macOS arm64, Mono, real models,
+  release `v0.1.0-preview.1` macOS universal dylib, sha256 `649a7a51…`): EditMode 11/11 (including the new
+  `MecariWebGLPluginSelectorTests` 7/7), PlayMode 34/34 (`NativeBackendTests` 4/4), 0 skipped, 0 `error CS`.
+- ✅ **Unity 6000.5.11f1 Editor, develop `a6f81e1` (b481dc9)** (first run on 6000.5; same setup): the first import
+  (batchmode, `-accept-apiupdate`) gave 0 `error CS` and 0 API Updater changes. Unity moved
+  `com.unity.test-framework` from 1.4.6 to 1.7.0 in the project manifest (not committed). EditMode 11/11,
+  PlayMode 34/34 (`NativeBackendTests` 4/4), 0 skipped.
 - ✅ Editor menu items (**Tools > uMecari > Analyzer / Model Manager / Native Status**) are registered in Unity
-  6000.0.87f1 and 6000.3.19f1 (EditMode smoke test).
+  6000.0.87f1, 6000.3.19f1 and 6000.5.11f1 (EditMode smoke test).
   <!-- TODO(verify): Editor windows operated by hand with the native library. -->
 - ✅ The first five samples (Basic Analysis, Pitch Accent Viewer, Furigana Demo, Batch Analysis, Offline Demo)
   compile without errors or warnings on Unity 6000.0.87f1 and 6000.3.19f1; they have not been run yet. The uPiper
   Integration sample is 🚧.
   <!-- TODO(verify): run the samples in Play Mode with the native library. -->
-- Memory (.NET, macOS arm64, 2026-12-15, Apple M4 Max): loading adds about 103 MiB RSS for `readings` / `prons`
-  and about 148 MiB for the pitch models — see [BENCHMARKS.md](BENCHMARKS.md). Mobile devices are not measured yet.
+- Memory (.NET, macOS arm64, Apple M4 Max, formal benchmark on `b481dc9`, 2026-12-16): loading adds about
+  103 MiB RSS for `readings` / `prons` and about 148 MiB for the pitch models — see [BENCHMARKS.md](BENCHMARKS.md).
+  Mobile devices are not measured yet.
 
 ## Players
 
@@ -181,9 +190,38 @@ players used the local em3 (emsdk 3.1.38) archive built on `b481dc9`. Each retur
 | Android **IL2CPP** (arm64-v8a), arm64 emulator (API 36, 4 KB pages) | 6000.3.19f1 | ✅ no physical device; no 16 KB-page device |
 | **WebGL** (IL2CPP, no threads, compression disabled), headless Chrome 159 on macOS, local server (127.0.0.1), model from StreamingAssets | 6000.0.87f1, 6000.3.19f1 | ✅ `webgl` backend |
 
-WebGL in other browsers, real devices, Unity-side gzip / brotli builds, model download on WebGL, Unity 6000.5
-(Emscripten 4) and the GitHub `webgl.yml` workflow are 🚧. Sizes and timings: [WEBGL.md](WEBGL.md). IL2CPP steps
-and pitfalls: [MOBILE.md](MOBILE.md).
+### Later runs on develop (2026-12-16)
+
+**(b481dc9)** Same machine and smoke runner, develop `a6f81e1`, the same release libraries (macOS universal dylib
+sha256 `649a7a51…`), the embedded package of the repository project (not an installed `.tgz` / Git URL). Every
+player: `IsRealInference == true` and the same output as above. Times are one smoke call, not benchmarks.
+
+| Player | Unity | Result |
+|---|---|---|
+| macOS standalone, **IL2CPP** (`OSXUniversal`) | 6000.3.19f1 | ✅ arm64 (2.2 ms), x86_64 under Rosetta (4.2 ms) |
+| macOS standalone, **IL2CPP** (`OSXUniversal`) | 6000.5.11f1 | ✅ arm64 (2.2 ms), x86_64 under Rosetta (4.1 ms) |
+| macOS standalone, Mono (`OSXUniversal`) | 6000.5.11f1 | ✅ arm64 (4.8 ms), x86_64 under Rosetta (34.9 ms) |
+| **WebGL** with the em3 **and** em4 archives installed, *WebAssembly 2023* off | 6000.3.19f1 | ✅ only `libmecari_capi_webgl_em3.a` linked, no `llvm-ar` / relocation error; backend `webgl` (10.1 ms) |
+| **WebGL**, em4 archive (Unity bundles Emscripten `4.0.20-git`), both archives installed | 6000.5.11f1 | ✅ only `libmecari_capi_webgl_em4.a` linked; built and run with *WebAssembly 2023* on (the default) and off; backend `webgl` (7.9 ms / 8.6 ms for the two runs) |
+| Windows x64 Mono, Linux x86_64 Mono, Linux x86_64 IL2CPP (built on macOS; Linux IL2CPP with Unity's cross toolchain) | 6000.3.19f1 | 🚧 built only; running them on GitHub-hosted runners is in progress |
+
+WebGL runs: headless Chromium (Playwright 1.66.0, Chromium headless shell 160.0.8195.19, SwiftShader), local
+HTTP server, model from StreamingAssets. Which archive was linked was read from the build graph
+(`Library/Bee/Player*.dag.json`; `Editor.log` does not show the link command); the runtime `mecari_build_info`
+agrees (clang 17 for the em3 player, clang 22 for the em4 player). With *WebAssembly 2023* on, Unity 6000.5.11f1
+linked with `-fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1 -sSUPPORT_LONGJMP=wasm -msimd128 -mbulk-memory
+-mnontrapping-fptoint`. Unity 6000.4 and 6000.6+ were not run.
+
+The Linux IL2CPP build made Unity add `com.unity.sdk.linux-x86_64` 1.1.1 and
+`com.unity.toolchain.macos-arm64-linux` 1.1.1 to `Packages/manifest.json` (not committed). The `libmecari_capi.dylib`
+inside the macOS IL2CPP `.app` (6000.3.19f1) had a different sha256 (`1adb940f…`) from the package's
+(`649a7a51…`), probably because the build re-signs it (unconfirmed).
+<!-- TODO(verify): Windows / Linux player runs (Player Run workflow); cause of the dylib hash change in the .app. -->
+
+WebGL in other browsers, real devices, Unity-side gzip / brotli builds, model download on WebGL, WebGL from an
+installed package (`.tgz` / Git URL) and the GitHub `webgl.yml` workflow are 🚧. Sizes and timings:
+[WEBGL.md](WEBGL.md). IL2CPP steps and pitfalls: [MOBILE.md](MOBILE.md). Corpus timings of some of these players
+(indicative): [BENCHMARKS.md](BENCHMARKS.md#unity-players-indicative).
 
 ## Package installation
 
@@ -226,14 +264,14 @@ See [CI_SETUP.md](CI_SETUP.md).
 
 ## Not verified yet
 
-- Non-WebGL IL2CPP players other than the two mobile runs (iOS Simulator, Android emulator).
 - Mobile players and devices on Unity 6000.0.x (only the Editor, the macOS Mono player and the WebGL player were
-  run there).
-- Standalone IL2CPP on macOS / Windows / Linux.
-- Any Windows or Linux player or Editor.
+  run there); mobile players on 6000.5.
+- Standalone IL2CPP on Windows / Linux (the Linux IL2CPP player is built, not run).
+- Any Windows or Linux player or Editor (Windows Mono and Linux Mono players are built, not run).
 - Physical iOS / Android devices; 16 KB-page Android devices.
-- WebGL in browsers other than headless Chrome and on real devices; model download on WebGL.
-- Unity 6000.5.
+- WebGL in browsers other than headless Chrome / Chromium and on real devices; model download on WebGL; WebGL
+  from an installed package (`.tgz` / Git URL).
+- Unity 6000.4 and 6000.6+; on 6000.5 only the Editor tests, macOS players and WebGL above.
 - Any Unity workflow on CI (see [CI](#ci)).
 - The `tenji` model.
 - Phoneme / prosody output checked against the piper-plus / uPiper reference (see [PHONEMES.md](PHONEMES.md)).

@@ -51,7 +51,7 @@ macOS 26.2, Apple M4 Max.
 | `windows-arm64` | `mecari_capi.dll` | ✅ CI (opt-in) | ✅ smoke + golden (CI, 359-sentence corpus then) | Built only when requested by name. Not built locally. |
 | Android `arm64-v8a` | `libmecari_capi.so` | ✅ CI; local on the previous pin `09bec65` | ✅ Unity IL2CPP player on an arm64 emulator | 16 KB `LOAD` alignment checked statically in CI. 🚧 no 16 KB-page device, no physical device. |
 | iOS | static library (`__Internal`) | ✅ CI; local on `09bec65` | ✅ C smoke in the Simulator (CI); ✅ Unity IL2CPP player in the Simulator | 🚧 no device run. |
-| WebGL | `libmecari_capi_webgl.a` (wasm32 archive) | ✅ local (Emscripten 3.1.38), CI (3.1.38 and 4.0.19) | ✅ node smoke (CI, local); ✅ Unity WebGL in headless Chrome (6000.0, 6000.3) | 🚧 Unity 6000.5+ (em4), other browsers. See [WEBGL.md](WEBGL.md). |
+| WebGL | `libmecari_capi_webgl.a` (wasm32 archive) | ✅ local (Emscripten 3.1.38), CI (3.1.38 and 4.0.19) | ✅ node smoke (CI, local); ✅ Unity WebGL in headless Chrome (6000.0, 6000.3: em3; 6000.5.11f1: em4) | 🚧 Unity 6000.4 / 6000.6+, other browsers. See [WEBGL.md](WEBGL.md). |
 
 - Every desktop library exports exactly the 12 ABI v1 functions and reports
   `pymecari_native_version` `0.1.dev1+gb481dc9`.
@@ -254,8 +254,9 @@ bash native/webgl/install_webgl.sh build/native/webgl-em3 build/native/webgl-em4
 - One archive links with all three exception modes (`EH_MODE`).
 - The node smoke test is byte-identical to the native library (16/16: 4 models × 4 sentences).
 - ✅ Unity WebGL builds with the 3.1.38 archive (6000.0.87f1, 6000.3.19f1) run real inference in
-  headless Chrome. 🚧 The 4.0.19 archive has not been linked by Unity (6000.5+ not run); other
-  browsers and devices.
+  headless Chrome. ✅ Unity 6000.5.11f1 (bundles Emscripten 4.0.20-git) linked only the 4.0.19 archive,
+  with *WebAssembly 2023* on and off, and ran real inference in headless Chromium (2026-12-16, embedded
+  package). 🚧 6000.4 / 6000.6+, other browsers and devices.
 
 Details: [WEBGL.md](WEBGL.md).
 
@@ -456,14 +457,16 @@ Steps: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [MOBILE.md](MOBILE.md), [WE
 
 🚧 Not run yet:
 
-- macOS standalone IL2CPP, Windows / Linux Editors and players (Mono or IL2CPP).
+- Windows / Linux Editors and players (Mono or IL2CPP). Windows x64 Mono and Linux x86_64 Mono / IL2CPP
+  players were built on macOS (6000.3.19f1) but have not been run. (macOS standalone IL2CPP: ✅
+  6000.3.19f1 and 6000.5.11f1, arm64 and x86_64 under Rosetta, 2026-12-16; see [STATUS.md](STATUS.md).)
 - IL2CPP players and devices on 6000.0.
 - Physical iOS / Android devices, a 16 KB-page Android device.
 - The Unity workflows on GitHub (`unity-tests.yml`, `unity-build.yml`, `unity-il2cpp.yml`): manual-only
   and they need the Unity license secrets, which are not configured ([CI_SETUP.md](CI_SETUP.md)).
   Unity-side checks are run locally before a release instead.
 
-<!-- TODO(verify): IL2CPP desktop players (macOS / Windows / Linux); physical devices; Unity workflow results on CI -->
+<!-- TODO(verify): Windows / Linux players (Mono, IL2CPP) run on their OS; physical devices; Unity workflow results on CI -->
 
 ---
 

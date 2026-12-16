@@ -652,8 +652,10 @@ linked into the player (`libmecari_capi_webgl.a`). Design, build and status: [WE
 
 - ✅ Unity 6000.0.87f1 and 6000.3.19f1 WebGL players (em3 archive) in headless Chrome: backend `webgl`,
   `IsRealInference == true`, output identical to the golden data.
-- 🚧 Not run: other browsers, real devices, Unity 6000.5+ (em4 archive), model download on WebGL.
-<!-- TODO(verify): MecariWebGLBackend on other browsers / devices / Unity 6000.5+ (em4). -->
+- ✅ Unity 6000.5.11f1 WebGL player (em4 archive) in headless Chromium (2026-12-16): backend `webgl`,
+  `IsRealInference == true`.
+- 🚧 Not run: other browsers, real devices, Unity 6000.4 / 6000.6+, model download on WebGL.
+<!-- TODO(verify): MecariWebGLBackend on other browsers / devices / Unity 6000.4 and 6000.6+. -->
 
 ### MecariWebGLBackend
 

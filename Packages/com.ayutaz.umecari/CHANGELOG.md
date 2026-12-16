@@ -8,6 +8,14 @@ uMecari is an unofficial, community-maintained SDK for Google Mecari. It is not 
 
 ## [Unreleased]
 
+### Added
+
+- WebGL: the release package ships both static archives (`Runtime/Plugins/WebGL/libmecari_capi_webgl_em3.a` for
+  Unity 6000.0–6000.4, `libmecari_capi_webgl_em4.a` for 6000.5+); `MecariWebGLPluginSelector` keeps the one of
+  the editor's Emscripten line. With both installed (embedded package, 2026-12-16), Unity 6000.3.19f1 linked only
+  em3 and 6000.5.11f1 only em4; a build from the installed release package is not verified yet.
+- Tests: `MecariWebGLPluginSelectorTests` (EditMode, 7/7 on Unity 6000.3.19f1 and 6000.5.11f1).
+
 ## [0.1.0-preview.1] - 2026-12-15
 
 First preview of the unofficial Unity SDK for Google Mecari (models release `models-20261212`,

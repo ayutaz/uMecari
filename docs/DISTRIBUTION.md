@@ -150,9 +150,10 @@ ios-arm64 ios-simulator-arm64` and, from the release after `v0.1.0-preview.1`, b
   Each archive is about 19 MB; a local `npm pack` dry run with the two archives of the older pin
   `09bec65` added about 10.6 MB to the `.tgz` (34,802,371 bytes; macOS 26.2, 2026-12-16).
   Not verified yet: a Unity WebGL build from the archive **inside an immutable package** (`.tgz` /
-  Git URL; the browser runs used an archive installed into the package folder), and the em4 archive
-  in any Unity editor.
-  <!-- TODO(verify): WebGL player build from the release .tgz / Git URL package (6000.0, 6000.3); em4 archive in Unity 6000.5+; sizes of the release archives -->
+  Git URL; the browser runs used archives installed into the embedded package folder). With both
+  archives in the embedded package, Unity 6000.3.19f1 linked only em3 and 6000.5.11f1 only em4, and both
+  players ran in headless Chrome / Chromium (2026-12-16, macOS 26.2, Apple M4 Max, pin `b481dc9`).
+  <!-- TODO(verify): WebGL player build from the release .tgz / Git URL package (6000.0, 6000.3: em3; 6000.5+: em4); sizes of the release archives -->
 - The universal dylib comes from the `macos-universal` job of `native-build.yml` (`lipo -create` of
   both slices, checks that exactly those two slices are present, smoke-tests the arm64 slice).
 - **Not staged:** `linux-aarch64` (built and verified in CI, but no Plugins folder) and
