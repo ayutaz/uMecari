@@ -1,0 +1,175 @@
+# Publish the `upm` branch + tag `upm/v<version>` from an EXISTING release package, without
+# rebuilding anything: the UPM tarball `com.ayutaz.umecari-<version>.tgz` is taken either from the
+# GitHub release v<version> (draft or published) or from the `release-assets` artifact of a
+# successful Release workflow run for that tag. Its checksum is verified against the SHA256SUMS
+# that came with it, the tarball is extracted into an empty directory, checked, and its
+# `package/` content is committed as-is by scripts/ci/publish_upm_branch.sh (the same script as
+# release.yml's upm-branch job). The release itself is never modified.
+#
+# Fails if upm/v<version> already exists; the push is a plain (atomic) `git push`, never --force.
+# See docs/DISTRIBUTION.md and docs/RELEASE_CHECKLIST.md.
+name: Publish upm branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Package version, e.g. 0.1.0-preview.1 (release tag v<version> must exist)
+        type: string
+        required: true
+      source:
+        description: "Where the tarball comes from: release = GitHub release v<version>; run = release-assets artifact of a Release run"
+        type: choice
+        options: [release, run]
+        default: release
+      run_id:
+        description: Release workflow run id (only for source = run)
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upm-publish
+  cancel-in-progress: false
+
+env:
+  PKG_NAME: com.ayutaz.umecari
+
+jobs:
+  publish:
+    name: Publish upm/v${{ inputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # contents: write = push the upm branch + tag, and see draft releases.
+      contents: write
+      actions: read
+    env:
+      VERSION: ${{ inputs.version }}
+      SOURCE: ${{ inputs.source }}
+      RUN_ID: ${{ inputs.run_id }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Validate inputs
+        run: |
+          set -euo pipefail
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          [[ "$VERSION" =~ $semver ]] || { echo "::error::version '$VERSION' is not a semantic version (X.Y.Z or X.Y.Z-pre, no leading v)"; exit 1; }
+          case "$SOURCE" in
+            release) [ -z "$RUN_ID" ] || { echo "::error::run_id is only used with source = run"; exit 1; } ;;
+            run) [[ "$RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "::error::source = run needs a numeric run_id (got '$RUN_ID')"; exit 1; } ;;
+            *) echo "::error::unknown source '$SOURCE'"; exit 1 ;;
+          esac
+          echo "Publishing $PKG_NAME $VERSION to upm/v$VERSION from source=$SOURCE${RUN_ID:+ (run $RUN_ID)}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Tags (v<version>) and the upm branch; the push below needs the credentials.
+          # This job never runs code from the downloaded package.
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Resolve the release commit
+        run: |
+          set -euo pipefail
+          git rev-parse -q --verify "refs/tags/v$VERSION^{commit}" >/dev/null \
+            || { echo "::error::tag v$VERSION does not exist"; exit 1; }
+          sha="$(git rev-list -n1 "v$VERSION")"
+          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+          echo "- release tag \`v$VERSION\` = \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download the release tarball
+        run: |
+          set -euo pipefail
+          dl="$RUNNER_TEMP/download"
+          rm -rf "$dl" && mkdir -p "$dl"
+          tgz="$PKG_NAME-$VERSION.tgz"
+          if [ "$SOURCE" = release ]; then
+            # Works for draft releases too (needs contents: write). Read-only: nothing is uploaded.
+            gh release view "v$VERSION" --json tagName,isDraft,isPrerelease,url \
+              --jq '"- release \(.tagName) (draft: \(.isDraft), pre-release: \(.isPrerelease)) \(.url)"' >> "$GITHUB_STEP_SUMMARY"
+            gh release download "v$VERSION" -p "$tgz" -p SHA256SUMS -D "$dl"
+          else
+            run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
+            jq '{path, event, head_branch, head_sha, status, conclusion}' <<<"$run"
+            path="$(jq -r .path <<<"$run")"; event="$(jq -r .event <<<"$run")"
+            branch="$(jq -r .head_branch <<<"$run")"; head_sha="$(jq -r .head_sha <<<"$run")"
+            conclusion="$(jq -r .conclusion <<<"$run")"
+            [ "$path" = .github/workflows/release.yml ] || { echo "::error::run $RUN_ID is $path, not .github/workflows/release.yml"; exit 1; }
+            [ "$conclusion" = success ] || { echo "::error::run $RUN_ID concluded '$conclusion', expected success"; exit 1; }
+            # A tag push has head_branch = v<version>; a manual Release run (version input) runs on a
+            # branch, so require at least that it built exactly the tagged commit.
+            if [ "$branch" != "v$VERSION" ] && [ "$event" != workflow_dispatch ]; then
+              echo "::error::run $RUN_ID ran for '$branch', expected tag v$VERSION"; exit 1
+            fi
+            [ "$head_sha" = "$SOURCE_SHA" ] || { echo "::error::run $RUN_ID built $head_sha, but tag v$VERSION is $SOURCE_SHA"; exit 1; }
+            gh run download "$RUN_ID" -n release-assets -D "$dl"
+            echo "- Release run [$RUN_ID]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN_ID) ($event, $branch), artifact \`release-assets\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          ls -l "$dl"
+          echo "DL=$dl" >> "$GITHUB_ENV"
+
+      - name: Verify the checksum
+        run: |
+          set -euo pipefail
+          cd "$DL"
+          tgz="$PKG_NAME-$VERSION.tgz"
+          test -s "$tgz" || { echo "::error::$tgz was not downloaded"; exit 1; }
+          test -s SHA256SUMS || { echo "::error::SHA256SUMS was not downloaded"; exit 1; }
+          # The tarball must be listed (an unlisted file would be skipped by --ignore-missing).
+          line="$(awk -v f="$tgz" '$2 == f || $2 == "*" f' SHA256SUMS)"
+          [ "$(printf '%s\n' "$line" | grep -c .)" = 1 ] || { echo "::error::SHA256SUMS has no single entry for $tgz"; exit 1; }
+          printf '%s\n' "$line" | sha256sum -c -
+          sha256sum -c --ignore-missing SHA256SUMS
+          echo "- \`$tgz\`: \`$(cut -d' ' -f1 <<<"$line")\` (matches SHA256SUMS)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Extract and check the package
+        run: |
+          set -euo pipefail
+          tgz="$DL/$PKG_NAME-$VERSION.tgz"
+          # Every entry must be a regular file or directory under package/ (no links, no ../).
+          bad="$(tar -tvzf "$tgz" | awk '$1 !~ /^[-d]/')"
+          [ -z "$bad" ] || { echo "::error::unexpected entry types in the tarball:"; echo "$bad"; exit 1; }
+          bad="$(tar -tzf "$tgz" | grep -vE '^package/' | grep -v '^package$' || true)"
+          bad+="$(tar -tzf "$tgz" | grep -E '(^|/)\.\.(/|$)' || true)"
+          [ -z "$bad" ] || { echo "::error::entries outside package/:"; echo "$bad"; exit 1; }
+          # A fresh, empty directory outside the checkout: the package is data, not code to run.
+          dest="$RUNNER_TEMP/extracted"
+          rm -rf "$dest" && mkdir -p "$dest"
+          tar -xzf "$tgz" -C "$dest" --no-same-owner
+          pj="$dest/package/package.json"
+          test -f "$pj" || { echo "::error::package/package.json missing"; exit 1; }
+          name="$(jq -r .name "$pj")"; ver="$(jq -r .version "$pj")"
+          [ "$name" = "$PKG_NAME" ] || { echo "::error::package name '$name', expected $PKG_NAME"; exit 1; }
+          [ "$ver" = "$VERSION" ] || { echo "::error::package version '$ver', expected $VERSION"; exit 1; }
+          plugins="$dest/package/Runtime/Plugins"
+          for f in macOS/libmecari_capi.dylib Linux/x86_64/libmecari_capi.so Windows/x86_64/mecari_capi.dll \
+                   Android/arm64-v8a/libmecari_capi.so iOS/libmecari_capi.a iOS/Simulator/libmecari_capi.a; do
+            test -s "$plugins/$f" || { echo "::error::native plugin $f missing from the tarball"; exit 1; }
+          done
+          webgl=""
+          [ ! -d "$plugins/WebGL" ] || webgl="$(cd "$plugins" && find WebGL -name '*.a' | sort | tr '\n' ' ')"
+          echo "- files: $(find "$dest/package" -type f | wc -l); WebGL archives: ${webgl:-none}" >> "$GITHUB_STEP_SUMMARY"
+          echo "EXTRACTED=$dest" >> "$GITHUB_ENV"
+
+      - name: Check the package layout (check_unity_package.py at the release tag)
+        run: |
+          set -euo pipefail
+          # Templates, Assets/ and the checker as of the release commit, so a later change on the
+          # dispatch branch does not judge an older package by newer rules.
+          src="$RUNNER_TEMP/release-src"
+          git worktree add --detach "$src" "$SOURCE_SHA"
+          if [ -f "$src/scripts/ci/check_unity_package.py" ]; then
+            python3 -I "$src/scripts/ci/check_unity_package.py" --package-dir "$EXTRACTED/package" --repo-root "$src"
+          else
+            echo "::warning::scripts/ci/check_unity_package.py does not exist at v$VERSION; layout not checked"
+          fi
+          git worktree remove --force "$src"
+
+      - name: Publish (scripts/ci/publish_upm_branch.sh)
+        run: bash scripts/ci/publish_upm_branch.sh "$EXTRACTED/package" "$VERSION" "$SOURCE_SHA"

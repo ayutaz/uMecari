@@ -26,7 +26,7 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 
 | Source | Binaries included | Status |
 |---|---|---|
-| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS) | ✅ installed from GitHub into a fresh Unity 6000.0.87f1 project (macOS, real models). Not yet tried on 6000.3 or on Windows / Linux Editors |
+| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS; WebGL archives from the next release on, see [below](#platforms-in-a-release)) | ✅ installed from GitHub into a fresh Unity 6000.0.87f1 project (macOS, real models). Not yet tried on 6000.3 or on Windows / Linux Editors |
 | GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ✅ [`v0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1) (pre-release); installed into 6000.0.87f1 and 6000.3.19f1 (macOS). Not yet tried on Windows / Linux Editors |
 | Git URL of the source tree `...uMecari.git?path=/Packages/com.ayutaz.umecari` (`main`) or `#vX.Y.Z` | **No** | Works only after you build and install the natives yourself ([BUILDING.md](BUILDING.md)) |
 | OpenUPM | — | ⏳ |
@@ -80,12 +80,16 @@ stable release.
 
 1. **Tag** `vX.Y.Z` (equal to `package.json`'s version). `.github/workflows/release.yml` then:
    - builds and verifies the desktop libraries (`native-build.yml`: exports, dependencies, real-model
-     smoke, golden check) and the mobile libraries (`native-mobile.yml`: `android-arm64`, `ios-arm64`,
-     `ios-simulator-arm64`),
-   - re-checks every artifact's `SHA256SUMS`, stages the package with `scripts/install_native.sh`,
-     zips each platform (`umecari-native-<label>-vX.Y.Z.zip`; Android debug symbols go only into the
-     zip) and runs `npm pack` → `com.ayutaz.umecari-X.Y.Z.tgz`, checking its contents (every plugin,
-     `LICENSE`, third-party notices, no debug symbols),
+     smoke, golden check), the mobile libraries (`native-mobile.yml`: `android-arm64`, `ios-arm64`,
+     `ios-simulator-arm64`) and the WebGL static archives (`native-webgl.yml`: Emscripten 3.1.38 and
+     4.0.19, node smoke with the real model, exported symbols, `UCaseMap` check),
+   - re-checks every artifact's `SHA256SUMS`, stages the package with `scripts/install_native.sh` and
+     `native/webgl/install_webgl.sh` (only after each WebGL `build_info.json` names the pinned pymecari
+     commit, ABI 1, exactly its Emscripten release and the archive's SHA256), zips each platform
+     (`umecari-native-<label>-vX.Y.Z.zip`, including `umecari-native-webgl-em3.1.38-…` and
+     `…-webgl-em4.0.19-…`; Android debug symbols go only into the zip) and runs `npm pack` →
+     `com.ayutaz.umecari-X.Y.Z.tgz`, checking its contents (every plugin including both WebGL
+     archives, `LICENSE`, third-party notices, no debug symbols),
    - **`verify-package`** (license-free, always runs): extracts the `.tgz`, checks the layout with
      `scripts/ci/check_unity_package.py`, and runs the .NET tests with `UMECARI_REQUIRE_NATIVE=1`
      against the linux-x86_64 library **taken from the tarball**, with the real models,
@@ -96,19 +100,27 @@ stable release.
    - creates a **draft** GitHub Release with the `.tgz`, the native zips and `SHA256SUMS`.
 2. **Manual checks.** A maintainer runs [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) with the
    draft's artifacts (players, devices, WebGL; and the install test when the draft says it did not run).
-3. **`upm` branch — before publishing.** See the caveat below.
+3. **`upm` branch** from the checked tarball: run **`upm-publish.yml`** (see below).
 4. **Publish** the draft (`--prerelease` for `-preview` versions).
 
-> **The `upm` branch must be in place before the release is published.**
-> - A manual run with `publish_upm_branch=true` **rebuilds everything** and replaces the draft's
->   assets (`gh release upload --clobber`), so the artifacts checked by hand would no longer be the
->   ones shipped.
-> - Once the release is published, the workflow refuses to touch it, so the `upm-branch` job (which
->   needs the release job) can no longer run for that version.
-> - To ship the already-checked artifacts unchanged: download the tag run's `upm-package` artifact
->   (`gh run download <run> -n upm-package`), check it against the `.tgz` contents, then do what the
->   `upm-branch` job does — put the package at the root of the `upm` branch, commit, tag
->   `upm/vX.Y.Z` (annotated), push both. Commands: [CI_SETUP.md](CI_SETUP.md#running-workflows-with-gh).
+> **Publish the `upm` branch from the release's own tarball, without rebuilding.**
+> - `.github/workflows/upm-publish.yml` (manual: `version`, `source` = `release` | `run`, `run_id`)
+>   downloads `com.ayutaz.umecari-X.Y.Z.tgz` + `SHA256SUMS` from the GitHub release `vX.Y.Z` (draft
+>   or published) or from the `release-assets` artifact of a successful `release.yml` run that built
+>   the tag commit, checks the tarball against its `SHA256SUMS` entry, extracts it into an empty
+>   directory, checks name / version / native plugins and `check_unity_package.py` (as of the tag),
+>   and commits the extracted `package/` **as-is** to the `upm` branch with the annotated tag
+>   `upm/vX.Y.Z` (`scripts/ci/publish_upm_branch.sh`; plain push, never `--force`; it fails if the
+>   tag exists). It never modifies the release. So the Git URL install gets exactly the files that
+>   were checked by hand. It does not depend on the release being a draft.
+>   🚧 Not run on GitHub yet; the script was tested against a local bare repository with the
+>   `v0.1.0-preview.1` tarball (2026-12-16): the resulting tree is identical (tree object
+>   `f4e84a8…`) to the hand-pushed `upm/v0.1.0-preview.1`.
+> - Do **not** use a manual `release.yml` run with `publish_upm_branch=true` for a release that was
+>   already checked: it **rebuilds everything** and replaces the draft's assets
+>   (`gh release upload --clobber`). Once a release is published, `release.yml` refuses to touch it,
+>   so its `upm-branch` job cannot run for that version. Commands:
+>   [CI_SETUP.md](CI_SETUP.md#running-workflows-with-gh).
 
 Preconditions checked by the workflow: `package.json` name / version equal the tag, `LICENSE` at
 the repository root, `LICENSE.md` (Apache-2.0) and third-party notices in the package, `.meta` files
@@ -117,7 +129,8 @@ for every packaged asset (immutable packages ignore assets without `.meta`).
 ### Platforms in a release
 
 `release.yml` stages `INSTALL_LABELS` = `macos-universal linux-x86_64 windows-x64 android-arm64
-ios-arm64 ios-simulator-arm64`:
+ios-arm64 ios-simulator-arm64` and, from the release after `v0.1.0-preview.1`, both WebGL archives
+(`WEBGL_EMSCRIPTEN` = `3.1.38 4.0.19`):
 
 | Plugin in the package | Path | Size in `v0.1.0-preview.1` (bytes) |
 |---|---|---:|
@@ -127,15 +140,23 @@ ios-arm64 ios-simulator-arm64`:
 | Android arm64-v8a | `Plugins/Android/arm64-v8a/libmecari_capi.so` | 3,974,112 |
 | iOS device (CPU `ARM64`) | `Plugins/iOS/libmecari_capi.a` | 19,541,728 |
 | iOS Simulator (CPU `ARM64Simulator`) | `Plugins/iOS/Simulator/libmecari_capi.a` | 19,527,728 |
+| WebGL, Emscripten 3.1.38 (Unity 6000.0–6000.4) | `Plugins/WebGL/libmecari_capi_webgl_em3.a` | not in `v0.1.0-preview.1` |
+| WebGL, Emscripten 4.0.19 (Unity 6000.5+) | `Plugins/WebGL/libmecari_capi_webgl_em4.a` | not in `v0.1.0-preview.1` |
 
-- The whole `.tgz` is 24,234,384 bytes. Static archives (iOS) are linked into the player, so their
-  file size is not the size added to an app.
+- The whole `.tgz` is 24,234,384 bytes. Static archives (iOS, WebGL) are linked into the player, so
+  their file size is not the size added to an app.
+- **WebGL archives (🚧):** both are installed side by side; `MecariWebGLPluginSelector` (Editor)
+  keeps only the one of the editor's Emscripten line in a player build ([WEBGL.md](WEBGL.md#3-building)).
+  Each archive is about 19 MB; a local `npm pack` dry run with the two archives of the older pin
+  `09bec65` added about 10.6 MB to the `.tgz` (34,802,371 bytes; macOS 26.2, 2026-12-16).
+  Not verified yet: a Unity WebGL build from the archive **inside an immutable package** (`.tgz` /
+  Git URL; the browser runs used an archive installed into the package folder), and the em4 archive
+  in any Unity editor.
+  <!-- TODO(verify): WebGL player build from the release .tgz / Git URL package (6000.0, 6000.3); em4 archive in Unity 6000.5+; sizes of the release archives -->
 - The universal dylib comes from the `macos-universal` job of `native-build.yml` (`lipo -create` of
   both slices, checks that exactly those two slices are present, smoke-tests the arm64 slice).
-- **Not staged:** `linux-aarch64` (built and verified in CI, but no Plugins folder), `windows-arm64`
-  (opt-in in `native-build.yml`), and **WebGL** (🚧): the archive is built by `native-webgl.yml` and
-  Unity WebGL builds with a locally built archive ran in headless Chrome ([WEBGL.md](WEBGL.md)), but
-  CI does not package it for a release.
+- **Not staged:** `linux-aarch64` (built and verified in CI, but no Plugins folder) and
+  `windows-arm64` (opt-in in `native-build.yml`).
 - No Unity Editor or player has loaded the Linux or Windows plugin yet (🚧).
   <!-- TODO(verify): Unity Editor / player on Windows and Linux with the CI-built plugins -->
 
@@ -173,14 +194,18 @@ Per-label build results and sizes: [BUILDING.md § 1](BUILDING.md#1-platform-sta
 - Every platform directory carries `build_info.json` (`native_source: "pymecari"`, pymecari repo
   and commit, upstream google/mecari commit, uMecari commit, Bazel and compiler versions, SHA256)
   and `SHA256SUMS`. The release job re-checks each `SHA256SUMS` before staging and publishes a
-  combined `SHA256SUMS` for all assets.
+  combined `SHA256SUMS` for all assets. For the WebGL archives it also requires `pymecari_commit` =
+  the pin, `abi_version` 1, `emscripten` exactly `3.1.38` / `4.0.19` and the archive's SHA256 in
+  `build_info.json`; that file ships in the `umecari-native-webgl-em<version>` zip.
 - At run time `mecari_build_info()` reports the library's own view (`abi_version`,
   `pymecari_native_version` — `0.1.dev1+gb481dc9` at the current pin —, `upstream_commit`, compiler,
   C++ standard library, ICU data embedded or external), shown in **Tools > uMecari > Native Status**.
   The pymecari commit in `build_info.json` remains the authoritative way to identify a binary.
 - Patches: distributed binaries come from the pinned pymecari commit plus, at most, the staged
-  platform patches listed in [UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md) (at `b481dc9` only
-  the WebGL clang 17 patch, which is not part of the package).
+  platform patches listed in [UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md). At `b481dc9` that
+  is only the WebGL clang 17 patch (it changes access control only when `__clang_major__ < 18`, i.e.
+  in the Emscripten 3.1.38 build) plus the WebGL build flag `-DUCaseMap=UMecariUCaseMap`; both apply
+  to the WebGL archives, which are part of the package from the release after `v0.1.0-preview.1`.
 - GitHub artifact attestations / signed binaries: ⏳. macOS binaries are not code-signed or
   notarized ([TROUBLESHOOTING.md](TROUBLESHOOTING.md)).
   <!-- TODO(verify): attestation / code-signing plan -->
