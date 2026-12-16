@@ -200,8 +200,11 @@ jobs:
           [ -n "$exe" ] || { echo "::error::player executable not found"; find player -maxdepth 2; exit 1; }
           chmod +x "$exe"
           out="$PWD/smoke-result.json"
+          # Without an X display, Unity 6000.3.19f1 Linux players crashed with SIGSEGV at startup even with
+          # -nographics (Player Run, run 49728441281); they pass under xvfb-run (run 49732709768).
+          command -v xvfb-run >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null; }
           set +e
-          timeout 600 "$exe" -batchmode -nographics -logFile "$PWD/player.log" \
+          timeout 600 xvfb-run -a -s "-screen 0 1024x768x24" "$exe" -batchmode -nographics -logFile "$PWD/player.log" \
             -umecariSmoke -umecariModel "$PWD/build/models/$MODEL_FILE" \
             -umecariText "今日は良い天気ですね。" -umecariOut "$out"
           rc=$?
