@@ -25,6 +25,7 @@ on:
       - "native/**"
       - ".bazelversion"
       - ".github/workflows/native-mobile.yml"
+      - "!**/*.md" # documentation only
   workflow_dispatch:
     inputs:
       targets:

@@ -12,8 +12,11 @@ on:
       - "scripts/**"
       - ".github/workflows/dotnet-tests.yml"
       - ".github/workflows/native-build.yml"
+      - "!**/*.md" # documentation only
+  # Pull requests go to develop (CONTRIBUTING.md); a develop -> main release PR shows the
+  # checks of the develop push run for the same commit.
   pull_request:
-    branches: [main, develop]
+    branches: [develop]
     paths:
       - "Packages/com.ayutaz.umecari/Runtime/Core/**"
       - "tests/**"
@@ -21,6 +24,7 @@ on:
       - "scripts/**"
       - ".github/workflows/dotnet-tests.yml"
       - ".github/workflows/native-build.yml"
+      - "!**/*.md" # documentation only
   workflow_dispatch:
 
 permissions:

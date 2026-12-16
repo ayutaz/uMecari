@@ -21,12 +21,16 @@ on:
       - "native/webgl/**"
       - "native/upstream/PYMECARI"
       - ".github/workflows/native-webgl.yml"
+      - "!**/*.md" # documentation only
+  # Pull requests go to develop (CONTRIBUTING.md); a develop -> main release PR shows the
+  # checks of the develop push run for the same commit.
   pull_request:
-    branches: [main, develop]
+    branches: [develop]
     paths:
       - "native/webgl/**"
       - "native/upstream/PYMECARI"
       - ".github/workflows/native-webgl.yml"
+      - "!**/*.md" # documentation only
   workflow_dispatch:
     inputs:
       emscripten:

@@ -27,8 +27,11 @@ on:
       - "scripts/compat/mecari_ctypes.py"
       - ".github/actions/build-native/**"
       - ".github/workflows/native-build.yml"
+      - "!**/*.md" # documentation only
+  # Pull requests go to develop (CONTRIBUTING.md); a develop -> main release PR shows the
+  # checks of the develop push run for the same commit.
   pull_request:
-    branches: [main, develop]
+    branches: [develop]
     paths:
       - "native/**"
       - "scripts/build_native.sh"
@@ -37,6 +40,7 @@ on:
       - "scripts/compat/mecari_ctypes.py"
       - ".github/actions/build-native/**"
       - ".github/workflows/native-build.yml"
+      - "!**/*.md" # documentation only
   workflow_dispatch:
     inputs:
       platforms:

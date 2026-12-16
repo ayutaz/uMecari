@@ -22,8 +22,8 @@ CI is split by whether a job needs a Unity license:
     library with the real models (`UMECARI_REQUIRE_NATIVE=1`).
   - **Unity Compile** (`unity-compile.yml`): license-free compile / package check of the Unity
     package, without starting the Unity Editor: jobs `Core (netstandard2.1, Unity defines)` and
-    `Package layout and source rules`. Runs on every push / PR (no path filter, so it can be a
-    required check). See the workflow header for exactly what it covers.
+    `Package layout and source rules`. Runs on every push / PR except documentation-only changes
+    (see [Triggers](#triggers)). See the workflow header for exactly what it covers.
   - **Native Build verify** (`native-build.yml`, `Verify <label>` jobs): exports, dependencies, a
     ctypes smoke test with the real `prons_pitch` model, and a golden check
     (`scripts/compat/check_golden.py`: the library's analysis JSON for every corpus sentence must be
@@ -77,13 +77,13 @@ not results; see the state table below for what has actually run on GitHub.
 
 ## Workflows
 
-| Workflow | File | Triggers | Needs Unity license |
+| Workflow | File | Triggers ([PRs into `develop` only; `*.md` ignored](#triggers)) | Needs Unity license |
 |---|---|---|---|
 | Native Build | `native-build.yml` | push/PR (native, scripts), manual, `workflow_call` | no |
 | Native Mobile | `native-mobile.yml` | push (native) to main/develop, manual, `workflow_call` (used by Release and Unity Build) | no |
 | Native WebGL | `native-webgl.yml` | push/PR (`native/webgl`, pin), manual, `workflow_call` (used by WebGL) | no |
 | .NET Tests | `dotnet-tests.yml` | push/PR (Core, tests, native), manual | no |
-| Unity Compile | `unity-compile.yml` | see the workflow file | no |
+| Unity Compile | `unity-compile.yml` | push/PR (everything except docs), manual | no |
 | Compatibility | `compatibility.yml` | push/PR (native, scripts, golden), weekly (Mon 04:17 UTC), manual | no |
 | Benchmark | `benchmark.yml` | weekly (Mon 03:17 UTC), manual | no |
 | Unity Tests | `unity-tests.yml` | **manual only** | yes (fails without) |
@@ -147,6 +147,17 @@ The Unity Build and IL2CPP workflows write a table to the run summary that keeps
 - StandaloneWindows64, StandaloneOSX and Android (in `unity-build.yml`) are **build only**.
   iOS is an **Xcode project export only** (not compiled, not run).
 - WebGL is built and executed in headless Chromium by `webgl.yml` (Playwright) only.
+
+### Triggers
+
+- **Documentation-only changes run no CI.** `unity-compile.yml` ignores `docs/**`, top-level
+  `*.md`, `LICENSE`, the issue / PR templates and `dependabot.yml`; the other push / PR workflows
+  have path filters and also ignore `**/*.md`. Files under `Packages/` (including `.md`) still
+  run Unity Compile, because the package check needs a `.meta` for every file there.
+- **Pull requests run CI only when they target `develop`** (contributors and Dependabot open PRs
+  against `develop`, see [CONTRIBUTING.md](../CONTRIBUTING.md)). A `develop` → `main` release PR
+  shows the checks of the `develop` push run for the same commit, so the same commit is not
+  checked twice; `main` is checked again by the push run after the merge.
 
 ## Secrets
 
@@ -348,9 +359,10 @@ gh cache delete <key>        # or: gh cache delete --all
   required check that never runs blocks every PR. Once the secrets are set and a `push` trigger is
   added, their checks still do not run on PRs (no `pull_request` trigger, see above).
 
-  Caveat: the license-free workflows use path filters. A required check whose workflow was
-  filtered out stays "Expected - waiting" (for example a docs-only PR never runs .NET Tests), so
-  such PRs need an admin merge, or drop the filters from the workflows you make required.
+  Caveat: every license-free workflow uses path filters (see [Triggers](#triggers)). A required
+  check whose workflow was filtered out stays "Expected - waiting" (for example a docs-only PR runs
+  no check at all), so such PRs need an admin merge, or drop the filters from the workflows you
+  make required. Checks from the `develop` push run count for a `develop` → `main` PR (same commit).
   Compatibility and Native WebGL are narrower still; do not make them required.
 - Require branches to be up to date; block force pushes and deletions.
 - If you use `publish_upm_branch`, allow GitHub Actions to push to `upm` and create

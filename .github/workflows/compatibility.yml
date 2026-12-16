@@ -24,8 +24,11 @@ on:
       - "tests/golden/**"
       - ".github/actions/build-native/**"
       - ".github/workflows/compatibility.yml"
+      - "!**/*.md" # documentation only
+  # Pull requests go to develop (CONTRIBUTING.md); a develop -> main release PR shows the
+  # checks of the develop push run for the same commit.
   pull_request:
-    branches: [main, develop]
+    branches: [develop]
     paths:
       - "native/**"
       - "scripts/build_native.sh"
@@ -33,6 +36,7 @@ on:
       - "tests/golden/**"
       - ".github/actions/build-native/**"
       - ".github/workflows/compatibility.yml"
+      - "!**/*.md" # documentation only
   workflow_dispatch:
   schedule:
     # Weekly, Monday 04:17 UTC (catches model / runner image drift).
