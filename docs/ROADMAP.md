@@ -85,7 +85,7 @@ Details: [MODELS.md](MODELS.md).
 | `native-build.yml`: macOS arm64 / x86_64 / universal, Linux x86_64 / aarch64 (manylinux_2_28), Windows x64 (clang-cl), Windows arm64 (opt-in) | ✅ every label: 12 exports, dependency check, real-model smoke, golden check |
 | Windows reading bug of the previous pin (clang-cl evaluation order) | ✅ fixed in pymecari `b481dc9` ([BUILDING.md § 3.2](BUILDING.md#32-windows)) |
 | macOS standalone player, Mono | ✅ 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1, arm64 and x86_64 (Rosetta) |
-| Windows / Linux Editors and players | 🚧 Windows x64 Mono, Linux x86_64 Mono / IL2CPP players built on macOS (6000.3.19f1); running them on GitHub-hosted runners (`player-run.yml`) in progress; Editors not run <!-- TODO(verify): Windows / Linux player smoke --> |
+| Windows / Linux Editors and players | ✅ players: 6000.3.19f1 Windows x64 Mono, Linux x86_64 Mono / IL2CPP, built on macOS, run on GitHub-hosted runners (`player-run.yml`); 🚧 Editors not run <!-- TODO(verify): Windows / Linux Editor --> |
 | Mono player builds + headless Linux player (`unity-build.yml`) | 🚧 not run on CI (license secrets) <!-- TODO(verify): unity-build CI run URL --> |
 | Compatibility with the official CLI (`compatibility.yml`) | ✅ Linux x86_64 CI |
 | Benchmarks ([BENCHMARKS.md](BENCHMARKS.md)) | ✅ formal local run on `b481dc9` (macOS arm64, .NET, 391 sentences); 🚧 Unity players indicative only; `benchmark.yml` not run on CI |
@@ -94,7 +94,7 @@ Details: [MODELS.md](MODELS.md).
 
 | Item | Status |
 |---|---|
-| IL2CPP standalone players (macOS / Windows / Linux), stripping (`unity-il2cpp.yml`) | ✅ macOS (6000.3.19f1, 6000.5.11f1; arm64 and x86_64 under Rosetta); 🚧 Linux built, not run; Windows not built; `unity-il2cpp.yml` not run <!-- TODO(verify): IL2CPP Windows / Linux player results --> |
+| IL2CPP standalone players (macOS / Windows / Linux), stripping (`unity-il2cpp.yml`) | ✅ macOS (6000.3.19f1, 6000.5.11f1; arm64 and x86_64 under Rosetta); ✅ Linux x86_64 (6000.3.19f1, built on macOS, run on a GitHub-hosted runner); 🚧 Windows not built (needs a Windows host); `unity-il2cpp.yml` not run <!-- TODO(verify): IL2CPP Windows player --> |
 | Android arm64-v8a: native build (NDK, 16 KB-aligned `LOAD` segments) | ✅ CI |
 | Android: Unity IL2CPP player | ✅ arm64 emulator (6000.3.19f1, API 36, 4 KB pages); 🚧 16 KB-page device, physical device <!-- TODO(verify): 16 KB-page device; physical device --> |
 | iOS: static library (`__Internal`) + XCFramework, C smoke in the Simulator | ✅ CI |

@@ -457,8 +457,8 @@ Steps: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [MOBILE.md](MOBILE.md), [WE
 
 🚧 Not run yet:
 
-- Windows / Linux Editors and players (Mono or IL2CPP). Windows x64 Mono and Linux x86_64 Mono / IL2CPP
-  players were built on macOS (6000.3.19f1) but have not been run. (macOS standalone IL2CPP: ✅
+- Windows / Linux Editors, Windows IL2CPP players. (Windows x64 Mono and Linux x86_64 Mono / IL2CPP players built
+  on macOS with 6000.3.19f1: ✅ run on GitHub-hosted runners, 2026-12-16; see [PLAYER_CHECKS.md](PLAYER_CHECKS.md).) (macOS standalone IL2CPP: ✅
   6000.3.19f1 and 6000.5.11f1, arm64 and x86_64 under Rosetta, 2026-12-16; see [STATUS.md](STATUS.md).)
 - IL2CPP players and devices on 6000.0.
 - Physical iOS / Android devices, a 16 KB-page Android device.

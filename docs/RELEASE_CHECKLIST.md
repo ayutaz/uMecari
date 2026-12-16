@@ -324,7 +324,7 @@ pass criteria as above; times are one smoke call.
 | §3 macOS standalone player, IL2CPP / Mono | 6000.5.11f1 | ✅ IL2CPP arm64 (2.2 ms) / x86_64 (4.1 ms); Mono arm64 (4.8 ms) / x86_64 (34.9 ms) |
 | §6 WebGL, both archives installed, embedded package, headless Chromium 160 | 6000.3.19f1 | ✅ em3 only linked; backend `webgl` (10.1 ms) |
 | §6 WebGL, both archives installed, embedded package, headless Chromium 160 | 6000.5.11f1 | ✅ em4 only linked, *WebAssembly 2023* on and off; backend `webgl` (7.9 / 8.6 ms) |
-| Windows x64 Mono, Linux x86_64 Mono / IL2CPP players (built on macOS) | 6000.3.19f1 | 🚧 built; runs on GitHub-hosted runners in progress ([PLAYER_CHECKS.md](PLAYER_CHECKS.md)) |
+| Windows x64 Mono, Linux x86_64 Mono / IL2CPP players (built on macOS) | 6000.3.19f1 | ✅ run on `windows-2022` / `ubuntu-24.04` ([run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768), [PLAYER_CHECKS.md](PLAYER_CHECKS.md#last-result)) |
 
 Details: [STATUS.md](STATUS.md#later-runs-on-develop-2026-12-16), [WEBGL.md](WEBGL.md) §6.
 <!-- TODO(verify): Windows / Linux player results; §6 from the release .tgz. -->

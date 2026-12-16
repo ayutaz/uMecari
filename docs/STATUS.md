@@ -23,8 +23,8 @@ Contents: [Summary](#summary) · [Native library](#native-library) · [Correctne
 | macOS arm64 | ✅ local, GHA (`b481dc9`) | ✅ smoke + golden 4 × 391 (local) / 391 (GHA) (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 (`b481dc9`) | ✅ 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 (`b481dc9`) | ✅ 6000.3.19f1, 6000.5.11f1 (`b481dc9`) |
 | macOS x86_64 / universal | ✅ local, GHA (`b481dc9`) | ✅ golden (`b481dc9`: 4 × 391 locally, x86_64 under Rosetta; 391/391 in GHA) | 🚧 | ✅ 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 universal player, x86_64 under Rosetta (`b481dc9`) | ✅ 6000.3.19f1, 6000.5.11f1 universal player, x86_64 under Rosetta (`b481dc9`) |
 | Linux aarch64 | ✅ GHA (`b481dc9`); local Docker (`e574794`) | ✅ smoke + golden 391/391 (GHA, `b481dc9`); CLI comparison (local, `e574794`) | ⏳ | ⏳ | ⏳ |
-| Linux x86_64 | ✅ GHA (`b481dc9`) | ✅ smoke + golden 391/391, .NET tests, CLI comparison 411/411 (GHA, `b481dc9`) | 🚧 | 🚧 built (6000.3.19f1, on macOS), not run yet | 🚧 built (6000.3.19f1, on macOS), not run yet |
-| Windows x64 | ✅ GHA (`b481dc9`, clang-cl) | ✅ smoke + golden 391/391 (GHA, `b481dc9`; was 354/359 on `09bec65`, evaluation-order bug, fixed — see [History](#history)) | 🚧 | 🚧 built (6000.3.19f1, on macOS), not run yet | 🚧 |
+| Linux x86_64 | ✅ GHA (`b481dc9`) | ✅ smoke + golden 391/391, .NET tests, CLI comparison 411/411 (GHA, `b481dc9`) | 🚧 | ✅ 6000.3.19f1 player (built on macOS) run on `ubuntu-24.04` under `xvfb-run` (GHA, `b481dc9`) | ✅ 6000.3.19f1 player (built on macOS) run on `ubuntu-24.04` under `xvfb-run` (GHA, `b481dc9`) |
+| Windows x64 | ✅ GHA (`b481dc9`, clang-cl) | ✅ smoke + golden 391/391 (GHA, `b481dc9`; was 354/359 on `09bec65`, evaluation-order bug, fixed — see [History](#history)) | 🚧 | ✅ 6000.3.19f1 player (built on macOS) run on `windows-2022` (GHA, `b481dc9`) | 🚧 not built (needs a Windows host) |
 | Windows arm64 | ✅ GHA (`b481dc9`, opt-in) | ✅ smoke + golden 359/359 (GHA, `b481dc9`, corpus of 359 at that commit) | ⏳ | ⏳ | ⏳ |
 | Android arm64-v8a | ✅ GHA (`b481dc9`, static ELF / 16 KB checks); local (earlier pins) | ✅ emulator (earlier pins); IL2CPP player on the emulator (`b481dc9`) | – | 🚧 | ✅ emulator (API 36, 4 KB pages; `b481dc9`) |
 | iOS (static library) | ✅ GHA (`b481dc9`); local (earlier pins) | ✅ Simulator (GHA `b481dc9`; local earlier pins) | – | – | ✅ Simulator (iOS 26.0; `b481dc9`) |
@@ -32,8 +32,9 @@ Contents: [Summary](#summary) · [Native library](#native-library) · [Correctne
 
 IL2CPP outside WebGL is verified in the macOS standalone players (6000.3.19f1, 6000.5.11f1) and the two mobile
 runs (iOS Simulator, Android emulator). On Linux and Windows only the native library was run (Python ctypes smoke
-and golden check; .NET tests and the CLI comparison on Linux x86_64). Windows x64 Mono, Linux x86_64 Mono and
-Linux x86_64 IL2CPP players were built on macOS (6000.3.19f1); running them on GitHub-hosted runners is 🚧.
+and golden check; .NET tests and the CLI comparison on Linux x86_64) and the Unity 6000.3.19f1 players below: Windows
+x64 Mono, Linux x86_64 Mono and Linux x86_64 IL2CPP, built on macOS and run headless on GitHub-hosted runners
+([run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768), [PLAYER_CHECKS.md](PLAYER_CHECKS.md#last-result)). The Unity Editor itself has not run on Windows or Linux.
 
 Per-OS build notes: [BUILDING.md](BUILDING.md). Android / iOS: [MOBILE.md](MOBILE.md). WebGL: [WEBGL.md](WEBGL.md).
 Plan: [ROADMAP.md](ROADMAP.md).
@@ -202,11 +203,12 @@ player: `IsRealInference == true` and the same output as above. Times are one sm
 | macOS standalone, **IL2CPP** (`OSXUniversal`) | 6000.5.11f1 | ✅ arm64 (2.2 ms), x86_64 under Rosetta (4.1 ms) |
 | macOS standalone, Mono (`OSXUniversal`) | 6000.5.11f1 | ✅ arm64 (4.8 ms), x86_64 under Rosetta (34.9 ms) |
 | **WebGL** with the em3 **and** em4 archives installed, *WebAssembly 2023* off | 6000.3.19f1 | ✅ only `libmecari_capi_webgl_em3.a` linked, no `llvm-ar` / relocation error; backend `webgl` (10.1 ms) |
-| **WebGL**, em4 archive (Unity bundles Emscripten `4.0.20-git`), both archives installed | 6000.5.11f1 | ✅ only `libmecari_capi_webgl_em4.a` linked; built and run with *WebAssembly 2023* on (the default) and off; backend `webgl` (7.9 ms / 8.6 ms for the two runs) |
-| Windows x64 Mono, Linux x86_64 Mono, Linux x86_64 IL2CPP (built on macOS; Linux IL2CPP with Unity's cross toolchain) | 6000.3.19f1 | 🚧 built only; running them on GitHub-hosted runners is in progress |
+| **WebGL**, em4 archive (Unity bundles Emscripten `4.0.20-git`), both archives installed | 6000.5.11f1 | ✅ only `libmecari_capi_webgl_em4.a` linked; built and run with *WebAssembly 2023* on (the default) and off; backend `webgl` (7.9 ms with it on, 8.6 ms off) |
+| Windows x64 Mono, Linux x86_64 Mono, Linux x86_64 IL2CPP (built on macOS; Linux IL2CPP with Unity's cross toolchain) | 6000.3.19f1 | ✅ run headless on `windows-2022` / `ubuntu-24.04` (Linux under `xvfb-run`; without an X display the Linux players crashed at startup), [run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768): `isRealInference` true, backend `native`, きょーわいーてんきですね, 今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL); libraries `0.1.dev1+gb481dc9` |
 
 WebGL runs: headless Chromium (Playwright 1.66.0, Chromium headless shell 160.0.8195.19, SwiftShader), local
-HTTP server, model from StreamingAssets. Which archive was linked was read from the build graph
+HTTP server, model from StreamingAssets. The two archives are the `native-webgl-em3.1.38` / `native-webgl-em4.0.19`
+artifacts of [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245) (`b481dc9`, checked against their `SHA256SUMS`). Which archive was linked was read from the build graph
 (`Library/Bee/Player*.dag.json`; `Editor.log` does not show the link command); the runtime `mecari_build_info`
 agrees (clang 17 for the em3 player, clang 22 for the em4 player). With *WebAssembly 2023* on, Unity 6000.5.11f1
 linked with `-fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1 -sSUPPORT_LONGJMP=wasm -msimd128 -mbulk-memory
@@ -216,7 +218,7 @@ The Linux IL2CPP build made Unity add `com.unity.sdk.linux-x86_64` 1.1.1 and
 `com.unity.toolchain.macos-arm64-linux` 1.1.1 to `Packages/manifest.json` (not committed). The `libmecari_capi.dylib`
 inside the macOS IL2CPP `.app` (6000.3.19f1) had a different sha256 (`1adb940f…`) from the package's
 (`649a7a51…`), probably because the build re-signs it (unconfirmed).
-<!-- TODO(verify): Windows / Linux player runs (Player Run workflow); cause of the dylib hash change in the .app. -->
+<!-- TODO(verify): cause of the dylib hash change in the .app. -->
 
 WebGL in other browsers, real devices, Unity-side gzip / brotli builds, model download on WebGL, WebGL from an
 installed package (`.tgz` / Git URL) and the GitHub `webgl.yml` workflow are 🚧. Sizes and timings:

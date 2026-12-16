@@ -130,7 +130,7 @@ details in [STATUS.md](STATUS.md)):
 | Android, IL2CPP, arm64 emulator (4 KB pages) | ✅ 6000.3.19f1 — no physical device, no 16 KB-page device |
 | WebGL (IL2CPP, no threads) | ✅ 6000.0.87f1, 6000.3.19f1 (em3) and 6000.5.11f1 (em4) in headless Chrome / Chromium (§11) |
 | macOS standalone, IL2CPP | ✅ 6000.3.19f1 and 6000.5.11f1, arm64 and x86_64 under Rosetta (2026-12-16) |
-| Windows / Linux players (Mono or IL2CPP) | 🚧 built on macOS (Windows x64 Mono, Linux x86_64 Mono / IL2CPP), not run yet |
+| Windows / Linux players (Mono or IL2CPP) | ✅ 6000.3.19f1 Windows x64 Mono, Linux x86_64 Mono / IL2CPP (built on macOS, run on GitHub-hosted runners); 🚧 Windows IL2CPP |
 
 IL2CPP players and devices have not been run on 6000.0. Steps for the mobile players: [MOBILE.md](MOBILE.md).
 <!-- TODO(verify): IL2CPP players on Windows / Linux, physical iOS / Android devices, IL2CPP players on Unity 6000.0.x, unity-il2cpp.yml on CI. -->

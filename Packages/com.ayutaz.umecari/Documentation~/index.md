@@ -339,8 +339,8 @@ the full record with environments, dates and CI runs is in [docs/STATUS.md](http
 |---|---|---|---|
 | macOS (Apple silicon) | ✅ 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 | ✅ Mono (all three); IL2CPP (6000.3.19f1, 6000.5.11f1) | – |
 | macOS (Intel) | 🚧 | ✅ Mono and IL2CPP, x86_64 under Rosetta | No Intel Mac run |
-| Windows x64 | 🚧 | 🚧 | Native library verified on GitHub Actions only; Mono player built, not run yet |
-| Linux x86_64 | 🚧 | 🚧 | Native library verified on GitHub Actions only; Mono / IL2CPP players built, not run yet |
+| Windows x64 | 🚧 | ✅ Mono (6000.3.19f1, built on macOS, run on a GitHub-hosted runner) | 🚧 IL2CPP |
+| Linux x86_64 | 🚧 | ✅ Mono and IL2CPP (6000.3.19f1, built on macOS, run on a GitHub-hosted runner) | Headless players need an X display (e.g. `xvfb-run`) |
 | Android arm64-v8a | – | ✅ IL2CPP on an arm64 emulator (6000.3.19f1) | 🚧 physical devices, 16 KB-page devices |
 | iOS | – | ✅ IL2CPP in the iOS Simulator (6000.3.19f1) | 🚧 physical devices |
 | WebGL | – | ✅ 6000.0.87f1, 6000.3.19f1 (em3) and 6000.5.11f1 (em4) in headless Chrome / Chromium | Archives not in `0.1.0-preview.1` (shipped from the next release; [WEBGL.md](https://github.com/ayutaz/uMecari/blob/main/docs/WEBGL.md)); 🚧 other browsers, devices, model download |

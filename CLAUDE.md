@@ -191,7 +191,8 @@ python3 -I scripts/compat/make_golden.py --lib build/native/macos-arm64/libmecar
   (incl. `MecariWebGLPluginSelectorTests` 7/7), PlayMode 34/34; macOS IL2CPP players on both and Mono on 6000.5.11f1
   (arm64 + x86_64 Rosetta); WebGL with both archives installed: 6000.3.19f1 linked only em3, 6000.5.11f1
   (Emscripten 4.0.20-git) only em4, *WebAssembly 2023* on and off, headless Chromium 160. Windows x64 Mono and
-  Linux x86_64 Mono / IL2CPP players were only **built** (on macOS); their runs are 🚧. Formal .NET benchmark on
+  Linux x86_64 Mono / IL2CPP players (6000.3.19f1, built on macOS) ran on GitHub-hosted runners via `player-run.yml`
+  (run 49732709768; Linux under `xvfb-run` — without an X display they crash at startup). Formal .NET benchmark on
   `b481dc9` (391 sentences, load ≈ 4): `benchmarks/results/*-20261216.*`; Unity player corpus numbers are indicative.
 - Not re-run on `b481dc9` (say which pin a result is from): the em4 node 16/16 comparison (`09bec65`); local
   Android / iOS rebuilds (earlier pins; CI and the release build them on `b481dc9`). Older: Linux aarch64 library +
