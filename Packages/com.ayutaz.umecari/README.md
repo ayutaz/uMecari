@@ -4,12 +4,12 @@ Japanese readings (furigana), pronunciations and lexical pitch accent for Unity,
 [Google Mecari](https://github.com/google/mecari).
 
 > **Unofficial, community-maintained.** Not a Google product; not affiliated with or endorsed by Google.
-> Preview release (`0.1.0-preview.1`): APIs may still change.
+> Preview release (`0.1.0-preview.2`): APIs may still change.
 
 - Runs the official Mecari C++ core through a native plugin (C ABI `mecari_capi` v1, built from
   [pymecari](https://github.com/ayutaz/pymecari)). No re-implemented inference, no Sentis, CPU only.
 - Unity 6000.0 or later. Native binaries for macOS (universal), Windows x64, Linux x86_64,
-  Android arm64-v8a and iOS are included in the release packages; releases after `0.1.0-preview.1`
+  Android arm64-v8a and iOS are included in the release packages; releases from `0.1.0-preview.2` on
   also include the WebGL archives (Emscripten 3.1.38 for Unity 6000.0–6000.4, 4.0.19 for 6000.5+).
 - Models are not included: they are downloaded on first use and verified (size + SHA256), or loaded
   from a file, StreamingAssets or bytes.

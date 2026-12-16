@@ -14,7 +14,7 @@
 > 有志による**非公式**のプロジェクトです。Google の製品ではなく、Google との提携や承認の関係もありません。
 
 > [!NOTE]
-> プレビュー版（[`0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1)）です。API は今後変わることがあります。
+> プレビュー版（[`0.1.0-preview.2`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2)）です。API は今後変わることがあります。
 
 ## 特徴
 
