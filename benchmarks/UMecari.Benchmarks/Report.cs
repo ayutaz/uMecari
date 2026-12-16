@@ -59,7 +59,10 @@ namespace UMecari.Benchmarks
             if (r.Sizes.PackageBytesWithoutPlugins != null)
             {
                 sb.AppendLine($"| UPM package without native plugins | {MiB(r.Sizes.PackageBytesWithoutPlugins.Value)} |");
-                sb.AppendLine($"| UPM package with native plugins | {MiB(r.Sizes.PackageBytesWithPlugins!.Value)} ({r.Sizes.PackageFiles} files) |");
+                if (r.Sizes.PluginBytesByPlatform.Count > 0)
+                    sb.AppendLine($"| UPM package with native plugins | {MiB(r.Sizes.PackageBytesWithPlugins!.Value)} ({r.Sizes.PackageFiles} files) |");
+                else
+                    sb.AppendLine($"| UPM package with native plugins | n/a: no native plugins in this checkout ({r.Sizes.PackageFiles} files) |");
             }
             foreach (var kv in r.Sizes.PluginBytesByPlatform.OrderBy(k => k.Key, StringComparer.Ordinal))
                 sb.AppendLine($"| Plugins/{kv.Key} | {MiB(kv.Value)} |");

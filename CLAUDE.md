@@ -205,10 +205,15 @@ python3 -I scripts/compat/make_golden.py --lib build/native/macos-arm64/libmecar
 - Every Native Build verify job (and macos-universal) runs `scripts/compat/check_golden.py`: the analysis
   JSON must be byte-identical to `tests/golden/prons_pitch.jsonl`. Regenerate `tests/golden/` (real
   library) whenever the corpus or the pin changes output.
-- Not verified yet: any Unity Editor or player on Windows / Linux (only the native library, ctypes smoke,
-  golden check, .NET tests and the CLI comparison ran there; players are built, not run), Windows / Linux
-  IL2CPP players, physical devices, other browsers, Unity 6000.4 / 6000.6+, WebGL from an installed `.tgz` /
-  Git URL package, and the Unity Editor workflows on GitHub
+- Release `v0.1.0-preview.2` (tag on main `7d20004`, release run 49734193340, first release with the em3 + em4
+  WebGL archives in the package): checked by hand from the draft's assets (2026-12-16, macOS 26.2, M4 Max) — the
+  `.tgz` in fresh projects on 6000.0.87f1 / 6000.3.19f1 / 6000.5.11f1 (EditMode 11/11, PlayMode 34/34, 0 skipped,
+  NativeBackendTests 4/4), WebGL built from the `.tgz` (only em3 linked on 6000.0 / 6000.3, only em4 on 6000.5,
+  headless Chromium 160) — then published as a pre-release; `upm-publish.yml` (run 49748709586) created `upm`
+  `7879f2b` / tag `upm/v0.1.0-preview.2`, identical to the `.tgz`, and the Git URL install was checked on the same three
+  editors (same test results, lock `"source": "git"`).
+- Not verified yet: any Unity Editor on Windows / Linux, the Windows IL2CPP player, Linux aarch64 / Windows arm64
+  players, physical devices, other browsers, Unity 6000.4 / 6000.6+, and the Unity Editor workflows on GitHub
   (manual-only; no Unity license secret configured, by the maintainer's decision). The full list lives
   in the docs' status tables.
 - `tests/golden/` is generated from the pymecari-built library (never with `MockBackend`).

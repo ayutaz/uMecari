@@ -25,8 +25,7 @@ a device is checked here, on a maintainer machine, with the draft release's arti
    unchanged to the `upm` branch and tag `upm/vX.Y.Z`, without rebuilding and without touching the
    release ([DISTRIBUTION.md](DISTRIBUTION.md#release-flow)). Do not use a manual `release.yml` run
    with `publish_upm_branch=true` for this: it rebuilds and replaces the draft's assets, so the
-   artifacts checked here would no longer be the ones shipped. (🚧 `upm-publish.yml` has not run on
-   GitHub yet; `v0.1.0-preview.1`'s `upm` branch was pushed by hand.)
+   artifacts checked here would no longer be the ones shipped. (✅ first used for `v0.1.0-preview.2`, run 49748709586; `v0.1.0-preview.1`'s `upm` branch was pushed by hand.)
 4. Run the Git URL form of §7 against GitHub.
 5. Publish the draft (`gh release edit vX.Y.Z --draft=false`, plus `--prerelease` for `-preview`).
 
@@ -34,7 +33,7 @@ a device is checked here, on a maintainer machine, with the draft release's arti
 [2. Editor tests](#2-editor-tests-with-the-real-models) · [3. macOS player](#3-macos-standalone-player-mono) ·
 [4. iOS Simulator](#4-ios-il2cpp-player-in-the-ios-simulator) · [5. Android emulator](#5-android-il2cpp-player-on-an-arm64-emulator) ·
 [6. WebGL](#6-webgl-player-in-headless-chrome) · [7. Install the release](#7-install-the-release-tarball-into-a-fresh-project) ·
-[Last run](#last-run-v010-preview1-2026-12-15--2026-12-16)
+[Last run](#last-run-v010-preview2-2026-12-16) · [`v0.1.0-preview.1`](#last-run-v010-preview1-2026-12-15--2026-12-16)
 
 ## Pass criteria (every check)
 
@@ -237,11 +236,12 @@ step of `.github/workflows/webgl.yml` does exactly that and asserts the report; 
 `SITE`, `SHOT`, `LOG` and `REPORT` set and `GITHUB_STEP_SUMMARY=/dev/null`.
 
 Pass: the report meets the pass criteria with backend `webgl`. Run it on 6000.0.87f1 and 6000.3.19f1
-(em3); on a 6000.5+ editor it exercises the em4 archive (linked by Unity 6000.5.11f1 from the embedded
-package on 2026-12-16, not yet from the tarball).
+(em3) and on a 6000.5+ editor (em4). Check which archive was linked in
+`Library/Bee/Player*.dag.json` (the link command is not in the build log): only `em3` up to 6000.4, only `em4`
+from 6000.5.
 
-🚧 This tarball form has not been run yet (the archives are shipped from the release after
-`v0.1.0-preview.1`). <!-- TODO(verify): §6 with the archive from the release .tgz on 6000.0.87f1 / 6000.3.19f1; em4 on 6000.5+ -->
+✅ Run in this tarball form for `v0.1.0-preview.2` on 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1
+([last run](#last-run-v010-preview2-2026-12-16)).
 For a release without the archives (`v0.1.0-preview.1`), build the 3.1.38 archive and install it into
 the package folder instead (`native/webgl/build_webgl.sh` + `native/webgl/install_webgl.sh` with
 `UNITY_EMSCRIPTEN` set to the editor's `emscripten-version.txt`; [WEBGL.md §3](WEBGL.md#3-building)),
@@ -257,8 +257,10 @@ draft's `SHA256SUMS`).
 cp com.ayutaz.umecari-X.Y.Z.tgz build/consumer/Packages/
 # In build/consumer/Packages/manifest.json add
 #   "com.ayutaz.umecari": "file:com.ayutaz.umecari-X.Y.Z.tgz"   (dependencies)
-#   "com.unity.test-framework": "1.4.6"                          (dependencies; a project created
-#                                                                 with -createProject may not have it)
+#   "com.unity.test-framework": "1.4.6"                          (dependencies; -createProject does not
+#                                                                 add it, and without it the package's
+#                                                                 tests fail to compile. 6000.0 / 6000.3
+#                                                                 resolve it to 1.6.0, 6000.5 to 1.7.0)
 #   "testables": ["com.ayutaz.umecari"]                          (top level)
 for mode in EditMode PlayMode; do
   "$UNITY" -batchmode -nographics -projectPath "$PWD/build/consumer" \
@@ -275,6 +277,34 @@ Git URL form (once the `upm` branch and `upm/vX.Y.Z` tag are on GitHub): the sam
 `cp`, with `"com.ayutaz.umecari": "https://github.com/ayutaz/uMecari.git#upm/vX.Y.Z"` (no `?path=`;
 the package is at the root of the `upm` branch). Check that `Packages/packages-lock.json` records
 `"source": "git"` for the package.
+
+## Last run (`v0.1.0-preview.2`, 2026-12-16)
+
+macOS 26.2, Apple M4 Max; the draft's assets (release run
+[49734193340](https://github.com/ayutaz/uMecari/actions/runs/49734193340), tag commit `7d20004`, every file
+checked against its `SHA256SUMS`, native library `0.1.dev1+gb481dc9`); real models (all four in the Editor tests,
+`prons_pitch` in the players). The release run's install test was skipped (no Unity license secret). This
+release changed the packaging (WebGL archives in the package), so §6 and §7 were run from the release
+`.tgz`; the players of §3–§5 were run on the same pin and the same native libraries on develop just before
+the tag ([below](#checks-on-develop-after-the-release-2026-12-16)). After these checks the release was
+published as a prerelease and `upm-publish.yml` created `upm/v0.1.0-preview.2`
+([run 49748709586](https://github.com/ayutaz/uMecari/actions/runs/49748709586)); then the Git URL form of §7 ran.
+Every WebGL player printed `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
+今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL). Times are one smoke call.
+
+| Check | Unity | Result |
+|---|---|---|
+| §7 `.tgz` (`file:`, lock `"source": "local-tarball"`) into a fresh project, real models | 6000.0.87f1 | ✅ EditMode 11/11, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §7 `.tgz` (`file:`) into a fresh project, real models | 6000.3.19f1 | ✅ same |
+| §7 `.tgz` (`file:`) into a fresh project, real models | 6000.5.11f1 | ✅ same |
+| §7 Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2` from GitHub (lock `"source": "git"`, hash `7879f2b`) | 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 | ✅ each: EditMode 11/11, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS`; installed dylib identical (SHA256) to the `.tgz`'s |
+| §6 WebGL (IL2CPP, compression disabled) built from the `.tgz`, headless Chromium 160 (SwiftShader), 127.0.0.1 | 6000.0.87f1 (Emscripten 3.1.39-git) | ✅ only `libmecari_capi_webgl_em3.a` linked, SHA256 = the em3 zip's `build_info.json`; backend `webgl`, `isRealInference` true (9.5 ms); output 50,037,283 B |
+| §6 same | 6000.3.19f1 (3.1.39-git) | ✅ only em3 linked, same SHA256 check; (9.2 ms); output 53,112,629 B |
+| §6 same (*WebAssembly 2023* default on) | 6000.5.11f1 (4.0.20-git) | ✅ only `libmecari_capi_webgl_em4.a` linked, SHA256 = the em4 zip's `build_info.json`; (9.5 ms); output 54,249,377 B |
+
+In every §7 run the installed macOS dylib had the SHA256 of the release's macos-universal zip (`649a7a51…`).
+Not covered: Windows IL2CPP, Unity Editors on Windows / Linux, physical devices, browsers other than headless
+Chromium, Unity 6000.4 / 6000.6+, the `file:` folder and `git+file://` install forms.
 
 ## Last run (`v0.1.0-preview.1`, 2026-12-15 / 2026-12-16)
 
@@ -327,4 +357,3 @@ pass criteria as above; times are one smoke call.
 | Windows x64 Mono, Linux x86_64 Mono / IL2CPP players (built on macOS) | 6000.3.19f1 | ✅ run on `windows-2022` / `ubuntu-24.04` ([run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768), [PLAYER_CHECKS.md](PLAYER_CHECKS.md#last-result)) |
 
 Details: [STATUS.md](STATUS.md#later-runs-on-develop-2026-12-16), [WEBGL.md](WEBGL.md) §6.
-<!-- TODO(verify): Windows / Linux player results; §6 from the release .tgz. -->

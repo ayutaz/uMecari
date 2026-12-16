@@ -33,7 +33,7 @@ and **lexical pitch accent** of Japanese text, on device, by calling the officia
 **Git URL (recommended).** In Unity: **Window > Package Manager > + > Add package from git URL…**
 
 ```
-https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
+https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2
 ```
 
 Or add it to `Packages/manifest.json`:
@@ -41,7 +41,7 @@ Or add it to `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.ayutaz.umecari": "https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1"
+    "com.ayutaz.umecari": "https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2"
   }
 }
 ```
@@ -49,7 +49,7 @@ Or add it to `Packages/manifest.json`:
 **Tarball.** Download `com.ayutaz.umecari-<version>.tgz` from
 [Releases](https://github.com/ayutaz/uMecari/releases), then **Package Manager > + > Add package from tarball…**
 
-Both include the native libraries for macOS, Windows x64, Linux x86_64, Android and iOS. The source tree
+Both include the native libraries for macOS, Windows x64, Linux x86_64, Android, iOS and WebGL. The source tree
 (`…/uMecari.git?path=/Packages/com.ayutaz.umecari`) has no native libraries — see
 [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 

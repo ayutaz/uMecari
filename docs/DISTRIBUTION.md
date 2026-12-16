@@ -26,14 +26,14 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 
 | Source | Binaries included | Status |
 |---|---|---|
-| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS; WebGL archives from `0.1.0-preview.2` on, see [below](#platforms-in-a-release)) | ✅ installed from GitHub into a fresh Unity 6000.0.87f1 project (macOS, real models). Not yet tried on 6000.3 or on Windows / Linux Editors |
-| GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ✅ [`v0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1) (pre-release); installed into 6000.0.87f1 and 6000.3.19f1 (macOS). Not yet tried on Windows / Linux Editors |
+| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS; WebGL archives from `0.1.0-preview.2` on, see [below](#platforms-in-a-release)) | ✅ `upm/v0.1.0-preview.2` installed from GitHub into fresh Unity 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1 projects (macOS, real models). Not yet tried on Windows / Linux Editors |
+| GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ✅ [`v0.1.0-preview.2`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2) (pre-release); installed into 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1 (macOS), including a WebGL build from it. Not yet tried on Windows / Linux Editors |
 | Git URL of the source tree `...uMecari.git?path=/Packages/com.ayutaz.umecari` (`main`) or `#vX.Y.Z` | **No** | Works only after you build and install the natives yourself ([BUILDING.md](BUILDING.md)) |
 | OpenUPM | — | ⏳ |
 
 > **Git URL form.** The package sits at the **root** of the `upm` branch, so the URL has **no**
-> `?path=` part: `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1`. The form
-> `...uMecari.git?path=/Packages/com.ayutaz.umecari#upm/v0.1.0-preview.1` does not resolve. Keep
+> `?path=` part: `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2`. The form
+> `...uMecari.git?path=/Packages/com.ayutaz.umecari#upm/v0.1.0-preview.2` does not resolve. Keep
 > README / README_ja in sync with this URL.
 
 `main` and `develop` never contain binaries: `Packages/com.ayutaz.umecari/Runtime/Plugins/**` is
@@ -113,9 +113,10 @@ stable release.
 >   `upm/vX.Y.Z` (`scripts/ci/publish_upm_branch.sh`; plain push, never `--force`; it fails if the
 >   tag exists). It never modifies the release. So the Git URL install gets exactly the files that
 >   were checked by hand. It does not depend on the release being a draft.
->   🚧 Not run on GitHub yet; the script was tested against a local bare repository with the
->   `v0.1.0-preview.1` tarball (2026-12-16): the resulting tree is identical (tree object
->   `f4e84a8…`) to the hand-pushed `upm/v0.1.0-preview.1`.
+>   ✅ Used for `v0.1.0-preview.2` ([run 49748709586](https://github.com/ayutaz/uMecari/actions/runs/49748709586),
+>   `source=release`, after the release was published): `upm` moved `34ec9e7` → `7879f2b` without a
+>   force push, tag `upm/v0.1.0-preview.2`; its tree is identical, file by file, to the released `.tgz`
+>   (197 entries).
 > - Do **not** use a manual `release.yml` run with `publish_upm_branch=true` for a release that was
 >   already checked: it **rebuilds everything** and replaces the draft's assets
 >   (`gh release upload --clobber`). Once a release is published, `release.yml` refuses to touch it,
@@ -129,7 +130,7 @@ for every packaged asset (immutable packages ignore assets without `.meta`).
 ### Platforms in a release
 
 `release.yml` stages `INSTALL_LABELS` = `macos-universal linux-x86_64 windows-x64 android-arm64
-ios-arm64 ios-simulator-arm64` and, from the release after `v0.1.0-preview.1`, both WebGL archives
+ios-arm64 ios-simulator-arm64` and, from `v0.1.0-preview.2` on, both WebGL archives
 (`WEBGL_EMSCRIPTEN` = `3.1.38 4.0.19`):
 
 | Plugin in the package | Path | Size in `v0.1.0-preview.1` (bytes) |
@@ -163,6 +164,27 @@ ios-arm64 ios-simulator-arm64` and, from the release after `v0.1.0-preview.1`, b
 
 Per-label build results and sizes: [BUILDING.md § 1](BUILDING.md#1-platform-status) and
 [STATUS.md](STATUS.md).
+
+### The `v0.1.0-preview.2` release
+
+- **Workflow** ([run 49734193340](https://github.com/ayutaz/uMecari/actions/runs/49734193340), tag
+  commit `7d20004`, pin `b481dc9`): every build / verify / package job passed, including the new `webgl`
+  job (em 3.1.38 + 4.0.19 archives); draft created with the `.tgz`, 12 native zips and `SHA256SUMS`. The
+  install test was **skipped** (no Unity license secret) and `Publish upm branch` was not requested.
+- **Manual checks** ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md#last-run-v010-preview2-2026-12-16),
+  2026-12-16, macOS 26.2, Apple M4 Max) with the draft's assets, all checked against `SHA256SUMS`:
+
+  | Install | Unity | Result |
+  |---|---|---|
+  | `.tgz` (`file:`) into a fresh project | 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 | ✅ EditMode 11/11, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4, 0 `error CS` |
+  | WebGL player built from the `.tgz` (immutable package), headless Chromium 160 | 6000.0.87f1, 6000.3.19f1 / 6000.5.11f1 | ✅ em3 only / em4 only linked; archive SHA256 = the release zip's `build_info.json`; backend `webgl`, `isRealInference` true |
+  | Git URL `#upm/v0.1.0-preview.2` from GitHub (lock file `"source": "git"`) | 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 | ✅ same as the `.tgz`; installed dylib has the tested SHA256 |
+
+- **Published** 2026-12-16 (07:58 UTC) as a **pre-release**, assets unchanged; the body adds the results
+  of the manual checks.
+- **`upm` branch:** `upm-publish.yml` ([run 49748709586](https://github.com/ayutaz/uMecari/actions/runs/49748709586),
+  `source=release`) after publishing: commit `7879f2b`, annotated tag `upm/v0.1.0-preview.2`, content
+  identical to the `.tgz`.
 
 ### The `v0.1.0-preview.1` release
 
@@ -206,7 +228,7 @@ Per-label build results and sizes: [BUILDING.md § 1](BUILDING.md#1-platform-sta
   platform patches listed in [UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md). At `b481dc9` that
   is only the WebGL clang 17 patch (it changes access control only when `__clang_major__ < 18`, i.e.
   in the Emscripten 3.1.38 build) plus the WebGL build flag `-DUCaseMap=UMecariUCaseMap`; both apply
-  to the WebGL archives, which are part of the package from the release after `v0.1.0-preview.1`.
+  to the WebGL archives, which are part of the package from `v0.1.0-preview.2` on.
 - GitHub artifact attestations / signed binaries: ⏳. macOS binaries are not code-signed or
   notarized ([TROUBLESHOOTING.md](TROUBLESHOOTING.md)).
   <!-- TODO(verify): attestation / code-signing plan -->

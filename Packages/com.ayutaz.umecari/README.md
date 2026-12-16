@@ -21,7 +21,7 @@ What has been verified on which platform: [docs/STATUS.md](https://github.com/ay
 **Window > Package Manager > + > Add package from git URL...**
 
 ```
-https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
+https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2
 ```
 
 Or download `com.ayutaz.umecari-<version>.tgz` from
