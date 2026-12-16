@@ -25,6 +25,11 @@ namespace UMecari.Demo
     /// On WebGL (no command line) it runs automatically when the build contains
     /// StreamingAssets/uMecari/mecari_prons_pitch.bin.xz and reports through the browser console
     /// with the markers UMECARI_SMOKE_OK / UMECARI_SMOKE_FAIL.
+    ///
+    /// Benchmark mode (<see cref="MecariBenchRunner"/>): -umecariBench &lt;corpus.tsv&gt; [-umecariModel
+    /// &lt;model&gt;] [-umecariBenchIterations N] [-umecariBenchWarmup W] [-umecariBenchOut &lt;json&gt;], alone or
+    /// after the smoke test when -umecariSmoke is given too; on WebGL the URL query ?umecariBench=1;
+    /// on Android / iOS also a trigger file. The exit code is non-zero when either part failed.
     /// </summary>
     public static class MecariSmokeRunner
     {
@@ -46,17 +51,54 @@ namespace UMecari.Demo
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             IsRunning = true;
-            _ = RunWebGLAsync();
+            MecariBenchRunner.Options? webBench = null;
+            try { webBench = MecariBenchRunner.ParseQuery(Application.absoluteURL); }
+            catch (Exception e) { Debug.LogError("UMECARI_BENCH_FAIL bad query: " + e.Message); }
+            _ = RunWebGLAsync(webBench);
 #else
             // iOS players get an empty Environment.GetCommandLineArgs() (IL2CPP does not see the
             // process argv), so environment variables are accepted as well, e.g.
             // `SIMCTL_CHILD_UMECARI_SMOKE_MODEL=... xcrun simctl launch <device> <bundle id>`.
-            var options = ParseCommandLine(Environment.GetCommandLineArgs()) ?? ParseEnvironment();
-            if (options == null) return;
+            string[] args = Environment.GetCommandLineArgs();
+            Options? options;
+            MecariBenchRunner.Options? bench;
+            try
+            {
+                options = ParseCommandLine(args) ?? ParseEnvironment();
+                bench = MecariBenchRunner.ParseCommandLine(args) ?? MecariBenchRunner.ParseEnvironment();
+            }
+            catch (Exception e)
+            {
+                // Bad bench option values: report and quit with a failure instead of starting the demo.
+                Debug.LogError("UMECARI_BENCH_FAIL " + e.Message);
+                IsRunning = true;
+                _ = QuitAsync(1);
+                return;
+            }
+            if (options == null && bench == null)
+            {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+                _ = RunMobileTriggerAsync();
+#endif
+                return;
+            }
             IsRunning = true;
-            _ = RunAndQuitAsync(options);
+            _ = RunAndQuitAsync(options, bench);
 #endif
         }
+
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        /// <summary>Android / iOS: a trigger file starts the benchmark (see <see cref="MecariBenchRunner"/>).</summary>
+        private static async Task RunMobileTriggerAsync()
+        {
+            IsRunning = true;
+            MecariBenchRunner.Options? bench = null;
+            try { bench = await MecariBenchRunner.FindMobileTriggerAsync(); }
+            catch (Exception e) { Debug.LogError("UMECARI_BENCH_FAIL " + e.Message); }
+            if (bench == null) { IsRunning = false; return; }
+            await RunAndQuitAsync(null, bench);
+        }
+#endif
 
         private static Options? ParseCommandLine(string[] args)
         {
@@ -101,7 +143,34 @@ namespace UMecari.Demo
             return o;
         }
 
-        private static async Task RunAndQuitAsync(Options options)
+        private static async Task RunAndQuitAsync(Options? options, MecariBenchRunner.Options? bench)
+        {
+            int exitCode = 0;
+            if (options != null) exitCode = await RunSmokeAsync(options);
+            if (bench != null)
+            {
+                bool benchOk = false;
+                try { benchOk = await MecariBenchRunner.RunAsync(bench); }
+                catch (Exception e) { Debug.LogException(e); }
+                if (!benchOk) exitCode = 1;
+            }
+            await QuitAsync(exitCode);
+        }
+
+        private static Task QuitAsync(int exitCode)
+        {
+            MecariRuntime.ShutdownAll();
+            IsRunning = false;
+#if UNITY_EDITOR
+            if (Application.isBatchMode) UnityEditor.EditorApplication.Exit(exitCode);
+            else UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit(exitCode);
+#endif
+            return Task.CompletedTask;
+        }
+
+        private static async Task<int> RunSmokeAsync(Options options)
         {
             int exitCode = 1;
             string json;
@@ -138,19 +207,11 @@ namespace UMecari.Demo
                 Debug.LogException(e);
                 exitCode = 1;
             }
-
-            MecariRuntime.ShutdownAll();
-            IsRunning = false;
-#if UNITY_EDITOR
-            if (Application.isBatchMode) UnityEditor.EditorApplication.Exit(exitCode);
-            else UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit(exitCode);
-#endif
+            return exitCode;
         }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        private static async Task RunWebGLAsync()
+        private static async Task RunWebGLAsync(MecariBenchRunner.Options? bench)
         {
             try
             {
@@ -168,10 +229,15 @@ namespace UMecari.Demo
             {
                 Debug.LogError("UMECARI_SMOKE_FAIL " + e.GetType().Name + ": " + e.Message);
             }
-            finally
+
+            if (bench != null)
             {
-                IsRunning = false;
+                // Runs even when the smoke test failed: the benchmark reports its own failure
+                // (UMECARI_BENCH_JSON with "ok": false) so the page never waits forever.
+                try { await MecariBenchRunner.RunAsync(bench); }
+                catch (Exception e) { Debug.LogError("UMECARI_BENCH_FAIL " + e.GetType().Name + ": " + e.Message); }
             }
+            IsRunning = false;
         }
 #endif
 
@@ -256,7 +322,10 @@ namespace UMecari.Demo
             w.Append(':');
         }
 
-        private static void Str(StringBuilder w, string? s)
+        private static void Str(StringBuilder w, string? s) => JsonString(w, s);
+
+        /// <summary>Appends <paramref name="s"/> as a JSON string literal (null → <c>null</c>).</summary>
+        internal static void JsonString(StringBuilder w, string? s)
         {
             if (s == null) { w.Append("null"); return; }
             w.Append('"');

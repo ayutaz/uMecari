@@ -9,6 +9,11 @@
 #    the archive into the player's WebAssembly module).
 # 3. The page is loaded in headless Chromium; the smoke runner (Assets/Demo) analyzes a sentence
 #    and the job asserts the report: ok, backend "webgl" and isRealInference true.
+#    With the `bench` input the corpus (tests/golden/test_sentences.tsv) is staged into
+#    StreamingAssets/uMecari/bench/, the page is opened with ?umecariBench=1&iterations=N&warmup=W
+#    and, after the smoke test, the job waits for the "UMECARI_BENCH_JSON <json>" line of
+#    MecariBenchRunner (umecari-runner/1 schema), asserts ok / is_real_inference and uploads it as
+#    webgl-bench.json. Headless Chromium on a shared runner: trend numbers, not formal results.
 # Deploys to GitHub Pages only for manual runs on main with deploy=true, and only after the
 # smoke test passed.
 # Unity 6000.5+ (Emscripten 4.x) is not covered here: only the em3 archive is built.
@@ -46,6 +51,18 @@ on:
         description: "Emscripten version of that editor (emscripten-version.txt, e.g. 3.1.39-git); empty = known editors only"
         type: string
         default: ""
+      bench:
+        description: Also run the latency benchmark in the browser (corpus staged into the build)
+        type: boolean
+        default: false
+      benchIterations:
+        description: Benchmark measured passes over the corpus
+        type: string
+        default: "5"
+      benchWarmup:
+        description: Benchmark warm-up passes
+        type: string
+        default: "1"
 
 permissions:
   contents: read
@@ -161,6 +178,13 @@ jobs:
           cp "build/models/$MODEL_FILE" Assets/StreamingAssets/uMecari/
           echo "$MODEL_SHA256  Assets/StreamingAssets/uMecari/$MODEL_FILE" | sha256sum -c -
 
+      - name: Stage benchmark corpus into StreamingAssets
+        if: inputs.bench
+        run: |
+          # Read by MecariBenchRunner (?umecariBench=1); the path is git-ignored.
+          mkdir -p Assets/StreamingAssets/uMecari/bench
+          cp tests/golden/test_sentences.tsv Assets/StreamingAssets/uMecari/bench/test_sentences.tsv
+
       - name: Cache Unity Library
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -203,6 +227,9 @@ jobs:
           echo "SITE_DIR=$site" >> "$GITHUB_ENV"
           du -sh "$site"; find "$site" -type f -size +100M -print | sed 's/^/::error::file > 100 MB (Pages limit): /'
           if [ -n "$(find "$site" -type f -size +100M)" ]; then exit 1; fi
+          if [ "${{ inputs.bench }}" = "true" ]; then
+            test -s "$site/StreamingAssets/uMecari/bench/test_sentences.tsv" || { echo "::error::benchmark corpus missing from the build"; exit 1; }
+          fi
 
       - name: Check that the archive and the model are in the build
         run: |
@@ -239,7 +266,7 @@ jobs:
     name: Playwright smoke test
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - name: Download WebGL build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -272,6 +299,10 @@ jobs:
           SHOT: ${{ github.workspace }}/webgl-smoke.png
           LOG: ${{ github.workspace }}/webgl-console.log
           REPORT: ${{ github.workspace }}/webgl-smoke.json
+          BENCH: ${{ inputs.bench && '1' || '' }}
+          BENCH_ITERATIONS: ${{ inputs.benchIterations || '5' }}
+          BENCH_WARMUP: ${{ inputs.benchWarmup || '1' }}
+          BENCH_REPORT: ${{ github.workspace }}/webgl-bench.json
         run: |
           python3 -m http.server 8080 --bind 127.0.0.1 --directory "$SITE" > server.log 2>&1 &
           for _ in $(seq 1 30); do curl -fs http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
@@ -290,17 +321,27 @@ jobs:
             return null;
           };
           const lines = [];
+          const benchOn = !!process.env.BENCH;
           const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
           const page = await browser.newPage();
           let verdict = null;
+          // MecariBenchRunner logs one line "UMECARI_BENCH_JSON <json>" (or "UMECARI_BENCH_FAIL <msg>"
+          // when the options are bad).
+          let bench = null;
           page.on("console", (m) => {
             const t = m.text();
             lines.push(`[${m.type()}] ${t}`);
             if (t.includes("UMECARI_SMOKE_OK")) verdict ??= { ok: true, text: t };
             if (t.includes("UMECARI_SMOKE_FAIL")) verdict ??= { ok: false, text: t };
+            const b = t.indexOf("UMECARI_BENCH_JSON ");
+            if (b >= 0) bench ??= { text: t.slice(b + "UMECARI_BENCH_JSON ".length).split("\n")[0] };
+            else if (t.includes("UMECARI_BENCH_FAIL")) bench ??= { text: null, fail: t };
           });
           page.on("pageerror", (e) => lines.push(`[pageerror] ${e.message}`));
-          await page.goto("http://127.0.0.1:8080/index.html", { waitUntil: "load" });
+          const query = benchOn
+            ? `?umecariBench=1&iterations=${encodeURIComponent(process.env.BENCH_ITERATIONS)}&warmup=${encodeURIComponent(process.env.BENCH_WARMUP)}`
+            : "";
+          await page.goto("http://127.0.0.1:8080/index.html" + query, { waitUntil: "load" });
           const status = page.locator("#umecari-status");
           const deadline = Date.now() + 5 * 60 * 1000;
           while (!verdict && Date.now() < deadline) {
@@ -308,6 +349,12 @@ jobs:
             const s = await status.getAttribute("data-status", { timeout: 1000 }).catch(() => null);
             if (s === "ok" || s === "error") verdict = { ok: s === "ok", text: (await status.textContent()) ?? "" };
             else await page.waitForTimeout(1000);
+          }
+          // The benchmark starts after the smoke test (same page); 391 sentences x passes in
+          // headless Chromium can take a while.
+          if (benchOn && verdict) {
+            const benchDeadline = Date.now() + 60 * 60 * 1000;
+            while (!bench && Date.now() < benchDeadline) await page.waitForTimeout(2000);
           }
           const title = await page.title().catch(() => "");
           await page.screenshot({ path: process.env.SHOT }).catch(() => {});
@@ -327,7 +374,30 @@ jobs:
             if (report.isRealInference !== true) fail(`isRealInference is ${report.isRealInference}, expected true`);
             if (!Array.isArray(report.tokens) || report.tokens.length === 0) fail("no tokens in the report");
           }
+          let benchReport = null;
+          if (benchOn) {
+            if (!bench) fail("timed out waiting for UMECARI_BENCH_JSON");
+            else if (!bench.text) fail("WebGL benchmark failed: " + bench.fail);
+            else {
+              try { benchReport = JSON.parse(bench.text); } catch (e) { fail("UMECARI_BENCH_JSON is not valid JSON: " + e.message); }
+            }
+            if (benchReport) {
+              writeFileSync(process.env.BENCH_REPORT, JSON.stringify(benchReport, null, 2));
+              if (benchReport.ok !== true) fail(`benchmark ok is ${benchReport.ok}: ${benchReport.error}`);
+              if (benchReport.is_real_inference !== true) fail(`benchmark is_real_inference is ${benchReport.is_real_inference}`);
+              if (benchReport.mecari_backend !== "webgl") fail(`benchmark mecari_backend is ${JSON.stringify(benchReport.mecari_backend)}, expected "webgl"`);
+            }
+          }
           if (process.exitCode) process.exit(1);
+          if (benchReport) {
+            const l = benchReport.latency_us;
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+              "| Benchmark (headless Chromium, shared runner) | Model | Sentences x passes | init ms | first call ms | p50 / p95 / p99 / max us | sentences/s |",
+              "|---|---|---|---|---|---|---|",
+              `| ${benchReport.runner} (${benchReport.runtime}) | ${benchReport.model} | ${benchReport.corpus_sentences} x ${benchReport.iterations} | ${benchReport.init_ms} | ${benchReport.first_call_ms} | ${l.p50} / ${l.p95} / ${l.p99} / ${l.max} | ${benchReport.throughput_sentences_per_s} |`,
+              "",
+            ].join("\n"));
+          }
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
             "| Target | Result | Backend | Real inference | Unity | Reading | ms |",
             "|---|---|---|---|---|---|---|",
@@ -345,6 +415,7 @@ jobs:
           path: |
             webgl-smoke.png
             webgl-smoke.json
+            webgl-bench.json
             webgl-console.log
             server.log
           if-no-files-found: ignore

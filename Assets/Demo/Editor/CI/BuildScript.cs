@@ -16,6 +16,13 @@ namespace UMecari.Editor.CI
     /// Build: used by GameCI unity-builder (buildMethod UMecari.Editor.CI.BuildScript.Build).
     ///   Reads -buildTarget / -customBuildPath / -customBuildName (passed by GameCI) and
     ///   -umecariBackend Mono2x|IL2CPP, -umecariWebGLCompression Disabled|Gzip|Brotli.
+    ///   Benchmark builds (see Assets/Demo/Scripts/MecariBenchRunner.cs): with -umecariBench &lt;corpus.tsv&gt;
+    ///   the corpus is copied to StreamingAssets/uMecari/bench/test_sentences.tsv for the build
+    ///   (WebGL: run with ?umecariBench=1). For Android / iOS a trigger file
+    ///   StreamingAssets/uMecari/bench/bench.txt is written as well (iterations / warmup from
+    ///   -umecariBenchIterations / -umecariBenchWarmup), so the player benchmarks itself on launch and
+    ///   quits; for Android / iOS / WebGL -umecariModel &lt;model.bin.xz&gt; is staged into
+    ///   StreamingAssets/uMecari/ when it is not there yet. Everything staged is removed after the build.
     /// CreateDemoScene: regenerates Assets/Demo/Demo.unity and registers it in EditorBuildSettings.
     /// </summary>
     public static class BuildScript
@@ -79,7 +86,16 @@ namespace UMecari.Editor.CI
             };
 
             Debug.Log($"[uMecari] Building {target} ({PlayerSettings.GetScriptingBackend(named)}) -> {buildPath}");
-            BuildReport report = BuildPipeline.BuildPlayer(options);
+            var staged = StageBenchFiles(args, target);
+            BuildReport report;
+            try
+            {
+                report = BuildPipeline.BuildPlayer(options);
+            }
+            finally
+            {
+                RemoveStaged(staged);
+            }
             Debug.Log($"[uMecari] Build result: {report.summary.result}, size {report.summary.totalSize} bytes, errors {report.summary.totalErrors}");
             if (Application.isBatchMode)
                 EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
@@ -97,6 +113,72 @@ namespace UMecari.Editor.CI
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(DemoScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("[uMecari] Demo scene created: " + DemoScenePath);
+        }
+
+        private const string BenchDir = "Assets/StreamingAssets/uMecari/bench";
+
+        /// <summary>Copies the bench corpus (and for mobile / WebGL the model and trigger) into StreamingAssets.</summary>
+        private static System.Collections.Generic.List<string> StageBenchFiles(string[] args, BuildTarget target)
+        {
+            var staged = new System.Collections.Generic.List<string>();
+            string? corpus = GetArg(args, "-umecariBench");
+            if (string.IsNullOrEmpty(corpus) || corpus!.StartsWith("-", StringComparison.Ordinal)) return staged;
+            if (!File.Exists(corpus)) throw new FileNotFoundException("-umecariBench corpus not found", corpus);
+
+            bool mobile = target == BuildTarget.Android || target == BuildTarget.iOS;
+            bool bundled = mobile || target == BuildTarget.WebGL;
+            // Remember the topmost folder created here (StreamingAssets itself may be new) so that the
+            // cleanup leaves the tree as it was.
+            string? created = null;
+            for (string? d = BenchDir; !string.IsNullOrEmpty(d) && !Directory.Exists(d); d = Path.GetDirectoryName(d)?.Replace('\\', '/'))
+                created = d;
+            Directory.CreateDirectory(BenchDir);
+            if (created != null) staged.Add(created);
+            string corpusDest = BenchDir + "/test_sentences.tsv";
+            File.Copy(corpus, corpusDest, true);
+            staged.Add(corpusDest);
+
+            string modelRel = UMecari.Demo.MecariSmokeRunner.WebGLModelPath;
+            string? model = GetArg(args, "-umecariModel");
+            if (bundled && !string.IsNullOrEmpty(model) && File.Exists(model))
+            {
+                modelRel = "uMecari/" + Path.GetFileName(model);
+                string modelDest = "Assets/StreamingAssets/" + modelRel;
+                if (!File.Exists(modelDest))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(modelDest)!);
+                    File.Copy(model!, modelDest);
+                    staged.Add(modelDest);
+                }
+            }
+
+            if (mobile)
+            {
+                string trigger = BenchDir + "/bench.txt";
+                File.WriteAllText(trigger,
+                    "# Written by BuildScript (-umecariBench); see MecariBenchRunner.\n" +
+                    "corpus=" + UMecari.Demo.MecariBenchRunner.DefaultCorpusPath + "\n" +
+                    "model=" + modelRel + "\n" +
+                    "iterations=" + (GetArg(args, "-umecariBenchIterations") ?? "5") + "\n" +
+                    "warmup=" + (GetArg(args, "-umecariBenchWarmup") ?? "1") + "\n");
+                staged.Add(trigger);
+            }
+            AssetDatabase.Refresh();
+            Debug.Log("[uMecari] Staged for the benchmark build: " + string.Join(", ", staged));
+            return staged;
+        }
+
+        private static void RemoveStaged(System.Collections.Generic.List<string> staged)
+        {
+            if (staged.Count == 0) return;
+            for (int i = staged.Count - 1; i >= 0; i--)
+            {
+                string path = staged[i];
+                if (File.Exists(path)) File.Delete(path);
+                else if (Directory.Exists(path)) Directory.Delete(path, true);
+                if (File.Exists(path + ".meta")) File.Delete(path + ".meta");
+            }
+            AssetDatabase.Refresh();
         }
 
         private static string? GetArg(string[] args, string name)
