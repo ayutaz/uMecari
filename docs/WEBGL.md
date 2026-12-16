@@ -24,15 +24,16 @@ history: [STATUS.md](STATUS.md).
 | Unity-side compression (gzip / Brotli), threads, other exception settings | 🚧 not run (the runs use *Compression Format: Disabled*) |
 | CI `native-webgl.yml` (em3 + em4 archives, node smoke, `UCaseMap` symbol check) | ✅ GitHub Actions, pin `b481dc9` |
 | CI `webgl.yml` (Unity WebGL build + browser test) | 🚧 manual-only; not run on GitHub (needs the Unity license secrets, which are not configured) |
-| WebGL archives (em3 + em4) in the release package | 🚧 `release.yml` stages both from the release after `v0.1.0-preview.1` (not run on GitHub yet); a Unity WebGL build from the archive inside an immutable package (`.tgz` / Git URL) has not run. `v0.1.0-preview.1` has no archive: build and install it yourself (below) |
+| WebGL archives (em3 + em4) in the release package | ✅ from `v0.1.0-preview.2` ([release run 49734193340](https://github.com/ayutaz/uMecari/actions/runs/49734193340)): a WebGL build from the installed `.tgz` (immutable package) linked only em3 on 6000.0.87f1 / 6000.3.19f1 and only em4 on 6000.5.11f1, headless Chromium 160 (macOS, 2026-12-16). `v0.1.0-preview.1` has no archive: build and install it yourself (below) |
 
 <!-- TODO(verify): local em4 (4.0.19) archive rebuild and size on b481dc9; 16/16 compare_native.py (em3 + em4) on b481dc9 -->
 
 ## Quick start
 
-1. **Get the archive.** Releases after `v0.1.0-preview.1` ship both archives in the package
+1. **Get the archive.** Releases from `v0.1.0-preview.2` on ship both archives in the package
    (`Runtime/Plugins/WebGL/`; the editor keeps the one of its Emscripten line, [§3](#3-building)),
-   so nothing needs to be built (🚧 not yet verified from an installed release package).
+   so nothing needs to be built (✅ built from the installed `0.1.0-preview.2` `.tgz` on 6000.0.87f1,
+   6000.3.19f1 and 6000.5.11f1).
    Otherwise build the archive for your editor's Emscripten line and install it into the package
    ([§3](#3-building)). Unity 6000.0–6000.4 need the 3.1.38 archive, 6000.5+ the 4.0.19 one
    ([§5](#5-unity-requirements-and-limits)):
@@ -180,7 +181,8 @@ Emscripten line is included (`em4` when `UNITY_6000_5_OR_NEWER`, otherwise `em3`
 archives installed, the Unity 6000.0.87f1 build kept only em3 and succeeded (pin `09bec65`); on `b481dc9`
 (2026-12-16) 6000.3.19f1 linked only em3 and 6000.5.11f1 only em4 (read from the build graph
 `Library/Bee/Player*.dag.json`; `Editor.log` does not show the link command). These runs used the embedded
-package; a build from an installed `.tgz` / Git URL package has not run.
+package. From the installed `0.1.0-preview.2` `.tgz` (immutable package, 2026-12-16): 6000.0.87f1 and 6000.3.19f1
+linked only em3, 6000.5.11f1 only em4, each archive with the SHA256 of the release zip's `build_info.json`.
 
 Set `UNITY_EMSCRIPTEN` to the content of the editor's `emscripten-version.txt` to make
 `install_webgl.sh` refuse an archive of the same major line built with another release. Unity
@@ -386,6 +388,6 @@ Corpus timings of these players (bench mode, indicative, busy machine): [BENCHMA
 Build sizes were not recorded for these runs.
 
 Not verified: other browsers and headed Chrome, mobile browsers and real devices, Unity-side
-gzip/Brotli builds, `webgl.yml` / GameCI on GitHub, Unity 6000.4 and 6000.6+, a build
-from the archive inside an immutable package (release `.tgz` / Git URL), and Core async paths with
+gzip/Brotli builds, `webgl.yml` / GameCI on GitHub, Unity 6000.4 and 6000.6+, a build from the
+Git URL package (the `.tgz` form ran, same content), and Core async paths with
 real asynchronous work on WebGL (model download, `Task.Delay` retries).

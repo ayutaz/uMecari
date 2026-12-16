@@ -42,7 +42,7 @@
 **Window > Package Manager > + > Add package from git URL…** を開き、次を入力します。
 
 ```
-https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
+https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2
 ```
 
 `Packages/manifest.json` に直接書く場合は、次のとおりです。
@@ -50,7 +50,7 @@ https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
 ```json
 {
   "dependencies": {
-    "com.ayutaz.umecari": "https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1"
+    "com.ayutaz.umecari": "https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2"
   }
 }
 ```
@@ -60,7 +60,7 @@ https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
 [Releases](https://github.com/ayutaz/uMecari/releases) から `com.ayutaz.umecari-<version>.tgz` をダウンロードし、
 **Package Manager > + > Add package from tarball…** で追加します。
 
-どちらの方法でも、ネイティブライブラリ（macOS、Windows x64、Linux x86_64、Android arm64、iOS）が入っています。
+どちらの方法でも、ネイティブライブラリ（macOS、Windows x64、Linux x86_64、Android arm64、iOS、WebGL）が入っています。
 開発者向けのソースツリーの URL（ネイティブライブラリなし）については、[docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) を見てください。
 
 ## クイックスタート

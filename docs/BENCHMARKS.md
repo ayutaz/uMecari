@@ -430,7 +430,10 @@ Notes on the external runners:
   cases (numbers, dates, emoji, Unicode). Its p50 represents short UI and dialogue strings well. Long
   texts are only 4 samples.
 - **Only macOS arm64 was benchmarked formally.** No Linux, Windows, Android, iOS or device benchmark exists
-  yet: the rewritten `benchmark.yml` has not run on GitHub yet, and device runs have not been done.
+  yet. `benchmark.yml` ran once on GitHub in `quick` mode
+  ([run 49747325095](https://github.com/ayutaz/uMecari/actions/runs/49747325095), 2026-12-16: Linux x86_64,
+  macOS arm64, Windows x64, 4 models × 391 sentences, 0 errors), which checks the harness only; its numbers
+  (1 measured pass on shared 3–4 vCPU runners) are not benchmark results. Device runs have not been done.
   <!-- TODO(verify): benchmark.yml CI results (Linux / Windows) and on-device numbers (Android / iOS / WebGL). -->
 
 ## Reproduce

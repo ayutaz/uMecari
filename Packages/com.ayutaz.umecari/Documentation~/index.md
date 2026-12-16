@@ -26,14 +26,14 @@ Contents: [Requirements](#requirements) · [Installation](#installation) · [Con
 
 Native binaries are **not** in the source tree. They ship only in the release packages (the `upm`
 branch / `upm/vX.Y.Z` tags and the GitHub Release `.tgz`), for macOS (universal), Windows x64,
-Linux x86_64, Android arm64-v8a and iOS (device + simulator).
+Linux x86_64, Android arm64-v8a, iOS (device + simulator) and WebGL (from `0.1.0-preview.2`).
 
 ### Git URL (recommended)
 
 **Window > Package Manager > + > Add package from git URL...** and enter:
 
 ```
-https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
+https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2
 ```
 
 Or in `Packages/manifest.json`:
@@ -41,7 +41,7 @@ Or in `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.ayutaz.umecari": "https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1"
+    "com.ayutaz.umecari": "https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2"
   }
 }
 ```

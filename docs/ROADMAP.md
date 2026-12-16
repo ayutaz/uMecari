@@ -9,9 +9,9 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 🚧 means the code or workflow exists but has not been verified end to end. Only items backed by a
 real run are ✅.
 
-**Current version:** `0.1.0-preview.1` —
-[published as a pre-release](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1) on
-2026-12-16; Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1`. Native library:
+**Current version:** `0.1.0-preview.2` —
+[published as a pre-release](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2) on
+2026-12-16; Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2`. Native library:
 pymecari `b481dc9` (google/mecari `8c688b8`). See [CHANGELOG.md](../CHANGELOG.md).
 
 <!-- TODO(verify): phase definitions from project plan -->
@@ -115,7 +115,7 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 | Node test with the real model, byte-identical to the native library (16/16) | ✅ on the previous pin `09bec65`; 🚧 not re-run on `b481dc9` <!-- TODO(verify): local em4 archive (size, 16/16 compare_native.py) on b481dc9 --> |
 | Unity WebGL player (IL2CPP, no threads) with the 3.1.38 archive, model from StreamingAssets, headless Chrome | ✅ 6000.0.87f1 and 6000.3.19f1 |
 | Unity 6000.5+ (Emscripten 4.x, `em4` archive) | ✅ 6000.5.11f1 (Emscripten 4.0.20-git), *WebAssembly 2023* on and off, headless Chromium; 🚧 6000.6+ <!-- TODO(verify): Unity 6000.6+ WebGL build --> |
-| Both archives in the package, `MecariWebGLPluginSelector` keeps one | ✅ embedded package on 6000.3.19f1 (em3) and 6000.5.11f1 (em4); 🚧 from an installed `.tgz` / Git URL |
+| Both archives in the package, `MecariWebGLPluginSelector` keeps one | ✅ embedded package on 6000.3.19f1 (em3) and 6000.5.11f1 (em4); from the installed `0.1.0-preview.2` `.tgz` on 6000.0.87f1 / 6000.3.19f1 (em3) and 6000.5.11f1 (em4) |
 | Other browsers, real devices, Unity-side gzip / Brotli builds | 🚧 not run <!-- TODO(verify): other browsers / devices --> |
 | In-browser model download (CORS, IndexedDB quotas) | 🚧 not verified <!-- TODO(verify): model download on WebGL --> |
 | CI `native-webgl.yml` (archives, node smoke, symbol check) | ✅ |
@@ -125,10 +125,10 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 
 | Item | Status |
 |---|---|
-| Release workflow (`release.yml`): `.tgz`, native zips, `SHA256SUMS`, license-free package check, draft release | ✅ [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506); its Unity install test was skipped (no license secret) and run locally instead |
-| `upm` branch + `upm/vX.Y.Z` tags with binaries | ✅ `upm/v0.1.0-preview.1` (pushed by hand from the release run's `upm-package` artifact; [DISTRIBUTION.md](DISTRIBUTION.md)). 🚧 `upm-publish.yml` (publish from an existing release without rebuilding) and the `upm-branch` job of `release.yml` have not pushed a release yet |
+| Release workflow (`release.yml`): `.tgz`, native zips, `SHA256SUMS`, license-free package check, draft release | ✅ [run 49734193340](https://github.com/ayutaz/uMecari/actions/runs/49734193340) (`v0.1.0-preview.2`, with the WebGL archives) and [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506) (`v0.1.0-preview.1`); their Unity install tests were skipped (no license secret) and run locally instead |
+| `upm` branch + `upm/vX.Y.Z` tags with binaries | ✅ `upm/v0.1.0-preview.2` by `upm-publish.yml` from the published release, without rebuilding ([run 49748709586](https://github.com/ayutaz/uMecari/actions/runs/49748709586)); `upm/v0.1.0-preview.1` pushed by hand ([DISTRIBUTION.md](DISTRIBUTION.md)). 🚧 The `upm-branch` job of `release.yml` has not pushed a release |
 | First preview release `0.1.0-preview.1` | ✅ published as a pre-release on 2026-12-16 after [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) §2–§7 passed |
-| Install from Git URL / `.tgz` into a fresh project | ✅ Git URL on 6000.0.87f1; `.tgz` on 6000.0.87f1 and 6000.3.19f1 |
+| Install from Git URL / `.tgz` into a fresh project | ✅ `0.1.0-preview.2`: Git URL and `.tgz` on 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1 (macOS), WebGL built from the `.tgz` |
 | OpenUPM | ⏳ |
 | Documentation (README, API, architecture, building, troubleshooting) | 🚧 |
 
@@ -143,7 +143,7 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 - **IL2CPP desktop players** on Windows / Linux; IL2CPP mobile players on 6000.0 and 6000.5.
 - **Devices:** physical iOS / Android devices, a 16 KB-page Android device.
 - **WebGL:** browsers other than headless Chrome / Chromium, real devices, Unity 6000.4 and 6000.6+, a
-  build from an installed `.tgz` / Git URL package, model download on WebGL, `webgl.yml` on GitHub.
+  build from the Git URL package (the `.tgz` form ran), model download on WebGL, `webgl.yml` on GitHub.
 - **Unity workflows on GitHub** (`unity-tests.yml`, `unity-build.yml`, `unity-il2cpp.yml`,
   `webgl.yml`): manual-only and they need the Unity license secrets; the Unity-side checks follow
   [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) before a release.

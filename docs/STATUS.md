@@ -39,8 +39,8 @@ x64 Mono, Linux x86_64 Mono and Linux x86_64 IL2CPP, built on macOS and run head
 Per-OS build notes: [BUILDING.md](BUILDING.md). Android / iOS: [MOBILE.md](MOBILE.md). WebGL: [WEBGL.md](WEBGL.md).
 Plan: [ROADMAP.md](ROADMAP.md).
 
-<!-- TODO(verify): run the Windows x64 Mono and Linux x86_64 Mono / IL2CPP players built on 2026-12-16; Windows IL2CPP player; Unity Editors on Linux / Windows; Linux aarch64, Windows arm64, Intel Mac. -->
-<!-- TODO(verify): WebGL in other browsers / on devices, WebGL model download, WebGL from an installed package (.tgz / Git URL), Unity 6000.4 and 6000.6+; iOS / Android physical-device runs (including a 16 KB-page Android device). -->
+<!-- TODO(verify): Windows IL2CPP player; Unity Editors on Linux / Windows; Linux aarch64, Windows arm64, Intel Mac. -->
+<!-- TODO(verify): WebGL in other browsers / on devices, WebGL model download, Unity 6000.4 and 6000.6+; iOS / Android physical-device runs (including a 16 KB-page Android device). -->
 
 ## Native library
 
@@ -220,23 +220,30 @@ inside the macOS IL2CPP `.app` (6000.3.19f1) had a different sha256 (`1adb940f�
 (`649a7a51…`), probably because the build re-signs it (unconfirmed).
 <!-- TODO(verify): cause of the dylib hash change in the .app. -->
 
-WebGL in other browsers, real devices, Unity-side gzip / brotli builds, model download on WebGL, WebGL from an
-installed package (`.tgz` / Git URL) and the GitHub `webgl.yml` workflow are 🚧. Sizes and timings:
+WebGL built from the installed release `.tgz` (`0.1.0-preview.2`) is ✅ on 6000.0.87f1, 6000.3.19f1 (em3) and
+6000.5.11f1 (em4) ([Package installation](#package-installation)). WebGL in other browsers, real devices,
+Unity-side gzip / brotli builds, model download on WebGL and the GitHub `webgl.yml` workflow are 🚧. Sizes and timings:
 [WEBGL.md](WEBGL.md). IL2CPP steps and pitfalls: [MOBILE.md](MOBILE.md). Corpus timings of some of these players
 (indicative): [BENCHMARKS.md](BENCHMARKS.md#unity-players-indicative).
 
 ## Package installation
 
-All with package tests on real models, macOS arm64, 2026-12-16.
+All with package tests on real models, macOS 26.2, Apple M4 Max, 2026-12-16
+([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md#last-run-v010-preview2-2026-12-16)).
 
-- ✅ **Release tarball** (`com.ayutaz.umecari-0.1.0-preview.1.tgz` from the release, built by
-  [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506), checked against its
-  `SHA256SUMS`) installed into fresh projects on Unity 6000.0.87f1 and 6000.3.19f1: EditMode 4/4, PlayMode 34/34,
-  0 skipped, `NativeBackendTests` 4/4, no `error CS`.
-- ✅ **Git URL** `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` installed from GitHub into a fresh
-  project on Unity 6000.0.87f1: same results (EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4,
-  no `error CS`). Not yet tried from GitHub on other Unity versions. The `upm/v0.1.0-preview.1` content is the
-  package staged by the release run (byte-identical to the release `.tgz`); see [DISTRIBUTION.md](DISTRIBUTION.md).
+- ✅ **Release tarball** `com.ayutaz.umecari-0.1.0-preview.2.tgz` (built by
+  [run 49734193340](https://github.com/ayutaz/uMecari/actions/runs/49734193340), checked against its
+  `SHA256SUMS`) installed into fresh projects on Unity 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1: EditMode 11/11,
+  PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4, no `error CS`.
+- ✅ **WebGL from the installed `.tgz`** (immutable package, IL2CPP, headless Chromium 160): 6000.0.87f1 and
+  6000.3.19f1 linked only the em3 archive, 6000.5.11f1 only em4; the archives' SHA256 match the release zips'
+  `build_info.json`; backend `webgl`, `isRealInference` true.
+- ✅ **Git URL** `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2` installed from GitHub into fresh
+  projects on 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1: same results; lock file `"source": "git"`, hash `7879f2b`
+  (the `upm` commit made by `upm-publish.yml`, content identical to the `.tgz`). Not tried on Windows / Linux
+  Editors.
+- Earlier: `0.1.0-preview.1` (`.tgz` on 6000.0.87f1 / 6000.3.19f1, Git URL on 6000.0.87f1; EditMode 4/4,
+  PlayMode 34/34). See [DISTRIBUTION.md](DISTRIBUTION.md).
 
 ## CI
 
@@ -268,11 +275,11 @@ See [CI_SETUP.md](CI_SETUP.md).
 
 - Mobile players and devices on Unity 6000.0.x (only the Editor, the macOS Mono player and the WebGL player were
   run there); mobile players on 6000.5.
-- Standalone IL2CPP on Windows / Linux (the Linux IL2CPP player is built, not run).
-- Any Windows or Linux player or Editor (Windows Mono and Linux Mono players are built, not run).
+- Standalone IL2CPP on Windows (cannot be built on macOS; the Linux IL2CPP player ran, see above).
+- Any Windows or Linux Unity Editor (the Windows x64 Mono and Linux x86_64 Mono / IL2CPP players ran on
+  GitHub-hosted runners; Linux aarch64 / Windows arm64 players did not).
 - Physical iOS / Android devices; 16 KB-page Android devices.
-- WebGL in browsers other than headless Chrome / Chromium and on real devices; model download on WebGL; WebGL
-  from an installed package (`.tgz` / Git URL).
+- WebGL in browsers other than headless Chrome / Chromium and on real devices; model download on WebGL.
 - Unity 6000.4 and 6000.6+; on 6000.5 only the Editor tests, macOS players and WebGL above.
 - Any Unity workflow on CI (see [CI](#ci)).
 - The `tenji` model.
