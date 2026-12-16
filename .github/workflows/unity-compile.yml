@@ -18,8 +18,28 @@ name: Unity Compile
 on:
   push:
     branches: [main, develop]
+    paths:
+      - "**"
+      # Documentation only: nothing to compile. Files under Packages/ stay included
+      # (the package check needs a .meta for every file there).
+      - "!docs/**"
+      - "!*.md"
+      - "!LICENSE"
+      - "!.github/ISSUE_TEMPLATE/**"
+      - "!.github/pull_request_template.md"
+      - "!.github/dependabot.yml"
+  # Pull requests go to develop (CONTRIBUTING.md). A develop -> main release PR shows the
+  # checks of the develop push run for the same commit, so it is not run twice.
   pull_request:
-    branches: [main, develop]
+    branches: [develop]
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!*.md"
+      - "!LICENSE"
+      - "!.github/ISSUE_TEMPLATE/**"
+      - "!.github/pull_request_template.md"
+      - "!.github/dependabot.yml"
   workflow_dispatch:
 
 permissions:
