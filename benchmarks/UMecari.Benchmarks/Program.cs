@@ -41,6 +41,7 @@ namespace UMecari.Benchmarks
                     Iterations = o.Iterations,
                     WarmupPasses = o.Warmup,
                     Quick = o.Quick,
+                    Tag = o.Tag,
                     Concurrency = o.Concurrency,
                     Corpus = Path.GetFileName(o.Corpus),
                     CorpusSentences = sentences.Count,
@@ -65,7 +66,10 @@ namespace UMecari.Benchmarks
                 RssDeltaKb = Mem.RssKb() - rssBeforeLib,
                 BuildInfo = nb?.BuildInfoJson,
                 AbiVersion = nb?.AbiVersion,
+                LibrarySha256 = File.Exists(libPath) ? Sha256Hex(libPath) : null,
+                RepoPin = ReadRepoPin(repoRoot),
             };
+            ReadBuildInfoFile(libPath, run.Native);
             run.Sizes = Sizes.Collect(o.ModelsDir, o.PackageDir, AllModels);
 
             foreach (string m in o.Models)
@@ -96,6 +100,41 @@ namespace UMecari.Benchmarks
             Console.Error.WriteLine($"wrote {mdPath}");
             Console.WriteLine(jsonPath);
             return 0;
+        }
+
+        private static string Sha256Hex(string path)
+        {
+            using var f = File.OpenRead(path);
+            using var h = System.Security.Cryptography.SHA256.Create();
+            return Convert.ToHexString(h.ComputeHash(f)).ToLowerInvariant();
+        }
+
+        /// <summary>commit= line of native/upstream/PYMECARI (the pin of this checkout).</summary>
+        private static string? ReadRepoPin(string repoRoot)
+        {
+            string p = Path.Combine(repoRoot, "native", "upstream", "PYMECARI");
+            if (!File.Exists(p)) return null;
+            string? line = File.ReadLines(p).FirstOrDefault(l => l.StartsWith("commit=", StringComparison.Ordinal));
+            return line?.Substring("commit=".Length).Trim();
+        }
+
+        /// <summary>pymecari / upstream commits from build_info.json next to the library (scripts/build_native.sh, CI artifacts).</summary>
+        private static void ReadBuildInfoFile(string libPath, NativeInfo info)
+        {
+            string? dir = Path.GetDirectoryName(libPath);
+            string p = dir != null ? Path.Combine(dir, "build_info.json") : "build_info.json";
+            if (!File.Exists(p)) return;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(p));
+                var root = doc.RootElement;
+                if (root.TryGetProperty("pymecari_commit", out var pc)) info.PymecariCommit = pc.GetString();
+                if (root.TryGetProperty("upstream_commit", out var uc)) info.UpstreamCommit = uc.GetString();
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine("cannot read " + p + ": " + e.Message);
+            }
         }
 
         internal static string FindRepoRoot()

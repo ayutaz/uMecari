@@ -14,6 +14,7 @@
 #   --rounds R            repeat every runner R times (interleaved); the report keeps, per
 #                         runner/model/threads, the round with the lowest p50 (default 1)
 #   --umecari-json may be given several times (one per UMecari.Benchmarks run).
+#   --quick               mark the aggregated report as a quick smoke run (not benchmark results)
 #
 # Conditions shared by all runners: same sentences (tests/golden/test_sentences.tsv),
 # model/dictionary load excluded from per-sentence latency, warm-up passes excluded,
@@ -31,7 +32,7 @@ lib="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 models_dir="$(cd "$2" && pwd)"
 out="$3"; shift 3
 iterations=5; warmup=1; models="readings,readings_pitch,prons,prons_pitch"; umecari_json=(); rounds=1
-skip_g2p=0; skip_mcs=0; threads_native=""
+skip_g2p=0; skip_mcs=0; threads_native=""; quick=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --iterations) iterations="$2"; shift 2 ;;
@@ -42,6 +43,7 @@ while [ $# -gt 0 ]; do
     --skip-dotnet-g2p) skip_g2p=1; shift ;;
     --skip-mecari-csharp) skip_mcs=1; shift ;;
     --threads-native) threads_native="$2"; shift 2 ;;
+    --quick) quick=1; shift ;;
     *) die "unknown option $1" ;;
   esac
 done
@@ -112,4 +114,5 @@ done
 
 agg_args=(--runs "$runs" --out-dir "$out")
 for u in ${umecari_json[@]+"${umecari_json[@]}"}; do agg_args+=(--umecari-json "$u"); done
+[ "$quick" = 1 ] && agg_args+=(--quick)
 "$python" "$here/aggregate.py" "${agg_args[@]}"

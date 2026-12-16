@@ -22,6 +22,8 @@ namespace UMecari.Benchmarks
         public int Iterations { get; set; }
         public int WarmupPasses { get; set; }
         public bool Quick { get; set; }
+        /// <summary>Free-form label of the run (--tag), e.g. a round number of run_local_formal.sh.</summary>
+        public string? Tag { get; set; }
         public int[] Concurrency { get; set; } = new int[0];
         public string Corpus { get; set; } = "";
         public int CorpusSentences { get; set; }
@@ -35,7 +37,16 @@ namespace UMecari.Benchmarks
         public double LoadMs { get; set; }
         public long RssDeltaKb { get; set; }
         public uint? AbiVersion { get; set; }
+        /// <summary>mecari_build_info() of the loaded library (includes pymecari_native_version).</summary>
         public string? BuildInfo { get; set; }
+        /// <summary>SHA-256 of the library file that was benchmarked.</summary>
+        public string? LibrarySha256 { get; set; }
+        /// <summary>pymecari commit from build_info.json next to the library (written by scripts/build_native.sh), if present.</summary>
+        public string? PymecariCommit { get; set; }
+        /// <summary>google/mecari commit from build_info.json next to the library, if present.</summary>
+        public string? UpstreamCommit { get; set; }
+        /// <summary>pymecari commit pinned in native/upstream/PYMECARI of the checkout the benchmark ran from.</summary>
+        public string? RepoPin { get; set; }
     }
 
     internal sealed class SizeInfo
