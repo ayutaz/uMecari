@@ -1,12 +1,18 @@
 # Mecari models in uMecari
 
-uMecari is an **unofficial** Unity / .NET SDK for [Google Mecari](https://github.com/google/mecari),
-a Japanese reading / pronunciation / pitch-accent analyzer. uMecari does not ship model files.
-It downloads them from the official upstream release on demand, or it loads files that you
-supply. This page covers which model to pick, where models are cached, offline use, integrity
-checks, errors and known limits.
+uMecari does not ship model files: it downloads the official [Google Mecari](https://github.com/google/mecari)
+models on demand (verified by SHA256), or loads a file or bytes that you supply. This page covers which
+model to pick, where models are cached, offline use, integrity checks, errors and known limits.
 
-All types below live in namespace `UMecari` unless marked `UMecari.Unity`.
+1. [Models](#1-models) — the five models, which one to pick, license
+2. [Download and cache](#2-download-and-cache) — `CreateAsync`, `MecariModelManager`, cache location
+3. [Offline usage](#3-offline-usage) — offline mode, pre-seeding, StreamingAssets, raw bytes
+4. [Integrity](#4-integrity) — verification, retries, resume, cancellation, locking
+5. [Error kinds](#5-error-kinds)
+6. [Limits and known issues](#6-limits-and-known-issues)
+
+All types below live in namespace `UMecari` unless marked `UMecari.Unity`. uMecari is an unofficial
+project; it is not affiliated with or endorsed by Google.
 
 ---
 
@@ -145,16 +151,13 @@ through `MecariModelManager.SetPlatformDefault(...)`. It also calls `MecariRunti
   `manager.GetModelPath(model)`. Another option is to assign a `Default` rooted at
   `Application.temporaryCachePath` (`Library/Caches`). The OS may purge that folder when storage is
   low, and the model is then downloaded again.
-- **WebGL.** `persistentDataPath` is an IDBFS mount. Writes persist only after the in-memory FS is
-  synced to IndexedDB, and browser storage quotas apply. This layer **does not yet support
-  downloading 25 MB models in the browser**, and GitHub release assets are redirected to a host whose
-  CORS headers you do not control. **Recommended:** ship the model in `StreamingAssets`
+- **WebGL.** `persistentDataPath` is an IDBFS mount: writes persist only after the in-memory FS is
+  synced to IndexedDB, and browser storage quotas apply. GitHub release assets are also redirected to a
+  host whose CORS headers you do not control. **Recommended:** ship the model in `StreamingAssets`
   (`Assets/StreamingAssets/uMecari/…`) and load it with `MecariUnityAnalyzer.CreateFromStreamingAssetsAsync`
-  (see [StreamingAssets](#streamingassets-unity)), or serve the bytes from your own CORS-enabled host and
-  use `MecariAnalyzer.CreateFromBytes` (§3). ✅ The StreamingAssets path ran with the real `prons_pitch`
-  model in Unity 6000.3.19f1 and 6000.0.87f1 WebGL players in headless Chrome 159 on macOS (local server,
-  2026-12-15). 🚧 Downloading a model on WebGL (`CreateAsync` / `MecariModelManager`) has not been
-  verified. See [WEBGL.md](WEBGL.md).
+  (see [StreamingAssets](#streamingassets-unity), ✅ verified in the browser), or serve the bytes from your
+  own CORS-enabled host and use `MecariAnalyzer.CreateFromBytes` (§3). 🚧 Downloading a model on WebGL
+  (`CreateAsync` / `MecariModelManager`) has not been verified. See [WEBGL.md](WEBGL.md).
 
 ### `Default`, `SetPlatformDefault` and custom managers
 
@@ -419,10 +422,9 @@ catch (MecariDownloadException ex) when (ex.HttpStatusCode == 404)
   (§2). Android / WebGL StreamingAssets reads also run on the main thread.
 - **No network or file I/O at type initialisation or construction.** Nothing is fetched until you
   call `EnsureModelAsync` / `DownloadAsync` / `CreateAsync`.
-- **Unity WebGL.** In-browser download of the models is not supported by this layer yet, because of
-  CORS on GitHub release assets, IDBFS sync and storage quotas (🚧 not verified on WebGL). Ship the
-  model in StreamingAssets (`CreateFromStreamingAssetsAsync`, ✅ verified in headless Chrome on Unity
-  6000.0.87f1 / 6000.3.19f1) or ship the bytes and use `CreateFromBytes` ([WEBGL.md](WEBGL.md)).
+- **Unity WebGL.** 🚧 In-browser model download is not verified (CORS on GitHub release assets, IDBFS
+  sync, storage quotas). Ship the model in StreamingAssets (`CreateFromStreamingAssetsAsync`, ✅) or ship
+  the bytes and use `CreateFromBytes` ([WEBGL.md](WEBGL.md), [STATUS.md](STATUS.md)).
 - **HTTP range resume** is implemented only in `HttpClientModelDownloader`. Other downloaders, including
   `UnityWebRequestModelDownloader`, restart an interrupted download from zero. Time while a Unity
   app is suspended does not count toward the stall timeout (§4), so backgrounding alone does not

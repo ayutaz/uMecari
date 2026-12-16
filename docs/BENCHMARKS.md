@@ -1,19 +1,45 @@
 # Benchmarks
 
-Performance of uMecari on real Mecari inference (the official Mecari C++ core behind the C ABI v1,
-the four official models), measured with the tools in [`benchmarks/`](../benchmarks/README.md).
+How fast uMecari is with real Mecari inference (the official Mecari C++ core behind the C ABI v1,
+the four official models). The only full benchmark so far is from one macOS arm64 laptop under .NET;
+Unity players have single-call smoke timings only.
 
-> These are numbers from **one developer laptop** (macOS arm64). They are the **only** benchmark
-> numbers that exist: there are no Linux, Windows, Android, iOS or WebGL numbers and no CI results
-> yet. They are not a guarantee for any other device, and GitHub-hosted CI runners (shared VMs) are
-> noisy: use CI numbers for trends and regressions only. Unity's Mono / IL2CPP runtimes were **not**
-> measured (see [Caveats](#caveats)).
+Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
+
+| Environment | What exists | Status |
+|---|---|---|
+| macOS arm64, .NET (CoreCLR) | full benchmark with the tools in [`benchmarks/`](../benchmarks/README.md) | ✅ pin `e574794` (2026-12-15); 🚧 not re-run on `b481dc9` |
+| Unity players (Mono, IL2CPP, WebGL) on macOS, iOS Simulator, Android emulator, headless Chrome | one `Analyze` call per smoke run | 🚧 no benchmark |
+| Linux / Windows (`benchmark.yml` on CI) | – | 🚧 no successful CI run yet |
+| Android / iOS devices, real browsers | – | 🚧 not measured |
+
+## Results by environment
+
+`prons_pitch` model, one short sentence (`今日はいい天気ですね。`) unless stated. Smoke timings are one call
+each as reported by the smoke runner, in simulators, emulators or headless Chrome — **not benchmarks
+and not device numbers**. Host for every local row: macOS 26.2, Apple M4 Max.
+
+| Environment | Runtime | Pin | Create analyzer | Analyze | Source |
+|---|---|---|---:|---:|---|
+| macOS arm64 | .NET 10 CoreCLR, `MecariAnalyzer` | `e574794` | 547 ms | p50 455 µs over the corpus; 8,702 sentences/s with 8 threads | this page |
+| macOS arm64 player | Unity 6000.3.19f1 / 6000.0.87f1, Mono | `b481dc9` | – | 4.66 ms / 5.1 ms (single call) | smoke |
+| macOS x86_64 player (Rosetta) | Unity 6000.3.19f1 / 6000.0.87f1, Mono | `b481dc9` | – | 34.8 ms / 42.0 ms (single call) | smoke |
+| iOS Simulator (iPhone 17 Pro, iOS 26.0) | Unity 6000.3.19f1, IL2CPP | `b481dc9` | – | 34.4 ms (single call) | smoke |
+| Android emulator (arm64, API 36) | Unity 6000.3.19f1, IL2CPP | `b481dc9` | – | 39.2 ms (single call) | smoke |
+| WebGL, headless Chrome 159 (SwiftShader, local server) | Unity 6000.3.19f1 / 6000.0.87f1, IL2CPP | `b481dc9` | – | 10.5 ms / 11.2 ms (single call) | smoke, [WEBGL.md](WEBGL.md) §6 |
+| WebGL, headless Chrome 159 | Unity 6000.3.19f1 | `09bec65` | ≈1.0 s (`CreateFromBytes`) | ≈10 ms | smoke, [WEBGL.md](WEBGL.md) §6 |
+| iOS Simulator, C `capi_smoke` | C ABI | `b481dc9` | 5039.5 ms | 11.24 ms | GitHub-hosted runner, [MOBILE.md](MOBILE.md) |
+| iOS Simulator / Android emulator, C `capi_smoke` | C ABI | previous pin | 827 ms / 713–1075 ms | 0.26 ms / 0.39–1.45 ms (warm) | local, [MOBILE.md](MOBILE.md) |
+
+The rest of this page is the macOS arm64 .NET benchmark.
+
+## macOS arm64 (.NET)
 
 Raw reports of this run:
 [`benchmarks/results/macos-arm64-20261215.md`](../benchmarks/results/macos-arm64-20261215.md) (C# API, all metrics) and
 [`benchmarks/results/compare-macos-arm64-20261215.md`](../benchmarks/results/compare-macos-arm64-20261215.md) (runners side by side), with JSON next to them.
 
-## Machine and setup
+### Machine and setup
 
 | | |
 |---|---|
@@ -27,7 +53,7 @@ Raw reports of this run:
 | Corpus | `tests/golden/test_sentences.tsv` as of that run (it has 391 sentences since pin `b481dc9`): 359 sentences in 22 categories, 25,411 UTF-8 bytes (incl. 2 empty strings and 4 long texts of 1.1–6.5 KB) |
 | Protocol | 1 warm-up pass over the corpus (excluded), then 5 measured passes (1,795 calls) per runner and model, single thread unless stated. Model load measured separately and excluded from latency. |
 
-### Measurement conditions (important)
+#### Measurement conditions (important)
 
 The machine was shared with several heavy builds (Bazel, Android NDK, Emscripten). During the
 first runs the 1-minute load average was 50–185 on 16 cores, and the p50 latencies came out up to
@@ -39,7 +65,7 @@ efficiency cores or competed for caches. So:
 - the comparison table keeps, for each runner/model, the **best of 3 rounds** (uMecari: best of 2
   full runs) by p50. Rounds were run one after another, never in parallel.
 
-## Headline numbers
+### Headline numbers
 
 Single-sentence latency is the wall-clock p50 over the corpus, in µs (lower is better). All Mecari
 rows run the same native engine. The only difference is the layer on top of it.
@@ -75,11 +101,11 @@ What the numbers say:
   (native C 8 threads: 20.6k sentences/s for readings). This confirms the ABI's thread-safety
   contract and shows no lock contention in the wrapper.
 
-## Details (uMecari C# API)
+### Details (uMecari C# API)
 
 From [`macos-arm64-20261215.md`](../benchmarks/results/macos-arm64-20261215.md) (run r4, load average 2.6–3.8).
 
-### Latency distribution (µs, one thread, warm)
+#### Latency distribution (µs, one thread, warm)
 
 | Model | p50 | p95 | p99 | mean | CPU p50 | single-thread sent/s |
 |---|---:|---:|---:|---:|---:|---:|
@@ -94,7 +120,7 @@ p99 and the mean come almost entirely from the four `long-*` texts (readings: p5
 grows with input length, so a game that analyzes long texts should use `AnalyzeAsync` /
 `AnalyzeBatchAsync` off the main thread.
 
-### First call, allocations, GC
+#### First call, allocations, GC
 
 | Model | First `Analyze` after init (ms) | Managed bytes / `Analyze` | bytes / input char | GCs in 1,795 calls (gen0/1/2) | raw `AnalyzeJson` bytes/call |
 |---|---:|---:|---:|---:|---:|
@@ -106,7 +132,7 @@ grows with input length, so a game that analyzes long texts should use `AnalyzeA
 About a third of the allocations is the JSON string returned by the ABI. The rest is the result
 object graph (15.6 tokens per sentence on average). There were no gen2 collections.
 
-### Throughput scaling (sentences/s, best of 3; speedup vs 1 worker)
+#### Throughput scaling (sentences/s, best of 3; speedup vs 1 worker)
 
 | Model | API | 1 | 2 | 4 | 8 |
 |---|---|---:|---:|---:|---:|
@@ -124,7 +150,7 @@ single-thread latency loop because they have no per-call timing and their caches
 Scaling stays below 8× because the long texts are unevenly spread across workers and the 4
 efficiency cores are slower.
 
-### Memory
+#### Memory
 
 | Model | RSS before init | + `CreateFromBytes` | after one corpus pass | after `Dispose` |
 |---|---:|---:|---:|---:|
@@ -140,22 +166,23 @@ corpus adds another 15–18 MiB of working memory. RSS does not drop after `Disp
 freed pages to the OS immediately. This is not a leak: creating the next model in the same process
 reuses those pages, as the in-process deltas show. 42.7 MiB is the .NET runtime itself.
 
-### Sizes
+#### Sizes
 
 | Item | Size |
 |---|---:|
-| `libmecari_capi.dylib` (macOS arm64) | 5.0 MiB |
-| `Runtime/Plugins/macOS/libmecari_capi.dylib` (universal arm64 + x86_64) | 10.1 MiB |
+| `libmecari_capi.dylib` (macOS arm64, pin `e574794`) | 5.0 MiB |
+| `Runtime/Plugins/macOS/libmecari_capi.dylib` (universal arm64 + x86_64; 10,600,232 B in the `v0.1.0-preview.1` release, pin `b481dc9`) | 10.1 MiB |
 | `mecari_readings.bin.xz` / `mecari_prons.bin.xz` | 14.3 MiB each (16.5 MiB decompressed) |
 | `mecari_readings_pitch.bin.xz` / `mecari_prons_pitch.bin.xz` | 24.7 MiB each (28.1 / 28.0 MiB decompressed) |
 | UPM package `.tgz`, no native plugins | 148 KB |
 | UPM package `.tgz`, macOS universal plugin only | 4.45 MB |
-| UPM package `.tgz`, macOS universal + Android + iOS (device + simulator) plugins (local release dry run, 178 files) | 19.06 MB |
-| One Android smoke-test APK (Unity 6000.3.19f1, IL2CPP, arm64-v8a only; includes the Unity runtime, not the model) | 19,095,589 B (18.2 MiB) |
+| UPM package `.tgz`, macOS universal + Android + iOS (device + simulator) plugins (local release dry run before the release, 178 files) | 19.06 MB |
+| UPM package `.tgz` of the `v0.1.0-preview.1` release (desktop + Android + iOS plugins, pin `b481dc9`) | 24,234,384 B |
+| One Android smoke-test APK (Unity 6000.3.19f1, IL2CPP, arm64-v8a only; includes the Unity runtime, not the model) | 19,069,693 B on `b481dc9` (19,095,589 B on `e574794`) |
 
 Models are not in the package. They are downloaded on demand and cached.
 
-## Comparison with other stacks
+### Comparison with other stacks
 
 Full table: [`compare-macos-arm64-20261215.md`](../benchmarks/results/compare-macos-arm64-20261215.md).
 
@@ -191,21 +218,9 @@ Notes on the external runners:
 - **Corpus.** The corpus is a functional test set, not a natural-text sample. It is heavy on edge
   cases (numbers, dates, emoji, Unicode). Its p50 represents short UI and dialogue strings well. Long
   texts are only 4 samples.
-- **Only macOS arm64 was measured here.** No Linux, Windows, Android, iOS or WebGL numbers exist
+- **Only macOS arm64 was benchmarked.** No Linux, Windows, Android, iOS or WebGL benchmark exists
   yet: `benchmark.yml` has not produced a successful CI run, and device runs have not been done. The
-  timings in [MOBILE.md](MOBILE.md) and [WEBGL.md](WEBGL.md) come from smoke tests in a simulator,
-  an emulator, node or a single page load in headless Chrome, not from this benchmark, and are not
-  device numbers. For example, a Unity WebGL player in headless Chrome 159 (SwiftShader, local server,
-  macOS 26.2, Apple M4 Max) created the `prons_pitch` analyzer from bytes in about 1.0 s and analyzed
-  one sentence in about 10 ms (Unity 6000.3.19f1; 11.7 / 10.7 ms in two runs with Unity 6000.0.87f1;
-  pin `09bec65`).
-  These are single-run page measurements, not benchmarks.
-- **Player smoke timings on `b481dc9`** (2026-12-16, macOS 26.2, Apple M4 Max host; one `Analyze` call
-  of `今日はいい天気ですね。` with `prons_pitch` as reported by the smoke runner, a single call each, **not
-  a benchmark** and not device numbers): macOS Mono player 4.66 ms arm64 / 34.8 ms x86_64 under
-  Rosetta (Unity 6000.3.19f1) and 5.1 ms / 42.0 ms (6000.0.87f1); IL2CPP iOS Simulator 34.4 ms and
-  Android arm64 emulator 39.2 ms (6000.3.19f1); WebGL in headless Chrome 159 10.5 ms (6000.3.19f1) and
-  11.2 ms (6000.0.87f1). See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+  Unity player timings in [Results by environment](#results-by-environment) are single smoke-test calls.
 - **Library version.** The run used the library built from an earlier pin (`e574794`). It was not
   repeated with libraries built from the later pins (`09bec65`, then the current `b481dc9`) or with
   the 391-sentence corpus.

@@ -1,58 +1,37 @@
 # Release checklist (manual checks)
 
-CI covers what it can without a Unity license (.NET tests against the real native library, native
-smoke tests, the package layout of the release tarball; see [CI_SETUP.md](CI_SETUP.md)). Everything
-that needs a Unity Editor, a player or a device is checked by hand on a maintainer machine with this
-list before a draft release is published:
+What a maintainer checks by hand before publishing a release. CI covers what it can without a
+Unity license (.NET tests against the real native library, native smoke tests, the package layout of
+the release tarball — [CI_SETUP.md](CI_SETUP.md)); everything that needs a Unity Editor, a player or
+a device is checked here, on a maintainer machine, with the draft release's artifacts.
 
-- **Always:** players (§3–§6). Hosted CI does not run Android / iOS / macOS players, and the WebGL
+**What to run**
+
+- **Always:** the players (§3–§6). Hosted CI does not run Android / iOS / macOS players, and the WebGL
   workflow needs the Unity license secrets.
-- **Also when the draft release says "Unity install test NOT run (no license)":** Editor tests
-  (§2) and the tarball install test (§7).
+- **Also when the draft says "Unity install test NOT run (no license)":** the Editor tests (§2) and
+  the tarball install test (§7).
 
-Record the results (OS, CPU, Unity version, backend, pass/fail) in the draft release body. Never
-mark a check as passed that was not run; write "not run" instead.
+**Order before publishing**
 
-**Before publishing, put the `upm` branch in place** if the release should be installable from a Git
-URL: once the release is published, `release.yml` refuses to modify it, so its `upm-branch` job can no
-longer run for that version; and a manual run with `publish_upm_branch=true` rebuilds and replaces the
-draft's assets, so the artifacts checked here would no longer be the ones shipped. To ship the checked
-artifacts unchanged, push the `upm` branch by hand from the tag run's `upm-package` artifact (see
-[CI_SETUP.md](CI_SETUP.md#running-workflows-with-gh) / [DISTRIBUTION.md](DISTRIBUTION.md)),
-then run the Git URL form of §7 against GitHub, then publish.
+1. Tag → `release.yml` creates the draft ([DISTRIBUTION.md](DISTRIBUTION.md#release-flow)).
+2. Run the checks below with the draft's artifacts and record the results (OS, CPU, Unity version,
+   backend, pass / fail) in the draft body. Never mark a check as passed that was not run; write
+   "not run" instead.
+3. **Put the `upm` branch in place** if the release should be installable from a Git URL. Once the
+   release is published, `release.yml` refuses to modify it, so its `upm-branch` job can no longer run
+   for that version; and a manual run with `publish_upm_branch=true` rebuilds and replaces the draft's
+   assets, so the artifacts checked here would no longer be the ones shipped. To ship the checked
+   artifacts unchanged, push the `upm` branch by hand from the tag run's `upm-package` artifact
+   ([CI_SETUP.md](CI_SETUP.md#running-workflows-with-gh)).
+4. Run the Git URL form of §7 against GitHub.
+5. Publish the draft (`gh release edit vX.Y.Z --draft=false`, plus `--prerelease` for `-preview`).
 
-## Last run (2026-12-15 / 2026-12-16)
-
-macOS 26.2, Apple M4 Max; model `mecari_prons_pitch` (and `readings` for the Editor tests). Every check
-ran on the current pin `b481dc9`: §2 (2026-12-15) with the locally built macos-arm64 library; §3–§7
-(2026-12-16) with the libraries of the `v0.1.0-preview.1` release, then still a draft (release run
-[49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506), every artifact checked against
-its `SHA256SUMS`, `mecari_build_info` → `0.1.dev1+gb481dc9`), except §6, which used the locally built
-3.1.38 archive from the same pin (19,217,190 B; both editors bundle Emscripten 3.1.39-git). The release
-run's own install test was skipped (no Unity license secret), so §7 was run here. After these checks
-the `upm` branch was pushed from the run's `upm-package` artifact (identical to the `.tgz`), the Git URL
-install was tested, and the release was published as a prerelease on 2026-12-16.
-Every player printed `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
-今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL); every build had 0 `error CS`. The analysis times
-below are a single smoke-test call, not benchmarks.
-
-| Check | Unity | Result |
-|---|---|---|
-| §2 Editor tests, real models, library from `b481dc9` | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
-| §2 Editor tests, real models, library from `b481dc9` | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
-| §3 macOS standalone player (Mono), universal dylib | 6000.0.87f1 | ✅ arm64 (5.1 ms) and x86_64 under Rosetta (42.0 ms): backend `native`, `isRealInference` true |
-| §3 macOS standalone player (Mono), universal dylib | 6000.3.19f1 | ✅ arm64 (4.66 ms) and x86_64 under Rosetta (34.8 ms): backend `native`, `isRealInference` true |
-| §4 iOS IL2CPP player, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1), release `ios-simulator-arm64` `libmecari_capi.a` (19,527,728 B) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true (34.4 ms) |
-| §5 Android IL2CPP player, arm64-v8a, emulator API 36 (4 KB pages), release `libmecari_capi.so` (3,974,112 B) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true (39.2 ms) |
-| §6 WebGL player (IL2CPP), headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.0.87f1 | ✅ backend `webgl`, `isRealInference` true (11.2 ms); build output 49,933,363 B |
-| §6 WebGL player (IL2CPP), headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.3.19f1 | ✅ backend `webgl`, `isRealInference` true (10.5 ms); build output 53,009,244 B |
-| §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
-| §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
-| §7 Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` from GitHub into a fresh project, real models | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS`; lock file `"source": "git"`, installed dylib identical (SHA256) to the tested one |
-
-Not covered by that run: physical devices, a 16 KB-page Android image, Windows / Linux players,
-macOS IL2CPP, IL2CPP / devices on 6000.0, browsers other than headless Chrome, the Git URL install on
-6000.3; the `file:` and `git+file://` install forms were last tried before `b481dc9`.
+**Contents:** [Pass criteria](#pass-criteria-every-check) · [1. Preparation](#1-preparation) ·
+[2. Editor tests](#2-editor-tests-with-the-real-models) · [3. macOS player](#3-macos-standalone-player-mono) ·
+[4. iOS Simulator](#4-ios-il2cpp-player-in-the-ios-simulator) · [5. Android emulator](#5-android-il2cpp-player-on-an-arm64-emulator) ·
+[6. WebGL](#6-webgl-player-in-headless-chrome) · [7. Install the release](#7-install-the-release-tarball-into-a-fresh-project) ·
+[Last run](#last-run-v010-preview1-2026-12-15--2026-12-16)
 
 ## Pass criteria (every check)
 
@@ -68,6 +47,10 @@ macOS IL2CPP, IL2CPP / devices on 6000.0, browsers other than headless Chrome, t
 Paths below are relative to a checkout of the release commit. Use a separate checkout (for example
 `git worktree add ../umecari-release vX.Y.Z`) because opening the project with another Unity
 version rewrites `ProjectSettings/ProjectVersion.txt` and `Packages/packages-lock.json`.
+
+Run one Unity Editor at a time: two editors (different versions) started at the same moment failed
+the licensing-client handshake on the maintainer Mac. Start the next one after the first has
+initialized its license, or run the versions one after the other.
 
 ```bash
 # Unity editors: the LTS line of the release (6000.0.87f1) and the latest 6000.x you support,
@@ -271,3 +254,36 @@ Git URL form (once the `upm` branch and `upm/vX.Y.Z` tag are on GitHub): the sam
 `cp`, with `"com.ayutaz.umecari": "https://github.com/ayutaz/uMecari.git#upm/vX.Y.Z"` (no `?path=`;
 the package is at the root of the `upm` branch). Check that `Packages/packages-lock.json` records
 `"source": "git"` for the package.
+
+## Last run (`v0.1.0-preview.1`, 2026-12-15 / 2026-12-16)
+
+macOS 26.2, Apple M4 Max; model `mecari_prons_pitch` (and `readings` for the Editor tests). Every check
+ran on the current pin `b481dc9`: §2 (2026-12-15) with the locally built macos-arm64 library; §3–§7
+(2026-12-16) with the libraries of the `v0.1.0-preview.1` release, then still a draft (release run
+[49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506), every artifact checked against
+its `SHA256SUMS`, `mecari_build_info` → `0.1.dev1+gb481dc9`), except §6, which used the locally built
+3.1.38 archive from the same pin (19,217,190 B; both editors bundle Emscripten 3.1.39-git). The release
+run's own install test was skipped (no Unity license secret), so §7 was run here. After these checks
+the `upm` branch was pushed from the run's `upm-package` artifact (identical to the `.tgz`), the Git URL
+install was tested, and the release was published as a prerelease on 2026-12-16.
+Every player printed `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
+今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL); every build had 0 `error CS`. The analysis times
+below are a single smoke-test call, not benchmarks.
+
+| Check | Unity | Result |
+|---|---|---|
+| §2 Editor tests, real models, library from `b481dc9` | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §2 Editor tests, real models, library from `b481dc9` | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §3 macOS standalone player (Mono), universal dylib | 6000.0.87f1 | ✅ arm64 (5.1 ms) and x86_64 under Rosetta (42.0 ms): backend `native`, `isRealInference` true |
+| §3 macOS standalone player (Mono), universal dylib | 6000.3.19f1 | ✅ arm64 (4.66 ms) and x86_64 under Rosetta (34.8 ms): backend `native`, `isRealInference` true |
+| §4 iOS IL2CPP player, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1), release `ios-simulator-arm64` `libmecari_capi.a` (19,527,728 B) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true (34.4 ms) |
+| §5 Android IL2CPP player, arm64-v8a, emulator API 36 (4 KB pages), release `libmecari_capi.so` (3,974,112 B) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true (39.2 ms) |
+| §6 WebGL player (IL2CPP), headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.0.87f1 | ✅ backend `webgl`, `isRealInference` true (11.2 ms); build output 49,933,363 B |
+| §6 WebGL player (IL2CPP), headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.3.19f1 | ✅ backend `webgl`, `isRealInference` true (10.5 ms); build output 53,009,244 B |
+| §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §7 Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` from GitHub into a fresh project, real models | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS`; lock file `"source": "git"`, installed dylib identical (SHA256) to the tested one |
+
+Not covered by that run: physical devices, a 16 KB-page Android image, Windows / Linux players,
+macOS IL2CPP, IL2CPP / devices on 6000.0, browsers other than headless Chrome, the Git URL install on
+6000.3; the `file:` and `git+file://` install forms were last tried before `b481dc9`.

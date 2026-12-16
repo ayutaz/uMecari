@@ -1,14 +1,29 @@
 # Phonemes and prosody (`UMecari.Phonemes`)
 
 `UMecari.Phonemes` turns Mecari results into OpenJTalk-like phonemes and into the prosody-annotated symbol
-sequences used by [piper-plus](https://github.com/ayutaz/piper-plus) (`^`, `$`/`?`, `_`, `#`, `[`, `]`).
+sequences used by [piper-plus](https://github.com/ayutaz/piper-plus) (`^`, `$`/`?`, `_`, `#`, `[`, `]`), the
+front end of a Japanese TTS.
 
-**It is a C# port of pymecari `src/pymecari/phonemes.py`** (https://github.com/ayutaz/pymecari, develop
-`b481dc94e5ef91835de8b8875db15a5dc9c5ccbb`, the commit pinned in `native/upstream/PYMECARI`; spec in pymecari
-`docs/PIPER_PLUS.md`). The same input gives the same output; the only difference left is how a mora of a phrase
-with unknown accent is represented (see [Differences from pymecari](#differences-from-pymecari)). pymecari's
-`tests/unit/test_phonemes.py` is ported to `tests/dotnet/UMecari.Core.Tests/Phonemes/PymecariPhonemesTests.cs`
-(verbatim; `None` read through that mapping).
+```csharp
+using UMecari;
+using UMecari.Phonemes;
+
+using var analyzer = await MecariAnalyzer.CreateAsync(MecariModel.PronsPitch);
+var result = analyzer.Analyze("東京へ行きます");
+var symbols = MecariPhonemizer.ToProsodySymbols(result);
+// ^ t o [ o ky o o e i [ k i m a ] s u $
+```
+
+**It is a C# port of pymecari `src/pymecari/phonemes.py`** at the commit pinned in
+`native/upstream/PYMECARI` (`b481dc9`; spec in pymecari `docs/PIPER_PLUS.md`). The same input gives the same
+output; the only difference left is how a mora of a phrase with unknown accent is represented (see
+[Differences from pymecari](#differences-from-pymecari)).
+
+Contents: [API](#api) · [Which model](#which-model) · [Kana → phonemes](#kana--phonemes) ·
+[Accent phrases](#from-a-result-to-accent-phrases) · [A1 / A2 / A3](#a1--a2--a3) ·
+[Prosody symbols](#prosody-symbols) · [Devoicing](#devoicing-heuristic-off-by-default) ·
+[uPiper / piper-plus](#upiper--piper-plus-specifics) · [Differences from pymecari](#differences-from-pymecari) ·
+[Known gaps](#known-gaps)
 
 > uMecari does **not** claim compatibility with OpenJTalk full-context labels. Only the phoneme inventory,
 > the kana table, the definitions of A1/A2/A3 and piper-plus' symbol rules are shared. Word segmentation,
@@ -193,10 +208,16 @@ phonemes and A1/A2/A3, then `ApplyNVariants` and PUA like uPiper's `DotNetG2PPho
 
 ## Differences from pymecari
 
-uMecari gives the same results as pymecari `phonemes.py` / `_convert.py` at `b481dc9`. This is checked field by
-field by `tests/dotnet/UMecari.Core.Tests/Parity` on 1584 pymecari-generated cases (pymecari's 4 unit-test
-results, the 391 golden sentences × 4 models, and 16 accent-information edge cases analyzed with the real
-`prons_pitch` / `readings_pitch` models, 314 of whose moras have unknown accent); see
+uMecari gives the same results as pymecari `phonemes.py` / `_convert.py` at `b481dc9`.
+`tests/dotnet/UMecari.Core.Tests/Parity` checks this field by field on 1584 pymecari-generated cases:
+
+- pymecari's 4 unit-test results;
+- the 391 golden sentences × 4 models;
+- 16 accent-information edge cases analyzed with the real `prons_pitch` / `readings_pitch` models (314 of
+  their moras have unknown accent).
+
+pymecari's `tests/unit/test_phonemes.py` is also ported verbatim to
+`tests/dotnet/UMecari.Core.Tests/Phonemes/PymecariPhonemesTests.cs`. Data and regeneration:
 `tests/dotnet/UMecari.Core.Tests/Parity/Data/README.md`.
 
 The only difference left is the **representation** of a mora whose phrase has unknown accent. The values are the
@@ -214,12 +235,11 @@ That is, `accent_type = HasAccentInfo ? AccentType : None` and `high = HasAccent
 phrases need no mapping: `MecariAccentPhrase.AccentType == null` is pymecari `AccentPhrase.accent_type is None`
 (`MecariAccentPhrase.GetPitchPattern()` is empty then; pymecari has no per-phrase pitch pattern).
 
-Until pymecari `b481dc9` (uMecari's previous pins `e5747941` / `09bec65`), pymecari treated phrases without accent
-information as heiban (or used a nucleus found after the unknown part), had no `ヵ` / `ヷ`-`ヺ` in the default table
-and dropped the marks of a mora without phonemes. uMecari proposed the current behaviour
-(`docs/design/UPSTREAM_PROPOSALS.md`) and pymecari adopted it, so these are no longer differences. uMecari's own
-tests of these cases: `tests/dotnet/UMecari.Core.Tests/Phonemes/ReviewAccentEdgeCaseTests.cs`,
-`tests/dotnet/UMecari.Core.Tests/Json/ReviewAccentPhraseTests.cs`.
+History: before `b481dc9`, pymecari treated phrases without accent information as heiban, lacked `ヵ` /
+`ヷ`-`ヺ` and dropped the marks of a mora without phonemes. pymecari adopted uMecari's proposals
+([UPSTREAM_PROPOSALS.md](design/UPSTREAM_PROPOSALS.md)), so these are no longer differences. uMecari's own
+tests of these cases: `Phonemes/ReviewAccentEdgeCaseTests.cs` and `Json/ReviewAccentPhraseTests.cs` under
+`tests/dotnet/UMecari.Core.Tests/`.
 
 `MecariJsonParser` also falls back to the model info (`MecariModelInfo.HasPitchAccent`, from
 `mecari_engine_info_json`) when the analysis JSON has no `has_pitch_accent` field, as pymecari's `_convert.py`
