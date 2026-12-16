@@ -1,0 +1,450 @@
+# Run locally built Unity players (Windows x64, Linux x86_64; Mono or IL2CPP) headless on
+# GitHub-hosted runners. NO Unity license is needed: a built player does not activate a license,
+# only the Editor does. The players are built by a maintainer (e.g. on a Mac with
+# UMecari.Editor.CI.BuildScript.Build, docs/RELEASE_CHECKLIST.md) and attached to a temporary
+# DRAFT release whose tag starts with `player-check-` (drafts are visible only to people with
+# write access; no git tag exists until a release is published, and these drafts are never
+# published). scripts/ci/stage_player.sh zips a player as
+#   umecari-player-<linux-x86_64|windows-x64>-<mono|il2cpp>-<unity>.zip
+# writes SHA256SUMS and prints the gh commands (create draft, upload, run this workflow, delete
+# the draft). See docs/PLAYER_CHECKS.md.
+#
+# Jobs: Plan (validate inputs, list the draft, one matrix entry per player zip) -> Fetch (per
+# zip: download it and SHA256SUMS from the draft; the zip must be listed there when the file
+# exists; the only job besides Plan with contents: write, because the API shows drafts only to
+# write tokens) -> Run (per zip, on windows-2022 / ubuntu-24.04, read-only token) -> Report.
+# What each run does: take the zip from the Fetch job, get the model from google/mecari (pinned release + SHA-256, same cache key as the
+# other workflows), extract the player (no model file may be inside), read the native library
+# bundled in the player, run `<player> -batchmode -nographics -umecariSmoke -umecariModel <model>
+# -umecariOut <json>` (MecariSmokeRunner, default sentence 今日はいい天気ですね。) and check the
+# report with scripts/ci/player_run.py: ok, isRealInference, backend `native`, Unity version /
+# platform / scripting backend equal to the asset name, and for prons_pitch the exact
+# pronunciation and accent phrases. With bench=true the same run also passes
+# `-umecariBench <tests/golden/test_sentences.tsv> -umecariBenchIterations <N>
+# -umecariBenchWarmup 1 -umecariBenchOut <bench.json>`; those numbers come from shared CI VMs and
+# are noisy (not formal benchmark results).
+#
+# Native library / pin: the player contains whatever was in
+# Packages/com.ayutaz.umecari/Runtime/Plugins when it was built (scripts/install_native.sh; not
+# committed on main/develop). This workflow reads that library's SHA-256 and
+# `mecari_build_info()` (scripts/compat/mecari_ctypes.py) and shows it in the summary next to the
+# result, together with any build info the smoke report carries, so a result always says which
+# pymecari pin it was measured with.
+#
+# Results: the "Report" job fails unless every planned player ran and passed, so a skipped or
+# missing run never shows as success. Delete the draft release after the check.
+name: Player Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Tag name of the temporary DRAFT release holding the players (player-check-...)
+        type: string
+        required: true
+      assets:
+        description: Comma-separated player zip names; empty = every umecari-player-*.zip in the draft
+        type: string
+        default: ""
+      model:
+        description: Model to analyze with (downloaded from google/mecari, SHA-256 checked)
+        type: choice
+        options: [prons_pitch, prons, readings_pitch, readings]
+        default: prons_pitch
+      bench:
+        description: Also run the player benchmark (CI numbers are noisy)
+        type: boolean
+        default: false
+      bench_iterations:
+        description: Benchmark iterations over the corpus (1-99)
+        type: string
+        default: "5"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag }}
+  MODEL: ${{ inputs.model }}
+  BENCH: ${{ inputs.bench }}
+  BENCH_ITERATIONS: ${{ inputs.bench_iterations }}
+  MODEL_RELEASE: models-20261212
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      # Draft releases are only visible with write access.
+      contents: write
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_sums: ${{ steps.plan.outputs.has_sums }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate inputs
+        env:
+          ASSETS: ${{ inputs.assets }}
+        run: |
+          set -euo pipefail
+          bad=0
+          [[ "$RELEASE_TAG" =~ ^player-check-[A-Za-z0-9._-]{1,80}$ ]] || { echo "::error::release_tag must match ^player-check-[A-Za-z0-9._-]{1,80}\$"; bad=1; }
+          { [[ "$ASSETS" =~ ^[A-Za-z0-9._,\ -]*$ ]] && [ "${#ASSETS}" -le 2000 ]; } || { echo "::error::assets may only contain [A-Za-z0-9._-], commas and spaces (at most 2000 characters)"; bad=1; }
+          [[ "$MODEL" =~ ^(readings|readings_pitch|prons|prons_pitch)$ ]] || { echo "::error::model must be readings, readings_pitch, prons or prons_pitch"; bad=1; }
+          [[ "$BENCH" =~ ^(true|false)$ ]] || { echo "::error::bench must be true or false"; bad=1; }
+          [[ "$BENCH_ITERATIONS" =~ ^[1-9][0-9]?$ ]] || { echo "::error::bench_iterations must be 1-99"; bad=1; }
+          exit "$bad"
+
+      - name: List the draft release and plan the runs
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ASSETS: ${{ inputs.assets }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" --repo "$REPO" --json isDraft,assets > "$RUNNER_TEMP/release.json"; then
+            echo "::error::release '$RELEASE_TAG' not found (draft releases need contents: write; check the tag name)"
+            exit 1
+          fi
+          if [ "$(jq -r .isDraft "$RUNNER_TEMP/release.json")" != true ]; then
+            echo "::error::release '$RELEASE_TAG' is not a draft; player checks only use temporary draft releases"
+            exit 1
+          fi
+          jq -r '.assets[].name' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/names.txt"
+          echo "assets in the draft:"; cat "$RUNNER_TEMP/names.txt"
+          matrix="$(python3 -I -X utf8 scripts/ci/player_run.py plan --names-file "$RUNNER_TEMP/names.txt" --assets "$ASSETS")"
+          if grep -qx SHA256SUMS "$RUNNER_TEMP/names.txt"; then has_sums=true; else has_sums=false; fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "has_sums=$has_sums" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Player run plan"
+            echo
+            echo "Draft release \`$RELEASE_TAG\`, model \`$MODEL\`, bench \`$BENCH\` (iterations $BENCH_ITERATIONS), SHA256SUMS in the draft: $has_sums"
+            echo
+            echo "| Asset | OS | Backend | Unity | Runner |"
+            echo "|---|---|---|---|---|"
+            jq -r '.[] | "| \(.asset) | \(.os) | \(.backend) | \(.unity) | \(.runner) |"' <<<"$matrix"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  fetch:
+    # Separate job so that only downloading needs write access: the job that executes the
+    # player (run) has a read-only token.
+    name: Fetch ${{ matrix.asset }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # Draft release assets are only visible with write access. Nothing is written.
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      ASSET: ${{ matrix.asset }}
+      HAS_SUMS: ${{ needs.plan.outputs.has_sums }}
+    steps:
+      - name: Download the player from the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          dl="$RUNNER_TEMP/player-download"
+          rm -rf "$dl" && mkdir -p "$dl"
+          gh release download "$RELEASE_TAG" --repo "$REPO" --dir "$dl" --pattern "$ASSET"
+          test -s "$dl/$ASSET" || { echo "::error::$ASSET was not downloaded"; exit 1; }
+          got="$(sha256sum "$dl/$ASSET" | cut -d' ' -f1)"
+          if [ "$HAS_SUMS" = true ]; then
+            mkdir -p "$RUNNER_TEMP/sums"
+            gh release download "$RELEASE_TAG" --repo "$REPO" --dir "$RUNNER_TEMP/sums" --pattern SHA256SUMS
+            want="$(awk -v a="$ASSET" '{ n = $2; sub(/^\*/, "", n); if (n == a) print $1 }' "$RUNNER_TEMP/sums/SHA256SUMS")"
+            [ -n "$want" ] || { echo "::error::$ASSET is not listed in the draft's SHA256SUMS"; exit 1; }
+            [ "$(printf '%s\n' "$want" | wc -l | tr -d ' ')" = 1 ] || { echo "::error::$ASSET is listed more than once in SHA256SUMS"; exit 1; }
+            [ "$got" = "$want" ] || { echo "::error::$ASSET sha256 $got != SHA256SUMS $want"; exit 1; }
+            echo "verified with SHA256SUMS" > "$dl/checksum.txt"
+            echo "sha256 ok: $ASSET $got"
+          else
+            echo "::warning::the draft has no SHA256SUMS; $ASSET ($got) is not checked against one"
+            echo "NOT verified (no SHA256SUMS in the draft)" > "$dl/checksum.txt"
+          fi
+          echo "$got  $ASSET" > "$dl/fetched.sha256"
+
+      - name: Hand the zip to the run job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: player-zip-${{ matrix.os }}-${{ matrix.backend }}-${{ matrix.unity }}
+          path: ${{ runner.temp }}/player-download/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  run:
+    name: Run ${{ matrix.asset }}
+    needs: [plan, fetch]
+    # Run the players whose fetch succeeded even if another fetch failed (a missing zip fails
+    # its own run at the artifact download).
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      ASSET: ${{ matrix.asset }}
+      OS_LABEL: ${{ matrix.os }}
+      BACKEND: ${{ matrix.backend }}
+      UNITY: ${{ matrix.unity }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Resolve model
+        id: model
+        run: |
+          set -euo pipefail
+          # google/mecari release models-20261212 (same values as MecariModelCatalog.cs)
+          case "$MODEL" in
+            readings) sha=2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca ;;
+            readings_pitch) sha=dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8 ;;
+            prons) sha=c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5 ;;
+            prons_pitch) sha=43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3 ;;
+            *) echo "::error::unknown model $MODEL"; exit 1 ;;
+          esac
+          echo "file=mecari_$MODEL.bin.xz" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Cache model
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-model-${{ env.MODEL_RELEASE }}-${{ steps.model.outputs.sha256 }}
+          enableCrossOsArchive: true
+
+      - name: Download model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        env:
+          MODEL_FILE: ${{ steps.model.outputs.file }}
+        run: |
+          mkdir -p build/models
+          curl -fsSL --retry 3 -o "build/models/$MODEL_FILE" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$MODEL_FILE"
+
+      - name: Verify model checksum
+        env:
+          MODEL_FILE: ${{ steps.model.outputs.file }}
+          MODEL_SHA256: ${{ steps.model.outputs.sha256 }}
+        run: |
+          if command -v sha256sum >/dev/null; then s="$(sha256sum "build/models/$MODEL_FILE" | cut -d' ' -f1)"; else s="$(shasum -a 256 "build/models/$MODEL_FILE" | cut -d' ' -f1)"; fi
+          [ "$s" = "$MODEL_SHA256" ] || { echo "::error::model checksum mismatch: $s"; exit 1; }
+          echo "model ok: $MODEL_FILE $s"
+
+      - name: Download the player zip (fetched by the Fetch job)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: player-zip-${{ matrix.os }}-${{ matrix.backend }}-${{ matrix.unity }}
+          path: ${{ runner.temp }}/player-download
+
+      - name: Check the zip against the Fetch job
+        id: download
+        run: |
+          set -euo pipefail
+          dl="$RUNNER_TEMP/player-download"
+          if command -v sha256sum >/dev/null; then got="$(sha256sum "$dl/$ASSET" | cut -d' ' -f1)"; else got="$(shasum -a 256 "$dl/$ASSET" | cut -d' ' -f1)"; fi
+          want="$(cut -d' ' -f1 "$dl/fetched.sha256")"
+          [ "$got" = "$want" ] || { echo "::error::$ASSET sha256 $got != $want recorded by the Fetch job"; exit 1; }
+          echo "sha256=$got" >> "$GITHUB_OUTPUT"
+          echo "checksum=$(cat "$dl/checksum.txt")" >> "$GITHUB_OUTPUT"
+          echo "zip ok: $ASSET $got ($(cat "$dl/checksum.txt"))"
+
+      - name: Extract the player
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/player"
+          python -I -X utf8 scripts/ci/player_run.py extract "$RUNNER_TEMP/player-download/$ASSET" "$RUNNER_TEMP/player"
+
+      - name: Native library in the player
+        id: native
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python -I -X utf8 scripts/ci/player_run.py native-info "$RUNNER_TEMP/player" "$OS_LABEL" out/native-info.json
+          bi="$(python -I -X utf8 -c 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8")); b=d.get("buildInfo"); print(json.dumps(b,separators=(",",":")) if b else "unavailable")' out/native-info.json)"
+          echo "build_info=$bi" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare the run
+        id: prep
+        run: |
+          set -euo pipefail
+          if [ "$BENCH" = true ]; then
+            test -s tests/golden/test_sentences.tsv || { echo "::error::tests/golden/test_sentences.tsv missing"; exit 1; }
+            echo "timeout_sec=1800" >> "$GITHUB_OUTPUT"
+          else
+            echo "timeout_sec=600" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run the player (Linux)
+        id: run-linux
+        if: runner.os == 'Linux'
+        timeout-minutes: 35
+        env:
+          MODEL_FILE: ${{ steps.model.outputs.file }}
+          TIMEOUT_SEC: ${{ steps.prep.outputs.timeout_sec }}
+        run: |
+          set -euo pipefail
+          mapfile -t exes < <(find "$RUNNER_TEMP/player" -maxdepth 2 -type f -name '*.x86_64')
+          [ "${#exes[@]}" = 1 ] || { echo "::error::expected one *.x86_64 player executable, found ${#exes[@]}: ${exes[*]}"; exit 1; }
+          exe="${exes[0]}"
+          chmod +x "$exe"
+          args=(-batchmode -nographics -logFile "$PWD/out/player.log"
+                -umecariSmoke -umecariModel "$PWD/build/models/$MODEL_FILE" -umecariOut "$PWD/out/smoke.json")
+          if [ "$BENCH" = true ]; then
+            args+=(-umecariBench "$PWD/tests/golden/test_sentences.tsv" -umecariBenchIterations "$BENCH_ITERATIONS"
+                   -umecariBenchWarmup 1 -umecariBenchOut "$PWD/out/bench.json")
+          fi
+          echo "running: $exe ${args[*]}"
+          set +e  # the default bash shell runs with -e; keep going to record the exit code and print the log
+          timeout "$TIMEOUT_SEC" "$exe" "${args[@]}"
+          rc=$?
+          set -e
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          echo "player exit code: $rc"
+          echo "----- player.log (last 300 lines) -----"
+          tail -n 300 out/player.log || echo "(no player.log)"
+          [ "$rc" != 124 ] || { echo "::error::player timed out after ${TIMEOUT_SEC}s"; exit 1; }
+          [ "$rc" = 0 ] || { echo "::error::player exited with $rc"; exit 1; }
+
+      - name: Run the player (Windows)
+        id: run-windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 35
+        shell: pwsh
+        env:
+          MODEL_FILE: ${{ steps.model.outputs.file }}
+          TIMEOUT_SEC: ${{ steps.prep.outputs.timeout_sec }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'player'
+          $exes = @(Get-ChildItem -LiteralPath $root -Filter '*.exe' -File -Recurse -Depth 1 |
+                    Where-Object { $_.Name -notlike 'UnityCrashHandler*' })
+          if ($exes.Count -ne 1) {
+            Write-Output "::error::expected one player .exe, found $($exes.Count): $($exes.FullName -join ', ')"
+            exit 1
+          }
+          $exe = $exes[0].FullName
+          $ws = $env:GITHUB_WORKSPACE
+          $log = Join-Path $ws 'out\player.log'
+          $argv = @('-batchmode', '-nographics', '-logFile', $log,
+                    '-umecariSmoke', '-umecariModel', (Join-Path $ws "build\models\$env:MODEL_FILE"),
+                    '-umecariOut', (Join-Path $ws 'out\smoke.json'))
+          if ($env:BENCH -eq 'true') {
+            $argv += @('-umecariBench', (Join-Path $ws 'tests\golden\test_sentences.tsv'),
+                       '-umecariBenchIterations', $env:BENCH_ITERATIONS, '-umecariBenchWarmup', '1',
+                       '-umecariBenchOut', (Join-Path $ws 'out\bench.json'))
+          }
+          # The player is a GUI-subsystem exe: start it as a process and wait for it, so the exit
+          # code is the player's (it prints nothing to the console; the log goes to -logFile).
+          $argline = ($argv | ForEach-Object { '"' + $_ + '"' }) -join ' '
+          Write-Output "running: $exe $argline"
+          $p = Start-Process -FilePath $exe -ArgumentList $argline -WorkingDirectory (Split-Path $exe) -NoNewWindow -PassThru
+          $null = $p.Handle  # keep the handle so ExitCode is available after exit
+          $timedOut = -not $p.WaitForExit([int]$env:TIMEOUT_SEC * 1000)
+          if ($timedOut) { try { $p.Kill($true) } catch { } }
+          $rc = if ($timedOut) { 124 } else { $p.ExitCode }
+          "exit_code=$rc" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Output "player exit code: $rc"
+          Write-Output '----- player.log (last 300 lines) -----'
+          if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 300 -Encoding utf8 } else { Write-Output '(no player.log)' }
+          if ($timedOut) { Write-Output "::error::player timed out after $($env:TIMEOUT_SEC)s"; exit 1 }
+          if ($rc -ne 0) { Write-Output "::error::player exited with $rc"; exit 1 }
+
+      - name: Check the smoke report
+        id: smoke
+        if: ${{ !cancelled() && (steps.run-linux.outcome == 'success' || steps.run-windows.outcome == 'success') }}
+        run: |
+          set -euo pipefail
+          test -s out/smoke.json && cat out/smoke.json && echo
+          python -I -X utf8 scripts/ci/player_run.py check-smoke out/smoke.json \
+            --model "$MODEL" --os "$OS_LABEL" --backend "$BACKEND" --unity "$UNITY"
+
+      - name: Check the benchmark report
+        id: bench
+        if: ${{ !cancelled() && env.BENCH == 'true' && (steps.run-linux.outcome == 'success' || steps.run-windows.outcome == 'success') }}
+        run: |
+          set -euo pipefail
+          test -s out/bench.json || { echo "::error::bench=true but the player wrote no bench.json"; exit 1; }
+          python -I -X utf8 scripts/ci/player_run.py bench-summary out/bench.json > out/bench-summary.md
+          cat out/bench-summary.md
+
+      - name: Upload outputs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: player-run-${{ matrix.os }}-${{ matrix.backend }}-${{ matrix.unity }}
+          path: out/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Summary
+        if: always()
+        env:
+          CHECKSUM: ${{ steps.download.outputs.checksum }}
+          ZIP_SHA256: ${{ steps.download.outputs.sha256 }}
+          BUILD_INFO: ${{ steps.native.outputs.build_info }}
+          RUN_OUTCOME: ${{ runner.os == 'Windows' && steps.run-windows.outcome || steps.run-linux.outcome }}
+          EXIT_CODE: ${{ runner.os == 'Windows' && steps.run-windows.outputs.exit_code || steps.run-linux.outputs.exit_code }}
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+          BENCH_OUTCOME: ${{ steps.bench.outcome }}
+          RUNNER_LABEL: ${{ matrix.runner }}
+        run: |
+          py="$(command -v python || command -v python3)"
+          "$py" -I -X utf8 scripts/ci/player_run.py summary out/smoke.json >> "$GITHUB_STEP_SUMMARY" \
+            || echo "### $ASSET: FAIL (summary could not be written)" >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    name: Report
+    needs: [plan, fetch, run]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Overall result
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          FETCH_RESULT: ${{ needs.fetch.result }}
+          RUN_RESULT: ${{ needs.run.result }}
+        run: |
+          {
+            echo "## Player run result"
+            echo
+            echo "Plan: $PLAN_RESULT. Fetch: $FETCH_RESULT. Player runs: $RUN_RESULT (every planned player must be fetched, run and pass)."
+            echo
+            echo "Delete the temporary draft release after the check: \`gh release delete $RELEASE_TAG --yes\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$PLAN_RESULT" = success ] || { echo "::error::plan: $PLAN_RESULT"; exit 1; }
+          [ "$FETCH_RESULT" = success ] || { echo "::error::fetch: $FETCH_RESULT"; exit 1; }
+          [ "$RUN_RESULT" = success ] || { echo "::error::player runs: $RUN_RESULT (a skipped or failed run is not a pass)"; exit 1; }
+          echo "all planned players ran and passed"
