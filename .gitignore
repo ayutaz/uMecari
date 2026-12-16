@@ -35,6 +35,9 @@ sysinfo.txt
 *.aab
 *.unitypackage
 /Assets/StreamingAssets/uMecari/*.bin*
+# staged by BuildScript for benchmark builds (-umecariBench); removed after the build
+/Assets/StreamingAssets/uMecari/bench/
+/Assets/StreamingAssets/uMecari/bench.meta
 /Assets/Plugins/Editor/JetBrains*
 
 # dotnet
