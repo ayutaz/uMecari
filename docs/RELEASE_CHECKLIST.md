@@ -13,30 +13,46 @@ list before a draft release is published:
 Record the results (OS, CPU, Unity version, backend, pass/fail) in the draft release body. Never
 mark a check as passed that was not run; write "not run" instead.
 
-## Last run (2026-12-15)
+**Before publishing, put the `upm` branch in place** if the release should be installable from a Git
+URL: once the release is published, `release.yml` refuses to modify it, so its `upm-branch` job can no
+longer run for that version; and a manual run with `publish_upm_branch=true` rebuilds and replaces the
+draft's assets, so the artifacts checked here would no longer be the ones shipped. To ship the checked
+artifacts unchanged, push the `upm` branch by hand from the tag run's `upm-package` artifact (see
+[CI_SETUP.md](CI_SETUP.md#running-workflows-with-gh) / [DISTRIBUTION.md](DISTRIBUTION.md)),
+then run the Git URL form of §7 against GitHub, then publish.
 
-macOS 26.2, Apple M4 Max; model `mecari_prons_pitch` (and `readings` for the Editor tests). The §2 Editor
-tests were re-run with the macos-arm64 library built from the current pin `b481dc9`; every other check
-(§3–§7) ran with native libraries built from the previous pin `09bec65` and has not been repeated on
-`b481dc9` yet (🚧).
+## Last run (2026-12-15 / 2026-12-16)
+
+macOS 26.2, Apple M4 Max; model `mecari_prons_pitch` (and `readings` for the Editor tests). Every check
+ran on the current pin `b481dc9`: §2 (2026-12-15) with the locally built macos-arm64 library; §3–§7
+(2026-12-16) with the libraries of the `v0.1.0-preview.1` release, then still a draft (release run
+[49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506), every artifact checked against
+its `SHA256SUMS`, `mecari_build_info` → `0.1.dev1+gb481dc9`), except §6, which used the locally built
+3.1.38 archive from the same pin (19,217,190 B; both editors bundle Emscripten 3.1.39-git). The release
+run's own install test was skipped (no Unity license secret), so §7 was run here. After these checks
+the `upm` branch was pushed from the run's `upm-package` artifact (identical to the `.tgz`), the Git URL
+install was tested, and the release was published as a prerelease on 2026-12-16.
 Every player printed `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
-今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL).
-<!-- TODO(verify): re-run §3–§7 (players, tarball install) with libraries built on b481dc9 -->
+今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL); every build had 0 `error CS`. The analysis times
+below are a single smoke-test call, not benchmarks.
 
 | Check | Unity | Result |
 |---|---|---|
 | §2 Editor tests, real models, library from `b481dc9` | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
 | §2 Editor tests, real models, library from `b481dc9` | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
-| §3 macOS standalone player (Mono) | 6000.0.87f1 | ✅ arm64 and x86_64 (Rosetta): backend `native`, `isRealInference` true |
-| §3 macOS standalone player (Mono) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
-| §4 iOS IL2CPP player, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
-| §5 Android IL2CPP player, arm64-v8a, emulator API 36 (4 KB pages) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true |
-| §6 WebGL player, headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.0.87f1, 6000.3.19f1 | ✅ backend `webgl`, `isRealInference` true |
-| §7 `.tgz` (and `file:`, `git+file://`) install into a fresh project | 6000.3.19f1 | ✅ 0 compile errors, real inference; package tests EditMode 4/4, PlayMode 21/21 (counted before later test additions) |
+| §3 macOS standalone player (Mono), universal dylib | 6000.0.87f1 | ✅ arm64 (5.1 ms) and x86_64 under Rosetta (42.0 ms): backend `native`, `isRealInference` true |
+| §3 macOS standalone player (Mono), universal dylib | 6000.3.19f1 | ✅ arm64 (4.66 ms) and x86_64 under Rosetta (34.8 ms): backend `native`, `isRealInference` true |
+| §4 iOS IL2CPP player, iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1), release `ios-simulator-arm64` `libmecari_capi.a` (19,527,728 B) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true (34.4 ms) |
+| §5 Android IL2CPP player, arm64-v8a, emulator API 36 (4 KB pages), release `libmecari_capi.so` (3,974,112 B) | 6000.3.19f1 | ✅ backend `native`, `isRealInference` true (39.2 ms) |
+| §6 WebGL player (IL2CPP), headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.0.87f1 | ✅ backend `webgl`, `isRealInference` true (11.2 ms); build output 49,933,363 B |
+| §6 WebGL player (IL2CPP), headless Chrome 159 (SwiftShader), served from 127.0.0.1 | 6000.3.19f1 | ✅ backend `webgl`, `isRealInference` true (10.5 ms); build output 53,009,244 B |
+| §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §7 `v0.1.0-preview.1` `.tgz` from the draft release (SHA256SUMS checked) into a fresh project, real models | 6000.3.19f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` |
+| §7 Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` from GitHub into a fresh project, real models | 6000.0.87f1 | ✅ EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS`; lock file `"source": "git"`, installed dylib identical (SHA256) to the tested one |
 
 Not covered by that run: physical devices, a 16 KB-page Android image, Windows / Linux players,
-macOS IL2CPP, IL2CPP / devices on 6000.0, the tarball install on 6000.0, browsers other than
-headless Chrome. <!-- TODO(verify): re-run §7 with the current package test count -->
+macOS IL2CPP, IL2CPP / devices on 6000.0, browsers other than headless Chrome, the Git URL install on
+6000.3; the `file:` and `git+file://` install forms were last tried before `b481dc9`.
 
 ## Pass criteria (every check)
 
@@ -237,6 +253,8 @@ draft's `SHA256SUMS`).
 cp com.ayutaz.umecari-X.Y.Z.tgz build/consumer/Packages/
 # In build/consumer/Packages/manifest.json add
 #   "com.ayutaz.umecari": "file:com.ayutaz.umecari-X.Y.Z.tgz"   (dependencies)
+#   "com.unity.test-framework": "1.4.6"                          (dependencies; a project created
+#                                                                 with -createProject may not have it)
 #   "testables": ["com.ayutaz.umecari"]                          (top level)
 for mode in EditMode PlayMode; do
   "$UNITY" -batchmode -nographics -projectPath "$PWD/build/consumer" \
@@ -248,3 +266,8 @@ done
 Pass: 0 compile errors in the logs, and both result files pass the check in §1 (`NativeBackendTests`
 present and `Passed`). Do this at least with the LTS editor (6000.0.87f1), which is the one the
 release workflow's install test uses.
+
+Git URL form (once the `upm` branch and `upm/vX.Y.Z` tag are on GitHub): the same steps without the
+`cp`, with `"com.ayutaz.umecari": "https://github.com/ayutaz/uMecari.git#upm/vX.Y.Z"` (no `?path=`;
+the package is at the root of the `upm` branch). Check that `Packages/packages-lock.json` records
+`"source": "git"` for the package.

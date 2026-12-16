@@ -197,8 +197,15 @@ Notes on the external runners:
   an emulator, node or a single page load in headless Chrome, not from this benchmark, and are not
   device numbers. For example, a Unity WebGL player in headless Chrome 159 (SwiftShader, local server,
   macOS 26.2, Apple M4 Max) created the `prons_pitch` analyzer from bytes in about 1.0 s and analyzed
-  one sentence in about 10 ms (Unity 6000.3.19f1; 11.7 / 10.7 ms in two runs with Unity 6000.0.87f1).
+  one sentence in about 10 ms (Unity 6000.3.19f1; 11.7 / 10.7 ms in two runs with Unity 6000.0.87f1;
+  pin `09bec65`).
   These are single-run page measurements, not benchmarks.
+- **Player smoke timings on `b481dc9`** (2026-12-16, macOS 26.2, Apple M4 Max host; one `Analyze` call
+  of `今日はいい天気ですね。` with `prons_pitch` as reported by the smoke runner, a single call each, **not
+  a benchmark** and not device numbers): macOS Mono player 4.66 ms arm64 / 34.8 ms x86_64 under
+  Rosetta (Unity 6000.3.19f1) and 5.1 ms / 42.0 ms (6000.0.87f1); IL2CPP iOS Simulator 34.4 ms and
+  Android arm64 emulator 39.2 ms (6000.3.19f1); WebGL in headless Chrome 159 10.5 ms (6000.3.19f1) and
+  11.2 ms (6000.0.87f1). See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 - **Library version.** The run used the library built from an earlier pin (`e574794`). It was not
   repeated with libraries built from the later pins (`09bec65`, then the current `b481dc9`) or with
   the 391-sentence corpus.

@@ -17,10 +17,10 @@ pinned pymecari commit plus, at most, those listed patches.
 
 Measured library sizes (2026-12-15, pymecari-built library; local builds on macOS 26.2, Apple M4 Max,
 unless the notes name a GitHub Actions run). Every desktop library and the WebGL 3.1.38 archive were
-measured on the current pin `b481dc9`. The Android, iOS and WebGL 4.0.19 sizes are from the previous
-pin `09bec65`: on `b481dc9` those libraries were built by GitHub Actions (Native Mobile [run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362),
-Native WebGL [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)), but their sizes were not recorded here and they were not rebuilt locally (🚧).
-<!-- TODO(verify): Android / iOS / WebGL 4.0.19 sizes on b481dc9 (CI artifacts or local rebuilds) -->
+measured on the current pin `b481dc9`. The Android and iOS sizes on `b481dc9` are those of the
+libraries in the `v0.1.0-preview.1` release `.tgz` (built by GitHub Actions in the release workflow,
+[run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506); not rebuilt locally). The WebGL 4.0.19 size is from the previous pin `09bec65` (🚧).
+<!-- TODO(verify): WebGL 4.0.19 size on b481dc9 (CI artifact or local rebuild) -->
 
 | Library | Size (bytes) | Notes |
 |---|---:|---|
@@ -32,9 +32,10 @@ Native WebGL [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49
 | Linux aarch64 `libmecari_capi.so` | 5,991,768 | b481dc9, GitHub Actions Native Build ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)), manylinux_2_28; max `GLIBC_2.27`, `GLIBCXX_3.4.21`; exactly 12 exports; golden 391/391; not shipped in the package |
 | Windows x64 `mecari_capi.dll` | 4,761,088 | b481dc9, GitHub Actions Native Build ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185)), clang-cl 22.1.3, static CRT; golden 391/391 (evaluation-order bug fixed, see below) |
 | Windows arm64 `mecari_capi.dll` | 4,412,928 | b481dc9, GitHub Actions Native Build, opt-in label ([run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942), commit `6502d36`); golden 359/359 (359-sentence corpus at that commit); not staged by `release.yml` |
-| Android arm64-v8a `libmecari_capi.so` (stripped) | 4,117,216 | previous pin 09bec65, local; NDK 28.2, API 24 |
-| iOS device `libmecari_capi.a` | 19,691,136 | previous pin 09bec65, local; static archive |
-| iOS Simulator `libmecari_capi.a` | 19,721,768 | previous pin 09bec65, local; static archive |
+| Android arm64-v8a `libmecari_capi.so` | 3,974,112 | b481dc9, release `.tgz` (GitHub Actions); ran in the Unity IL2CPP player on an arm64 emulator |
+| iOS device `libmecari_capi.a` | 19,541,728 | b481dc9, release `.tgz` (GitHub Actions); static archive; no device run |
+| iOS Simulator `libmecari_capi.a` | 19,527,728 | b481dc9, release `.tgz` (GitHub Actions); static archive; ran in the Unity IL2CPP player in the iOS Simulator |
+| Android `.so` (stripped) / iOS device `.a` / iOS Simulator `.a` | 4,117,216 / 19,691,136 / 19,721,768 | previous pin 09bec65, local builds (NDK 28.2, API 24; Xcode 26.0.1) |
 | WebGL `libmecari_capi_webgl.a` (Emscripten 3.1.38) | 19,217,190 | b481dc9, local (with `-DUCaseMap=UMecariUCaseMap`), node smoke OK; linked into the player, not staged by `release.yml` ([WEBGL.md](WEBGL.md)) |
 | WebGL `libmecari_capi_webgl.a` (Emscripten 3.1.38 / 4.0.19) | 19,214,148 / 19,392,198 | previous pin 09bec65, local (before the `UCaseMap` rename) |
 
@@ -57,15 +58,15 @@ Mecari release and checked by SHA256, or supplied by the app ([MODELS.md](MODELS
 
 | Source | Binaries included | Status |
 |---|---|---|
-| `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS, built by CI) | ⏳ not published yet; the same layout was install-tested locally via a `git+file://` tag (§3) <!-- TODO(verify): first upm/v* tag published on GitHub and installed in a fresh project --> |
-| GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ⏳ not published yet; a locally staged `.tgz` was install-tested (§3) <!-- TODO(verify): first release .tgz published on GitHub and install-tested --> |
+| `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS, built by CI) | ✅ `upm/v0.1.0-preview.1` published (2026-12-16, `upm` commit `34ec9e7`); installed from GitHub into a fresh Unity 6000.0.87f1 project on macOS arm64 with real models (§3). Not yet tried on 6000.3 or on Windows / Linux Editors |
+| GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ✅ [`v0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1) published as a **prerelease** (2026-12-16; assets from [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)); its `.tgz` was install-tested on 6000.0.87f1 and 6000.3.19f1 on macOS arm64 (§3). Not yet tried on Windows / Linux Editors |
 | `https://github.com/ayutaz/uMecari.git?path=/Packages/com.ayutaz.umecari` (no tag = `main`) or `#vX.Y.Z` (source tag) | **No** | Works only after you build and install the natives yourself ([BUILDING.md](BUILDING.md)). |
 | OpenUPM | — | ⏳ |
 
-> Git URL form: `release.yml` copies the package to the **root** of the `upm` branch, so the
-> `upm/vX.Y.Z` URL has **no** `?path=` part. `...uMecari.git?path=/Packages/com.ayutaz.umecari#upm/v0.1.0-preview.1`
-> would not resolve with the current workflow. The current package version is `0.1.0-preview.1`.
-> <!-- TODO(verify): final upm branch layout and the exact Git URL, once the first upm/v* tag exists; keep README/README_ja in sync -->
+> Git URL form: the package sits at the **root** of the `upm` branch (verified on `upm/v0.1.0-preview.1`),
+> so the URL has **no** `?path=` part: `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1`.
+> `...uMecari.git?path=/Packages/com.ayutaz.umecari#upm/v0.1.0-preview.1` does not resolve. The current
+> package version is `0.1.0-preview.1`. Keep README/README_ja in sync with this URL.
 
 `main` and `develop` never contain binaries: `Packages/com.ayutaz.umecari/Runtime/Plugins/**` is
 gitignored there, and `scripts/install_native.sh` fills it locally or in CI.
@@ -139,17 +140,59 @@ GitHub's 100 MB file limit; the release workflow refuses files over 95 MB).
 - A maintainer reviews the draft, does the manual checks in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
   (always for players, devices and WebGL; for the Unity install test too when the draft says it did
   not run), and publishes the draft release.
+- **The `upm` branch must be in place before the release is published.** A `workflow_dispatch` run
+  with `publish_upm_branch` rebuilds everything and replaces the draft's assets (`gh release upload
+  --clobber`), so the artifacts that were checked by hand would no longer be the ones shipped; and once
+  the release is published the workflow refuses to touch it, so the `upm-branch` job (which needs the
+  release job) can no longer run for that version. To ship the already-tested artifacts as they are,
+  download the `upm-package` artifact of the tag run (`gh run download <run> -n upm-package`), check it
+  against the `.tgz` contents, and do what the `upm-branch` job does: orphan/update the `upm` branch
+  with the package at its root, commit, tag `upm/vX.Y.Z` (annotated), push both. This is how
+  `v0.1.0-preview.1` was shipped (below).
 - `.unitypackage` is not produced. OpenUPM is ⏳ after the first stable release.
 
 Release preconditions checked by the workflow: `package.json` name/version equal the tag,
 `LICENSE` at repo root, `LICENSE.md` (Apache-2.0) and third-party notices in the package, `.meta`
 files for every asset in the package (immutable packages ignore assets without `.meta`).
 
-Status: the workflow exists but has **not run on GitHub yet** (⏳). Nothing has been published: there
-is no GitHub release, no `v*` tag, no `upm` branch and no `upm/v*` tag yet. The Unity license secrets
-it needs for the install test are not configured yet ([CI_SETUP.md](CI_SETUP.md)), so a release run
-today would draft the release with "Unity install test NOT run (no license)".
-<!-- TODO(verify): release.yml dry run (workflow_dispatch) result and run URL -->
+Status: ✅ the workflow ran on GitHub for tag `v0.1.0-preview.1` (2026-12-15/16, commit `5e64ed4`,
+pin `b481dc9`, [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)): every native build and verify job (desktop labels incl.
+`macos-universal`, Android arm64-v8a, iOS device + simulator), the package job and `verify-package`
+passed, and the draft release was created with the `.tgz` (24,234,384 bytes), 11 native zips and
+`SHA256SUMS`. The install test was **skipped** because no Unity license secret is configured
+(by the maintainers' decision, [CI_SETUP.md](CI_SETUP.md)), and the draft says "Unity install test NOT
+run (no license)"; that run did not push the `upm` branch (tag push, no `publish_upm_branch`). The manual
+checks of [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) were then run locally with the release artifacts
+(all passed on `b481dc9`, 2026-12-16).
+
+Published 2026-12-16 (02:01 UTC) as a **prerelease**:
+[v0.1.0-preview.1](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1). The assets are
+unchanged from run 49543431506; the body adds the results of the manual checks. Before publishing, the
+`upm` branch (commit `34ec9e7`) and the annotated tag `upm/v0.1.0-preview.1` were pushed **by hand**
+(with the maintainers' approval) from that run's `upm-package` artifact, whose 190 files have the same
+SHA256 as the `.tgz` contents, following the steps of the `upm-branch` job. A `workflow_dispatch` run
+with `publish_upm_branch` (run 49692675662) had been started first and was cancelled before its release
+job; the draft's `SHA256SUMS` was checked to be unchanged afterwards.
+
+### Install test of the `v0.1.0-preview.1` `.tgz` and Git URL (✅ 2026-12-16)
+
+The `.tgz` downloaded from the release (then still a draft; checked against its `SHA256SUMS`) was installed into
+fresh Unity **6000.0.87f1** and **6000.3.19f1** projects (macOS 26.2, Apple M4 Max) with
+`com.unity.test-framework` and `testables`, and the package tests were run with the real models:
+EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` on both. The
+macOS plugin it loaded is the universal dylib from the release (`x86_64 arm64`, 10,600,232 bytes,
+`mecari_build_info` → `0.1.dev1+gb481dc9`). The release libraries were also used in the macOS Mono,
+iOS Simulator and Android emulator players ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)).
+
+The Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (fetched from GitHub; the
+lock file records `"source": "git"`) was installed the same way into a fresh Unity **6000.0.87f1**
+project: EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS`; the
+macOS dylib it installed has the same SHA256 as the tested one. Not yet tried from the Git URL: 6000.3,
+Windows / Linux Editors. The local `file:` and `git+file://` install forms were not repeated on `b481dc9`.
+
+Release `.tgz` contents (native plugins): macOS universal 10,600,232 B, Linux x86_64 5,818,824 B,
+Windows x64 4,761,088 B, Android arm64-v8a 3,974,112 B, iOS device 19,541,728 B, iOS Simulator
+19,527,728 B; the `.tgz` itself is 24,234,384 bytes.
 
 ### Local release dry run (✅ 2026-12-15, nothing published)
 
@@ -162,7 +205,6 @@ The release steps were rehearsed locally on macOS 26.2 (Apple M4 Max) with the p
   branch), and the `.tgz`. Each time: 0 compile errors, real inference
   (`IsRealInference == true`), and the package tests passed (EditMode 4/4, PlayMode 21/21; counted
   before later test additions, so the current package has more PlayMode tests).
-  <!-- TODO(verify): re-run the install test with the current package test count -->
 - **`.tgz` sizes:**
 
   | Content | Size |
@@ -171,9 +213,8 @@ The release steps were rehearsed locally on macOS 26.2 (Apple M4 Max) with the p
   | macOS universal plugin only | 4.45 MB |
   | no native plugins | 148 KB |
 
-  Linux and Windows plugins were not part of the dry run (not built locally), so a full release
-  `.tgz` will be larger.
-  <!-- TODO(verify): size of the full release .tgz with Linux and Windows plugins -->
+  Linux and Windows plugins were not part of the dry run (not built locally); the full
+  `v0.1.0-preview.1` `.tgz` with them is 24,234,384 bytes (above).
 
 ### Platforms in a release
 
@@ -186,22 +227,21 @@ step was done locally (✅ 2026-12-15, pin `b481dc9`, 10,631,656 bytes; output b
 `tests/golden` for 4 models × 391 on the arm64 slice and, under Rosetta, on the x86_64 library). The CI
 job passed on the previous pin `09bec65` (✅ [run 49480536974](https://github.com/ayutaz/uMecari/actions/runs/49480536974): slices `x86_64 arm64`, 10,599,928 bytes, smoke OK)
 and, with `scripts/compat/check_golden.py` added, on `b481dc9` (✅ [run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185): 10,600,232 bytes, smoke OK,
-golden 391/391 on the arm64 slice). No release has been built from it yet (🚧).
-<!-- TODO(verify): lipo -info of the released dylib -->
+golden 391/391 on the arm64 slice). The `v0.1.0-preview.1` release ships it (✅ [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506); `lipo -archs`
+of the released dylib: `x86_64 arm64`, 10,600,232 bytes), and it ran in Mono players on 6000.0.87f1
+and 6000.3.19f1 (arm64 and Rosetta) and in the install test.
 
 **Android and iOS are part of the release.** `release.yml` calls `native-mobile.yml` and stages
 `Plugins/Android/arm64-v8a/libmecari_capi.so`, the iOS device library (`Plugins/iOS/`, CPU `ARM64`)
 and the iOS Simulator library (`Plugins/iOS/Simulator/`, CPU `ARM64Simulator`) next to the desktop
 plugins ([MOBILE.md](MOBILE.md)). The local dry run above already contained these plugins. Unity 6000.3.19f1
-IL2CPP players ran in the iOS Simulator and on an Android arm64 emulator (API 36); no physical device
-has been tested; those players ran with a library from the earlier pin `e574794` and have not been
-re-run on `b481dc9` (🚧). On GitHub, `native-mobile.yml` is green on the previous pin `09bec65` ([run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087), jobs
+IL2CPP players ran in the iOS Simulator and on an Android arm64 emulator (API 36) on `b481dc9` with the
+libraries of the `v0.1.0-preview.1` release (2026-12-16); no physical device has been tested. On GitHub, `native-mobile.yml` is green on the previous pin `09bec65` ([run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087), jobs
 `iOS arm64 (device + simulator)` and `Android arm64-v8a`) and on `b481dc9` (✅ [run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362), the first build
 **without** the removed `0200` Android patch: Android ELF checks with every `LOAD` segment ≥ 16 KB
 aligned — static checks only —, and `capi_smoke` in the iOS Simulator with the real model:
-`engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー`). The release has not run yet (🚧).
-<!-- TODO(verify): Unity IL2CPP players (iOS Simulator, Android emulator) on b481dc9 -->
-<!-- TODO(verify): release.yml run URL with the mobile artifacts staged -->
+`engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー`). The release workflow built and staged
+them for `v0.1.0-preview.1` (✅ [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)).
 
 Desktop CI status: `linux-x86_64`, `windows-x64` and `windows-arm64` have not been built locally.
 ✅ GitHub Actions Native Build built and verified them on the current pin `b481dc9` (2026-12-15, commit
@@ -228,7 +268,7 @@ manylinux_2_28 Docker container on the old pin) but has no Plugins folder (`inst
 `windows-arm64` is opt-in in `native-build.yml` and not staged. WebGL is not staged by `release.yml`
 yet (🚧): its static archive was verified in node (and built by `native-webgl.yml` on `b481dc9`,
 [run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245), without packaging), and Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds
-with the locally built 3.1.38 archive (previous pin `09bec65`) ran in headless Chrome on macOS ([WEBGL.md](WEBGL.md)), but CI
+with the locally built 3.1.38 archive (pin `b481dc9`, 2026-12-16; also on `09bec65`) ran in headless Chrome on macOS ([WEBGL.md](WEBGL.md)), but CI
 does not build or package the archive for a release.
 
 ---

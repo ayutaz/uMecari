@@ -22,9 +22,9 @@ C# のオブジェクトとして受け取れます。Unity だけでなく、�
 固定したコミットからビルドしたものです。pymecari の wheel と同じバイナリ・同じ ABI になります。
 uMecari が受け持つのは C# と Unity の側です。
 
-> **現状：リリース前（`0.1.0-preview.1`）の開発中です。** まだ何も公開していません。
+> **現状：プレビュー版（[`0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1)、
+> 2026-12-16 に GitHub の pre-release として公開）で、開発中です。** API はまだ変わることがあります。
 > 下の表で 🚧 や ⏳ が付いている項目は、まだ動作を保証していません。
-> <!-- TODO(verify): 最初のリリース（upm/v* タグと .tgz）を公開したら、この注意書きを消す。 -->
 
 uMecari の文書では、次の記号で状態を示します：✅ 確認済み ・ 🚧 作業中 ・ ❌ 非対応 ・ ⏳ 予定
 
@@ -68,9 +68,9 @@ Mecari は品詞や原形を出力しません。そのため uMecari にも、�
 
 現在の固定コミットは pymecari `b481dc9` です（pymecari 側で google/mecari `8c688b8` を固定しています。
 `native/upstream/PYMECARI` を参照。C ABI のヘッダは、ひとつ前の固定コミット `09bec65` から変わっていません）。
-下の確認はどれも 2026-12-15 に行いました。場所は、macOS 26.2（Apple M4 Max）のローカル（「ローカル」はメンテナの手元のマシンで、
+下の確認はどれも 2026-12-15 か 2026-12-16 に行いました。場所は、macOS 26.2（Apple M4 Max）のローカル（「ローカル」はメンテナの手元のマシンで、
 CI ではありません）か、実行へのリンクを付けた GitHub ホストのランナーです。**（b481dc9）** と書いた項目は現在の固定コミットで
-やり直したものです。それ以外は、特に断りがなければ、以前の固定コミット（主に `09bec65`）からビルドしたライブラリで確かめたもので、
+確かめたものです。それ以外は、特に断りがなければ、以前の固定コミット（主に `09bec65`）からビルドしたライブラリで確かめたもので、
 `b481dc9` ではまだやり直していません。
 
 **ネイティブライブラリ**
@@ -94,7 +94,9 @@ CI ではありません）か、実行へのリンクを付けた GitHub ホス
   削除した 0200 の仮のパッチなしで両方をビルドしました。Android arm64-v8a の `.so` は ELF の検査を通り、すべての LOAD セグメントが
   16 KB 以上の境界にそろっていました（静的な検査だけで、実行はしていません）。iOS は実機用とシミュレータ用のライブラリをビルドし、
   iOS シミュレータで実モデルを使った `capi_smoke` が通りました（`engine_create` 5039.5 ms、解析 11.24 ms、今日 → ^きょ!ー）。
-  <!-- TODO(verify): b481dc9 で Android / iOS をローカルでビルドし直し、b481dc9 の .so で Android エミュレータの smoke テストを通す。 -->
+  リリースのワークフローがビルドした `b481dc9` のライブラリは、Android エミュレータと iOS シミュレータの Unity IL2CPP プレイヤーで
+  動かしました（下の「プレイヤー」を参照）。
+  <!-- TODO(verify): b481dc9 で Android / iOS をローカルでビルドし直す。 -->
 - ✅ **WebGL の静的アーカイブ**：上流の emsdk 3.1.38 と 4.0.19 でビルドしました。3.1.38 版は Unity 6000.0〜6000.3 向けです
   （6000.0.87f1 と 6000.3.19f1 が同梱する Emscripten は 3.1.39-git（上流 `a2ee372`、Unity 版の clang 17）ですが、3.1.38 のアーカイブで
   問題なくリンクできます）。node でのテストでは、出力がネイティブ版とバイト単位で一致しました（16/16：4 モデル × 4 文、
@@ -167,28 +169,30 @@ CI ではありません）か、実行へのリンクを付けた GitHub ホス
   スキップ 0、`error CS` なし。ひとつ前の固定コミットでは、プロジェクト、テスト、サンプル 5 つのコンパイルがエラー 0・警告 0 でした
   （サンプルは実行していません）。
 
-**プレイヤー**（特に書かない限り Unity 6000.3.19f1、smoke 用のランナー、実モデル `prons_pitch`、WebGL 以外は
-ネイティブバックエンド、`IsRealInference == true`）。どれも**ひとつ前の固定コミット `09bec65`** のライブラリで動かしたもので、
-`b481dc9` ではまだやり直していません（これらのプラットフォームのネイティブの出力は 2 つの固定コミットでバイト単位で同じですが、
-プレイヤーで動かした代わりにはなりません）。どれも `今日はいい天気ですね。` → `きょーわいーてんきですね`、アクセント句は
-今日は（1, HLL）・いい（1, HL）・天気ですね（1, HLLLLL）でした。
+**プレイヤー（b481dc9）**（2026-12-16、macOS 26.2、Apple M4 Max。特に書かない限り Unity 6000.3.19f1、smoke 用のランナー、
+実モデル `prons_pitch`、WebGL 以外はネイティブバックエンド、`IsRealInference == true`）。ネイティブライブラリは
+`v0.1.0-preview.1` のリリースの成果物です（`SHA256SUMS` と照合済み、版は `0.1.dev1+gb481dc9`）。WebGL だけは、
+`b481dc9` でローカルにビルドした em3（emsdk 3.1.38）のアーカイブを使いました。どれも `今日はいい天気ですね。` →
+`きょーわいーてんきですね`、アクセント句は今日は（1, HLL）・いい（1, HL）・天気ですね（1, HLLLLL）でした。
 
-- ✅ macOS のスタンドアロンプレイヤー（Mono）。6000.3.19f1 に加え、6000.0.87f1 でも universal のプレイヤーを作り、
+- ✅ macOS のスタンドアロンプレイヤー（Mono、universal のライブラリ）。6000.3.19f1 と 6000.0.87f1 のそれぞれで、
   arm64 と x86_64（Rosetta）の両方で実行しました。
 - ✅ iOS の **IL2CPP** プレイヤーを iOS シミュレータで実行（iPhone 17 Pro、iOS 26.0、arm64、Xcode 26.0.1）。実機ではまだです。
-- ✅ Android の **IL2CPP** プレイヤー（arm64-v8a の APK 19,095,589 バイト、minSdk 25 / target 36）を arm64 エミュレータで実行
-  （API 36、4 KB ページ）。実機と 16 KB ページの端末ではまだです。
+- ✅ Android の **IL2CPP** プレイヤー（arm64-v8a）を arm64 エミュレータで実行（API 36、4 KB ページ）。
+  実機と 16 KB ページの端末ではまだです。
 - ✅ **Unity の WebGL** プレイヤー（IL2CPP、スレッドなし、圧縮なし）を Unity 6000.0.87f1 と 6000.3.19f1 でビルドし、
-  macOS 上の headless Chrome 159 でローカルのサーバーから実行しました。バックエンドは `webgl`、モデルは StreamingAssets から読み、
-  出力はネイティブ版の golden データと一致しました。ほかのブラウザ、実機、Unity 側での gzip / brotli 圧縮ビルド、WebGL での
-  モデルのダウンロード、Unity 6000.5（Emscripten 4）、GitHub の `webgl.yml` ワークフローは 🚧 です。
-  サイズと時間は [docs/WEBGL.md](docs/WEBGL.md) にあります。
-
-<!-- TODO(verify): b481dc9 でプレイヤーを動かし直す（macOS の Mono プレイヤー、iOS シミュレータの IL2CPP、Android エミュレータの IL2CPP、6000.0.87f1 / 6000.3.19f1 の WebGL を headless Chrome で）。 -->
+  macOS 上の headless Chrome 159 でローカルのサーバー（127.0.0.1）から実行しました。バックエンドは `webgl`、モデルは
+  StreamingAssets から読みました。ほかのブラウザ、実機、Unity 側での gzip / brotli 圧縮ビルド、WebGL でのモデルのダウンロード、
+  Unity 6000.5（Emscripten 4）、GitHub の `webgl.yml` ワークフローは 🚧 です。サイズと時間は [docs/WEBGL.md](docs/WEBGL.md) にあります。
+- ✅ **リリースの tarball**（リリースの `com.ayutaz.umecari-0.1.0-preview.1.tgz`、`SHA256SUMS` と照合済み）を、
+  6000.0.87f1 と 6000.3.19f1 の新規プロジェクトに入れ、実モデルでパッケージのテストを実行しました：EditMode 4/4、
+  PlayMode 34/34、スキップ 0、`NativeBackendTests` 4/4、`error CS` なし。
+- ✅ **Git URL** `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` を 6000.0.87f1 の新規プロジェクトに入れ、
+  同じ結果でした（EditMode 4/4、PlayMode 34/34、スキップ 0、`NativeBackendTests` 4/4、`error CS` なし）。
 
 IL2CPP 全体としては 🚧 です。WebGL 以外で確認できているのは、上のモバイルの 2 つだけです。手順と注意点は [docs/MOBILE.md](docs/MOBILE.md) にあります。
 
-**まだ確認していないこと**：`b481dc9` でのプレイヤー（上を参照）、Unity 6000.0.x での WebGL 以外の IL2CPP プレイヤーとモバイルのプレイヤー・実機
+**まだ確認していないこと**：上のモバイルの 2 つ以外の（WebGL 以外の）IL2CPP プレイヤー、Unity 6000.0.x での WebGL 以外の IL2CPP プレイヤーとモバイルのプレイヤー・実機
 （6000.0 で動かしたのは、エディタ、macOS の Mono プレイヤー、WebGL だけです）、macOS / Windows / Linux のスタンドアロンでの IL2CPP、
 Windows と Linux のプレイヤーとエディタ、iOS / Android の実機、16 KB ページの Android 端末、headless Chrome 以外のブラウザと実機での WebGL、
 Unity 6000.5、CI 上の Unity ワークフロー（[CI](#ci) を参照）、OpenJTalk のフルコンテキストラベルとの互換。
@@ -202,15 +206,15 @@ Unity 6000.5、CI 上の Unity ワークフロー（[CI](#ci) を参照）、Ope
 
 | プラットフォーム | ネイティブのビルド | ネイティブの smoke / 実推論 | Unity エディタ | プレイヤー（Mono） | プレイヤー（IL2CPP） |
 |---|---|---|---|---|---|
-| macOS arm64 | ✅ ローカル、GHA（`b481dc9`） | ✅ smoke と golden。ローカルは 4 × 391、GHA は 391（`b481dc9`） | ✅ 6000.0.87f1、6000.3.19f1（`b481dc9`） | ✅ 6000.0.87f1、6000.3.19f1（`09bec65`） | 🚧 未実行 |
-| macOS x86_64 / universal | ✅ ローカル、GHA（`b481dc9`） | ✅ golden（`b481dc9`。ローカルは x86_64 を Rosetta で 4 × 391、GHA は 391/391） | 🚧 | ✅ 6000.0.87f1 の universal プレイヤー、x86_64 は Rosetta で（`09bec65`） | 🚧 |
+| macOS arm64 | ✅ ローカル、GHA（`b481dc9`） | ✅ smoke と golden。ローカルは 4 × 391、GHA は 391（`b481dc9`） | ✅ 6000.0.87f1、6000.3.19f1（`b481dc9`） | ✅ 6000.0.87f1、6000.3.19f1（`b481dc9`） | 🚧 未実行 |
+| macOS x86_64 / universal | ✅ ローカル、GHA（`b481dc9`） | ✅ golden（`b481dc9`。ローカルは x86_64 を Rosetta で 4 × 391、GHA は 391/391） | 🚧 | ✅ 6000.0.87f1、6000.3.19f1 の universal プレイヤー、x86_64 は Rosetta で（`b481dc9`） | 🚧 |
 | Linux aarch64 | ✅ GHA（`b481dc9`）、ローカルの Docker（`e574794`） | ✅ smoke と golden 391/391（GHA、`b481dc9`）、CLI との比較（ローカル、`e574794`） | ⏳ | ⏳ | ⏳ |
 | Linux x86_64 | ✅ GHA（`b481dc9`） | ✅ smoke と golden 391/391、.NET テスト、CLI との比較 411/411（GHA、`b481dc9`） | 🚧 | 🚧 | 🚧 |
 | Windows x64 | ✅ GHA（`b481dc9`、clang-cl） | ✅ smoke と golden 391/391（GHA、`b481dc9`。`09bec65` では引数の評価順のバグで 354/359、修正済み） | 🚧 | 🚧 | 🚧 |
 | Windows arm64 | ✅ GHA（`b481dc9`、opt-in） | ✅ smoke と golden 359/359（GHA、`b481dc9`。このコミットの時点のコーパスは 359 文） | ⏳ | ⏳ | ⏳ |
-| Android arm64-v8a | ✅ GHA（`b481dc9`、ELF と 16 KB 境界の静的な検査）、ローカル（以前の固定コミット） | ✅ エミュレータ（以前の固定コミット） | – | 🚧 | ✅ エミュレータ（API 36、4 KB ページ。`09bec65`） |
-| iOS（静的ライブラリ） | ✅ GHA（`b481dc9`）、ローカル（以前の固定コミット） | ✅ シミュレータ（GHA は `b481dc9`、ローカルは以前の固定コミット） | – | – | ✅ シミュレータ（iOS 26.0。`09bec65`） |
-| WebGL（wasm の静的アーカイブ） | ✅ `b481dc9` でローカル（emsdk 3.1.38）と GHA（3.1.38 と 4.0.19） | ✅ node（`b481dc9` で smoke、16/16 の比較は `09bec65`）、✅ headless Chrome 159（macOS、`09bec65`） | – | – | ✅ 6000.0.87f1、6000.3.19f1 を headless Chrome で（`09bec65`）。🚧 ほかのブラウザ、実機、6000.5 |
+| Android arm64-v8a | ✅ GHA（`b481dc9`、ELF と 16 KB 境界の静的な検査）、ローカル（以前の固定コミット） | ✅ エミュレータ（以前の固定コミット）。エミュレータ上の IL2CPP プレイヤー（`b481dc9`） | – | 🚧 | ✅ エミュレータ（API 36、4 KB ページ。`b481dc9`） |
+| iOS（静的ライブラリ） | ✅ GHA（`b481dc9`）、ローカル（以前の固定コミット） | ✅ シミュレータ（GHA は `b481dc9`、ローカルは以前の固定コミット） | – | – | ✅ シミュレータ（iOS 26.0。`b481dc9`） |
+| WebGL（wasm の静的アーカイブ） | ✅ `b481dc9` でローカル（emsdk 3.1.38）と GHA（3.1.38 と 4.0.19） | ✅ node（`b481dc9` で smoke、16/16 の比較は `09bec65`）、✅ headless Chrome 159（macOS、`b481dc9`） | – | – | ✅ 6000.0.87f1、6000.3.19f1 を headless Chrome で（`b481dc9`）。🚧 ほかのブラウザ、実機、6000.5 |
 
 OS ごとのビルド手順は [docs/BUILDING.md](docs/BUILDING.md)、Android / iOS は [docs/MOBILE.md](docs/MOBILE.md)、
 WebGL は [docs/WEBGL.md](docs/WEBGL.md)、今後の予定は [docs/ROADMAP.md](docs/ROADMAP.md) にあります（いずれも英語）。
@@ -259,11 +263,10 @@ Android arm64-v8a は静的な検査）。[docs/CI_SETUP.md](docs/CI_SETUP.md) �
 > [!NOTE]
 > ネイティブバイナリは `main` / `develop` ブランチには置いていません。CI でビルドし、
 > リリース成果物（`upm` ブランチと `upm/vX.Y.Z` タグ、GitHub Release の `.tgz`）にだけ含めます。
-> **リリース・`upm` ブランチ・タグは、まだ 1 つもありません。** そのため方法 A と B は、最初のリリースを公開するまで使えません。
-> それまでは方法 C を使い、ネイティブライブラリを自分でビルドしてください。
-> 詳しくは [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) を見てください。
+> 方法 A と B には、macOS（universal）、Windows x64、Linux x86_64、Android arm64-v8a、iOS（実機用とシミュレータ用）の
+> バイナリが入っています。詳しくは [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) を見てください。
 
-### 方法 A：バイナリ入りの Git URL（おすすめ。⏳ 最初のリリース後）
+### 方法 A：バイナリ入りの Git URL（おすすめ。✅ `0.1.0-preview.1`）
 
 Unity で **Window > Package Manager > + > Add package from git URL…** を開き、次を入力します。
 
@@ -271,7 +274,6 @@ Unity で **Window > Package Manager > + > Add package from git URL…** を開�
 https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
 ```
 
-この URL は、最初のリリースで `upm` ブランチと `upm/v0.1.0-preview.1` タグを公開してはじめて使えるようになります。
 `upm` ブランチはパッケージを（ネイティブバイナリごと）ルートに置いているので、`?path=` は要りません。
 `Packages/manifest.json` に直接書く場合は次のとおりです。
 
@@ -283,18 +285,20 @@ https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
 }
 ```
 
-ローカルでのリリース予行演習（公開はしていません）では、macOS universal・Android・iOS（実機用とシミュレータ用）の
-プラグインを入れたパッケージ（178 ファイル）を、新規の Unity 6000.3.19f1 プロジェクトへ `file:` のフォルダ、
-`git+file://` の `upm/v*` タグ、`.tgz`（19.06 MB）の 3 通りで入れました。エラーは 0 件で、実推論が動き、
-パッケージのテストは EditMode 4/4・PlayMode 21/21 でした（その後にテストを追加する前の数です）。
-[docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) を見てください。
+この URL を GitHub から新規の Unity 6000.0.87f1 プロジェクトに入れて確かめました（macOS 26.2、Apple M4 Max、2026-12-16）。
+実モデルでのパッケージのテストは EditMode 4/4、PlayMode 34/34、スキップ 0、`NativeBackendTests` 4/4、`error CS` なしでした。
+ほかの Unity の版では、GitHub からの導入はまだ試していません。`upm/v0.1.0-preview.1` の中身は、リリースの実行が用意した
+パッケージで、リリースの `.tgz` とバイト単位で同じです。[docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) を見てください。
 
-<!-- TODO(verify): 最初の upm/v* タグを公開し、新規プロジェクトへ入れて確認する。URL は release.yml と揃える。 -->
-
-### 方法 B：GitHub Releases の tarball（⏳ 最初のリリース後）
+### 方法 B：GitHub Releases の tarball（✅ `0.1.0-preview.1`）
 
 [Releases](https://github.com/ayutaz/uMecari/releases) から `com.ayutaz.umecari-<version>.tgz` を取得し、
 **Package Manager > + > Add package from tarball…** で追加します。
+
+`0.1.0-preview.1` の tarball（リリースのワークフローがビルドしたもの。
+[実行 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)）は、Unity 6000.0.87f1 と 6000.3.19f1 の
+新規プロジェクトに入れて確かめました（macOS arm64、2026-12-16）。実モデルでのパッケージのテストは EditMode 4/4、
+PlayMode 34/34、スキップ 0、`error CS` なしでした。
 
 ### 方法 C：ソースツリーの Git URL（開発者向け）
 
@@ -302,7 +306,7 @@ https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
 https://github.com/ayutaz/uMecari.git?path=/Packages/com.ayutaz.umecari
 ```
 
-リリース後は、`…?path=/Packages/com.ayutaz.umecari#v0.1.0-preview.1` のようにタグで版を固定できます（タグはまだありません）。
+`…?path=/Packages/com.ayutaz.umecari#v0.1.0-preview.1` のようにタグで版を固定できます。
 この方法では C# のソースだけが入り、**ネイティブバイナリは入りません**。ライブラリを自分でビルドし、
 `Runtime/Plugins/<platform>/` へ置いてください（[docs/BUILDING.md](docs/BUILDING.md)）。置かないと、
 `MecariAnalyzer` が `MecariNativeException`（ネイティブライブラリを読み込めない）を投げます。

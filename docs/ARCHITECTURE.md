@@ -104,9 +104,11 @@ no `System.Text.Json`, no `dynamic`, no reflection-heavy LINQ. `Runtime/link.xml
 `[Preserve]` attribute. IL2CPP is 🚧 overall.
 
 Players verified so far (Unity 6000.3.19f1 unless stated, macOS 26.2 host (Apple M4 Max), pymecari-built
-library from an **earlier pin** (`09bec65`; the iOS Simulator and Android emulator IL2CPP players used `e574794`, see [MOBILE.md](MOBILE.md)), real `prons_pitch` model, smoke runner, 2026-12-15). Each run reported
-`IsRealInference == true` and `backend = native` (WebGL: `backend = webgl`). 🚧 The players have not been re-run
-with the `b481dc9` library yet (its native output is byte-identical to the earlier pins on these platforms):
+library from the current pin `b481dc9` — the `v0.1.0-preview.1` release libraries for macOS, iOS and
+Android, the locally built 3.1.38 archive for WebGL —, real `prons_pitch` model, smoke runner,
+2026-12-16; the same players had passed on the earlier pins `09bec65` / `e574794`). Each run reported
+`IsRealInference == true` and `backend = native` (WebGL: `backend = webgl`), and
+`今日はいい天気ですね。` → `きょーわいーてんきですね` ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)):
 
 | Player | Status |
 |---|---|
@@ -120,7 +122,7 @@ with the `b481dc9` library yet (its native output is byte-identical to the earli
 On Unity 6000.0.87f1 only the Editor tests, the macOS Mono player and the WebGL build were run; IL2CPP
 players (iOS / Android / desktop) and devices have not been run on 6000.0.
 Steps for the mobile players: [MOBILE.md](MOBILE.md).
-<!-- TODO(verify): every player above re-run with the b481dc9 library; IL2CPP desktop players (macOS / Windows / Linux), physical iOS / Android devices, IL2CPP players on Unity 6000.0.x, unity-il2cpp.yml on CI. -->
+<!-- TODO(verify): IL2CPP desktop players (macOS / Windows / Linux), physical iOS / Android devices, IL2CPP players on Unity 6000.0.x, unity-il2cpp.yml on CI. -->
 
 ---
 
@@ -482,8 +484,9 @@ Platform status of the native build (pymecari-built library) on the current pin 
 are from GitHub Actions Native Build ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185), commit `ff728ea`, GitHub-hosted runners;
 every label: exactly 12 `mecari_*` exports, dependency check, real-model `ctypes` smoke, `check_golden.py`,
 `build_info` `pymecari_native_version` = `0.1.dev1+gb481dc9`) and local builds; mobile and WebGL rows
-from Native Mobile / Native WebGL runs. Unity players were last run on earlier pins (`09bec65`; mobile IL2CPP players `e574794`) (🚧 on `b481dc9`).
-<!-- TODO(verify): Unity players (macOS Mono, iOS Simulator / Android emulator IL2CPP, WebGL in headless Chrome) and local Android / iOS / em4 rebuilds on b481dc9. -->
+from Native Mobile / Native WebGL runs. Unity players were re-run on `b481dc9` on 2026-12-16 (see the player
+table above).
+<!-- TODO(verify): local Android / iOS / em4 rebuilds on b481dc9. -->
 
 | Label | Status |
 |---|---|
@@ -494,9 +497,9 @@ from Native Mobile / Native WebGL runs. Unity players were last run on earlier p
 | `linux-x86_64` (manylinux_2_28) | ✅ GitHub Actions: `libmecari_capi.so` 5,818,824 B, max GLIBC 2.27, GLIBCXX 3.4.21, exactly 12 `mecari_*` exports, real-model smoke passed, golden 391/391. Previous pin `09bec65`: 5,818,264 B (+ `__start_pb_defaults` / `__stop_pb_defaults`). Not built locally |
 | `windows-x64` (clang-cl) | ✅ GitHub Actions (clang-cl 22.1.3, static CRT `/MT`): `mecari_capi.dll` 4,761,088 B, 12 exports, dependency check and real-model smoke passed, golden 391/391 (evaluation-order bug fixed). Previous pin `09bec65`: 4,760,576 B, depends only on KERNEL32, ADVAPI32 and dbghelp, but **wrong output** (354/359 identical, [run 49521927549](https://github.com/ayutaz/uMecari/actions/runs/49521927549)). Not built locally |
 | `windows-arm64` | ✅ GitHub Actions, opt-in label, `windows-11-arm` ([run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942), commit `6502d36`, same pin): `mecari_capi.dll` 4,412,928 B, 12 exports, smoke passed, golden 359/359 (the corpus had 359 sentences at that commit). Previous pin `09bec65`: 4,412,416 B, depends on KERNEL32 and dbghelp ([run 49480540593](https://github.com/ayutaz/uMecari/actions/runs/49480540593)), not compared with the golden data. Not built locally |
-| `android-arm64` | ✅ GitHub Actions Native Mobile ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362), commit `ff728ea`): built without the removed `0200` staging patch; ELF checks, every `LOAD` segment ≥ 16 KB aligned (static checks only, no emulator in CI). 🚧 Not rebuilt locally and no emulator smoke / Unity player on `b481dc9`. Previous pin `09bec65`: local build (NDK 28.2, API 24, 4,117,216 B stripped, 12 exports, NEEDED liblog/libc/libm/libdl), emulator smoke ✅; Unity IL2CPP player on an arm64 emulator ✅ with the `e574794` library (API 36, 4 KB pages); no 16 KB-page device, no physical device ([MOBILE.md](MOBILE.md)) |
-| iOS (static / xcframework) | ✅ GitHub Actions Native Mobile ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)): device + simulator arm64 built; `capi_smoke` in the iOS Simulator with the real model (engine_create 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー`). 🚧 Not rebuilt locally and no Unity player on `b481dc9`. Previous pin `09bec65`: local build (device `.a` 19,691,136 B, simulator `.a` 19,721,768 B, xcframework), Unity IL2CPP player in the iOS Simulator ✅ with the `e574794` library (iPhone 17 Pro, iOS 26.0, arm64); no device run ([MOBILE.md](MOBILE.md)) |
-| WebGL (wasm32 static archive) | ✅ GitHub Actions Native WebGL ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)): Emscripten 3.1.38 and 4.0.19 archives built (both subako_nlp patches), node smoke, `UCaseMap` symbol check (`UMecariUCaseMap`). ✅ 3.1.38 archive rebuilt locally (19,217,190 B), node smoke OK. 🚧 4.0.19 not rebuilt locally, Unity WebGL players not re-run on `b481dc9`. Previous pin `09bec65`: 3.1.38 (19,214,148 B) and 4.0.19 (19,392,198 B), node smoke byte-identical to the native library (16/16); the 3.1.38 archive ✅ linked into Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds and run in headless Chrome 159 on macOS; 4.0.19 archive not linked by Unity yet ([WEBGL.md](WEBGL.md), §11) |
+| `android-arm64` | ✅ GitHub Actions Native Mobile ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362), commit `ff728ea`): built without the removed `0200` staging patch; ELF checks, every `LOAD` segment ≥ 16 KB aligned (static checks only, no emulator in CI). ✅ Unity 6000.3.19f1 IL2CPP player on an arm64 emulator (API 36, 4 KB pages) on `b481dc9` with the `v0.1.0-preview.1` release libraries ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)), 2026-12-16. 🚧 Not rebuilt locally and no C smoke on the emulator on `b481dc9`. Previous pin `09bec65`: local build (NDK 28.2, API 24, 4,117,216 B stripped, 12 exports, NEEDED liblog/libc/libm/libdl), emulator smoke ✅; Unity IL2CPP player on an arm64 emulator ✅ with the `e574794` library (API 36, 4 KB pages); no 16 KB-page device, no physical device ([MOBILE.md](MOBILE.md)) |
+| iOS (static / xcframework) | ✅ GitHub Actions Native Mobile ([run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362)): device + simulator arm64 built; `capi_smoke` in the iOS Simulator with the real model (engine_create 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー`). ✅ Unity 6000.3.19f1 IL2CPP player in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64) on `b481dc9` with the `v0.1.0-preview.1` release libraries ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)), 2026-12-16. 🚧 Not rebuilt locally on `b481dc9`. Previous pin `09bec65`: local build (device `.a` 19,691,136 B, simulator `.a` 19,721,768 B, xcframework), Unity IL2CPP player in the iOS Simulator ✅ with the `e574794` library (iPhone 17 Pro, iOS 26.0, arm64); no device run ([MOBILE.md](MOBILE.md)) |
+| WebGL (wasm32 static archive) | ✅ GitHub Actions Native WebGL ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)): Emscripten 3.1.38 and 4.0.19 archives built (both subako_nlp patches), node smoke, `UCaseMap` symbol check (`UMecariUCaseMap`). ✅ 3.1.38 archive rebuilt locally (19,217,190 B), node smoke OK. ✅ the 3.1.38 archive linked into Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds and run in headless Chrome 159 on macOS on `b481dc9` (2026-12-16). 🚧 4.0.19 not rebuilt locally on `b481dc9`. Previous pin `09bec65`: 3.1.38 (19,214,148 B) and 4.0.19 (19,392,198 B), node smoke byte-identical to the native library (16/16); the 3.1.38 archive ✅ linked into Unity 6000.0.87f1 / 6000.3.19f1 WebGL builds and run in headless Chrome 159 on macOS; 4.0.19 archive not linked by Unity yet ([WEBGL.md](WEBGL.md), §11) |
 
 On the previous pin, GitHub Actions Native Build ([run 49497090980](https://github.com/ayutaz/uMecari/actions/runs/49497090980), commit `6f04201`, pin `09bec65`) built and verified
 linux-x86_64, linux-aarch64, windows-x64 and macos-x86_64 (5,399,072 B): 12 exports, dependency
