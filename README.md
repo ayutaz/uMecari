@@ -8,7 +8,7 @@ A Unity SDK for [Google Mecari](https://github.com/google/mecari): predict the *
 and **lexical pitch accent** of Japanese text, on device, by calling the official Mecari C++ core.
 
 > uMecari is an unofficial, community-maintained project. It is not a Google product.
-> Preview release ([`0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1)); APIs may still change.
+> Preview release ([`0.1.0-preview.2`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2)); APIs may still change.
 
 ## Features
 
