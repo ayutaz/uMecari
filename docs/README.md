@@ -24,6 +24,7 @@ Start with the [repository README](../README.md) ([日本語](../README_ja.md)) 
 | [BUILDING.md](BUILDING.md) | Building the native library from the pinned pymecari sources, per platform. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Assemblies, backends, the C ABI boundary and the threading model. |
 | [CI_SETUP.md](CI_SETUP.md) | GitHub Actions workflows, what runs without a Unity license, secrets. |
+| [PLAYER_CHECKS.md](PLAYER_CHECKS.md) | Running locally built Windows / Linux players on GitHub-hosted runners, without a Unity license. |
 | [DISTRIBUTION.md](DISTRIBUTION.md) | How native binaries reach users: the `upm` branch, release `.tgz`, package sizes. |
 | [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) | Manual checks before publishing a release, and the last results. |
 | [ROADMAP.md](ROADMAP.md) | Phases of the project and the state of each item. |

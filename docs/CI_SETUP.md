@@ -92,6 +92,7 @@ not results; see the state table below for what has actually run on GitHub.
 | WebGL | `webgl.yml` | **manual only** | yes (fails without) |
 | Release | `release.yml` | tag `v*.*.*`, manual | optional (install test; reported as NOT run without it) |
 | Publish upm branch | `upm-publish.yml` | **manual only** (`version`, `source` = `release` \| `run`, `run_id`) | no |
+| Player Run | `player-run.yml` | **manual only** (`release_tag` of a `player-check-*` draft, `assets`, `model`, `bench`) | no |
 | Unity License Check | `unity-license-check.yml` | `workflow_call` only | (used by the Unity workflows and Release) |
 
 What the manual Unity workflows do (design, not results):
@@ -117,6 +118,23 @@ What the manual Unity workflows do (design, not results):
   `scripts/ci/publish_upm_branch.sh` (the same script as Release's `upm-branch` job): fails if the
   tag exists, plain atomic `git push`, never `--force`. Nothing is rebuilt and the release is not
   modified. Permissions: `contents: write` (push, and reading drafts), `actions: read`.
+- **Benchmark** (`benchmark.yml`): `native-lib` calls `native-build.yml` for `linux-x86_64,macos-arm64,windows-x64`
+  (restored from the native build cache when the inputs are unchanged). `bench` runs on `ubuntu-24.04`, `macos-15`
+  and `windows-2025`: checks that the library's `build_info.json` `pymecari_commit` equals
+  `native/upstream/PYMECARI`, downloads the four models of `models-20261212` (sha256-verified, cached), and runs
+  `benchmarks/run_ci.sh` (UMecari.Benchmarks, plus the native C and Python ctypes runners on Linux / macOS; on
+  Windows those are reported as *skipped* in the job summary and `status.txt`, since `bench_capi.c` is POSIX-only).
+  Inputs: `quick` (1 measured pass: a smoke of the harness, not benchmark numbers) and `models`. No secrets,
+  `contents: read`, never a required check. GitHub-hosted runners are shared VMs: numbers vary by 10–30% between
+  runs and are not comparable to the local results in [BENCHMARKS.md](BENCHMARKS.md); use them for trends only.
+- **Player Run** (`player-run.yml`, no Unity license needed): runs Windows x64 / Linux x86_64 players (Mono or
+  IL2CPP) that a maintainer built locally and attached to a temporary **draft** release `player-check-*`
+  (`scripts/ci/stage_player.sh` zips them, writes `SHA256SUMS` and prints the `gh` commands). Jobs: Plan (validate
+  inputs, list the draft) → Fetch (download + `SHA256SUMS` check; with Plan the only job with `contents: write`,
+  because drafts are visible only to write tokens) → Run (`windows-2022` / `ubuntu-24.04`, read-only token:
+  `-umecariSmoke` with the real model, report checked by `scripts/ci/player_run.py`, the bundled library's
+  `mecari_build_info` in the summary; optional `-umecariBench`, numbers labelled as noisy CI values) → Report (fails
+  unless every planned player ran and passed). Delete the draft afterwards. See [PLAYER_CHECKS.md](PLAYER_CHECKS.md).
 - **WebGL**: `native-webgl.yml` (Emscripten 3.1.38) → `install_webgl.sh` (checks the editor's
   Emscripten) → model in StreamingAssets → build → Playwright smoke that fails unless `backend` is
   `webgl` and `isRealInference` is true → optional GitHub Pages deploy (manual run on `main` with
@@ -143,7 +161,8 @@ history: [STATUS.md](STATUS.md).
 | Compatibility | ✅ library vs the official CLI, 4 models, 0 differences (2 tolerated merges). |
 | Native Mobile | ✅ Android ELF / 16 KB alignment checks (static only); iOS `capi_smoke` in the Simulator with a real model. No device, no Unity player on CI. |
 | Native WebGL | ✅ Emscripten 3.1.38 and 4.0.19 archives, node smoke, `UMecariUCaseMap` symbol check. |
-| Benchmark | ⏳ no run yet. <!-- TODO(verify): run URL --> |
+| Benchmark | ⏳ no run yet (the workflow was rewritten on 2026-12-16; it passed BenchmarkDotNet arguments the custom runner rejects, so it could not have succeeded before). <!-- TODO(verify): run URL --> |
+| Player Run | ⏳ never run on GitHub. <!-- TODO(verify): player-run.yml run URL --> |
 | Unity Tests, Unity Build, Unity IL2CPP, WebGL | ⏳ manual only, never run on GitHub (no Unity license secret, so a run would fail in its `License` job by design). |
 | Release | ✅ tag `v0.1.0-preview.1` ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)): every build / verify / package job green, draft created; `Install test` skipped (no license) and run locally instead; `Publish upm branch` not requested. Published as a pre-release on 2026-12-16; the `upm` branch was pushed by hand ([below](#running-workflows-with-gh)). 🚧 The `webgl` job (WebGL archives in the package) was added after that release and has not run on GitHub. <!-- TODO(verify): release run with the webgl job --> |
 | Publish upm branch | ⏳ never run on GitHub. `scripts/ci/publish_upm_branch.sh` was run locally (2026-12-16, macOS) against a scratch bare repository with the `v0.1.0-preview.1` tarball: tree identical to the real `upm/v0.1.0-preview.1` (`f4e84a8…`), a second run fails (tag exists), a concurrent update of `upm` makes the push fail with neither ref changed. <!-- TODO(verify): upm-publish.yml run URL --> |
@@ -271,7 +290,8 @@ gh workflow run native-webgl.yml -f emscripten=3.1.38,4.0.19
 
 gh workflow run dotnet-tests.yml
 gh workflow run compatibility.yml
-gh workflow run benchmark.yml -f filter='*Analyze*'
+gh workflow run benchmark.yml -f quick=true                    # smoke of the harness, all three OSes
+gh workflow run player-run.yml -f release_tag=player-check-YYYYMMDD -f model=prons_pitch -f bench=false
 
 # Unity (manual only; fail in the License job until the Unity secrets are set)
 gh workflow run unity-tests.yml
@@ -332,7 +352,9 @@ tag only in a manual run with `publish_upm_branch=true`.
 | `unity-smoke-*`, `unity-il2cpp-smoke-*` | Unity Build / IL2CPP | `smoke-result.json`, `player.log` | 14 d |
 | `webgl-build`, `webgl-smoke` | WebGL | site, screenshot, console log | 7 / 14 d |
 | `compatibility-report` | Compatibility | diff report | 30 d |
-| `benchmark-results` | Benchmark | BenchmarkDotNet results | 90 d |
+| `benchmark-<label>` | Benchmark | JSON / Markdown reports, `status.txt`, per-runner JSON | 90 d |
+| `player-zip-<os>-<backend>-<unity>` | Player Run (Fetch) | the player zip handed to the Run job | 1 d |
+| `player-run-<os>-<backend>-<unity>` | Player Run | `smoke.json`, `player.log`, `native-info.json`, `bench.json` / `bench-summary.md` (bench=true) | 14 d |
 | `release-assets`, `upm-package`, `release-package-test-results`, `install-test-results` | Release | tgz, `umecari-native-<label>-v<version>.zip` (including `webgl-em3.1.38` / `webgl-em4.0.19` with `build_info.json`), `SHA256SUMS`; staged package; TRX of the .NET tests against the packaged library; NUnit XML of the install test | 30 / 7 / 14 / 14 d |
 
 ## Caches
@@ -400,7 +422,7 @@ gh cache delete <key>        # or: gh cache delete --all
 | Unity test model | `-umecariTestModelDir /github/workspace/build/models` |
 | .NET native tests | `UMECARI_NATIVE_LIB`, `UMECARI_TEST_MODEL_DIR`, `UMECARI_REQUIRE_NATIVE=1` (fail instead of ignore) |
 | Compatibility | `python3 -I scripts/compat/compare.py --lib --cli --runfiles --model --report --json` for readings, readings_pitch, prons, prons_pitch; library + CLI built in the same job and Bazel workspace (linux-x86_64, manylinux_2_28; the CLI does not build on macOS) |
-| Benchmarks | first `.csproj` under `benchmarks/` outside `benchmarks/compare/` (BenchmarkDotNet; `--filter --exporters github json --artifacts`); env `UMECARI_NATIVE_LIB`, `UMECARI_TEST_MODEL_DIR` |
+| Benchmarks | `bash benchmarks/run_ci.sh <lib> <models-dir>`; env `BENCH_QUICK`, `BENCH_MODELS`, `BENCH_PLATFORM`, `BENCH_OUT_DIR` (see [benchmarks/README.md](../benchmarks/README.md)) |
 | Release | `Packages/com.ayutaz.umecari/{LICENSE.md, Third Party Notices.md}`, `.meta` for every packaged file; `INSTALL_LABELS` = `macos-universal linux-x86_64 windows-x64 android-arm64 ios-arm64 ios-simulator-arm64` |
 
 ## Pinned versions
