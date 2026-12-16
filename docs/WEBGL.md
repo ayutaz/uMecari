@@ -22,14 +22,18 @@ history: [STATUS.md](STATUS.md).
 | Unity-side compression (gzip / Brotli), threads, other exception settings | 🚧 not run (the runs use *Compression Format: Disabled*) |
 | CI `native-webgl.yml` (em3 + em4 archives, node smoke, `UCaseMap` symbol check) | ✅ GitHub Actions, pin `b481dc9` |
 | CI `webgl.yml` (Unity WebGL build + browser test) | 🚧 manual-only; not run on GitHub (needs the Unity license secrets, which are not configured) |
-| WebGL archive in the release package | ⏳ not shipped yet: build and install it yourself (below) |
+| WebGL archives (em3 + em4) in the release package | 🚧 `release.yml` stages both from the release after `v0.1.0-preview.1` (not run on GitHub yet); a Unity WebGL build from the archive inside an immutable package (`.tgz` / Git URL) has not run. `v0.1.0-preview.1` has no archive: build and install it yourself (below) |
 
 <!-- TODO(verify): local em4 (4.0.19) archive rebuild and size on b481dc9; 16/16 compare_native.py (em3 + em4) on b481dc9 -->
 
 ## Quick start
 
-1. **Build the archive** for your editor's Emscripten line and install it into the package
-   ([§3](#3-building)). Unity 6000.0–6000.3 need the 3.1.38 archive, 6000.5+ the 4.0.19 one:
+1. **Get the archive.** Releases after `v0.1.0-preview.1` ship both archives in the package
+   (`Runtime/Plugins/WebGL/`; the editor keeps the one of its Emscripten line, [§3](#3-building)),
+   so nothing needs to be built (🚧 not yet verified from an installed release package).
+   Otherwise build the archive for your editor's Emscripten line and install it into the package
+   ([§3](#3-building)). Unity 6000.0–6000.4 need the 3.1.38 archive, 6000.5+ the 4.0.19 one
+   ([§5](#5-unity-requirements-and-limits)):
 
    ```bash
    MODEL=build/models/mecari_prons_pitch.bin.xz native/webgl/build_webgl.sh build/native/webgl-em3.1.38
@@ -128,7 +132,7 @@ Requirements: bash, Python 3, Bazelisk (Bazel 9), a host clang (for Bazel host t
 node (smoke test). `build_webgl.sh` installs emsdk itself.
 
 ```bash
-# Emscripten 3.1.38 archive = Unity 6000.0–6000.3 (6000.0.87f1 / 6000.3.19f1 bundle 3.1.39-git), 4.0.19 = Unity 6000.5+
+# Emscripten 3.1.38 archive = Unity 6000.0–6000.4 (6000.0.87f1 / 6000.3.19f1 bundle 3.1.39-git), 4.0.19 = Unity 6000.5+
 # (check your editor:
 #   <Editor>/PlaybackEngines/WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt)
 MODEL=build/models/mecari_prons_pitch.bin.xz native/webgl/build_webgl.sh build/native/webgl-em3.1.38
@@ -162,8 +166,8 @@ PluginImporter meta (`native/webgl/unity-meta/`, WebGL only) to
 
 | Archive | Emscripten | Define constraint | Unity |
 |---|---|---|---|
-| `libmecari_capi_webgl_em3.a` | 3.x (built with 3.1.38) | `!UNITY_6000_5_OR_NEWER` | 6000.0–6000.3 (✅ 6000.0.87f1, 6000.3.19f1; 6000.4 unverified) |
-| `libmecari_capi_webgl_em4.a` | 4.x (4.0.19) | `UNITY_6000_5_OR_NEWER` | 6000.5+ (🚧 not run in Unity) |
+| `libmecari_capi_webgl_em3.a` | 3.x (built with 3.1.38) | `!UNITY_6000_5_OR_NEWER` | 6000.0–6000.4 per Unity's manual (✅ 6000.0.87f1, 6000.3.19f1; 🚧 6000.4 not run) |
+| `libmecari_capi_webgl_em4.a` | 4.x (4.0.19) | `UNITY_6000_5_OR_NEWER` | 6000.5+ per Unity's manual (🚧 not run in Unity) |
 
 **Only one archive may reach the build.** PluginImporter `defineConstraints` are not applied to
 native static libraries: with both archives installed, Unity 6000.3.19f1 passed both to `emar` and
@@ -183,7 +187,10 @@ matching archive is missing, the Unity WebGL link fails with undefined `mecari_*
 CI: `.github/workflows/native-webgl.yml` (push/PR on `native/webgl/**` and the pymecari pin,
 manual, `workflow_call`) builds the archive per requested Emscripten version on ubuntu-24.04,
 runs the node smoke test with the real model, checks the 12 exported `mecari_*` symbols and
-uploads `native-webgl-em<version>`. `webgl.yml` calls it for Emscripten 3.1.38, checks the
+uploads `native-webgl-em<version>` (the build log goes to `log-native-webgl-em<version>`).
+`release.yml` calls it for 3.1.38 and 4.0.19, checks each `build_info.json` (pymecari pin, ABI 1,
+exact Emscripten version, archive SHA256) and installs both archives into the release package.
+`webgl.yml` calls it for Emscripten 3.1.38, checks the
 artifact's `SHA256SUMS`, runs `install_webgl.sh` (with `UNITY_EMSCRIPTEN=3.1.39-git` for 6000.0.87f1 /
 6000.3.19f1; other editors must pass `unityEmscripten`, 6000.5+ is refused because it needs em4),
 stages the model in StreamingAssets, builds the player, checks that the archive was linked, and
@@ -260,8 +267,22 @@ All with the real `mecari_prons_pitch.bin.xz`, macOS arm64; node 25 unless a Uni
   editor's Emscripten. Unity 6000.0.87f1 and 6000.3.19f1 both bundle Emscripten **3.1.39-git**
   (upstream commit `a2ee372`, after the 3.1.38 release; Unity's clang 17 fork), read from
   `emscripten-version.txt` of the installed editors. The archive built with upstream emsdk **3.1.38** links and runs
-  in both (§6). 6000.5+ is expected to use 4.0.19 (`docs/RESEARCH.md` §5.5; not checked in an
-  installed editor), 6000.4 is unverified.
+  in both (§6). Unity's manual page *Web native plug-ins for Emscripten* lists Emscripten
+  **3.1.38-unity** ("Unity 2023.2 and later") in the 6000.0–6000.4 manuals and **4.0.19-unity**
+  ("Unity 6000.5 and later") in the 6000.5–6000.7 manuals
+  ([6000.4](https://docs.unity3d.com/6000.4/Documentation/Manual/webgl-native-plugins-with-emscripten.html),
+  [6000.5](https://docs.unity.com/en-us/engine/6000.5/manual/platform-specific/webgl/develop/native-plugins-with-emscripten));
+  the [6000.5.0a9 release notes](https://unity.com/releases/editor/whats-new/6000.5.0a9) say
+  "Updated Emscripten SDK compiler toolchain used by Unity's Web platform from earlier Emscripten
+  3.1.38 to version 4.0.19". Hence em3 for 6000.0–6000.4 and em4 for 6000.5+. The
+  `emscripten-version.txt` of a 6000.4 or 6000.5+ editor has not been read, and no uMecari build ran
+  on those lines. <!-- TODO(verify): emscripten-version.txt of 6000.4 and 6000.5+ editors; WebGL build on 6000.4 (em3) and 6000.5+ (em4) -->
+- **Unity 6000.5 enables *WebAssembly 2023* by default** (same 6000.5.0a9 release notes). For that
+  target Unity's 6000.5 manual lists the plug-in compiler flags `-msimd128 -fwasm-exceptions
+  -mbulk-memory -mnontrapping-fptoint -msse4.2 -sSUPPORT_LONGJMP=wasm`. The em4 archive is built with
+  the default flags plus `EH_MODE=portable` (it links with `-fwasm-exceptions` under `emcc`, §4);
+  whether Unity 6000.5+ links and runs it with *WebAssembly 2023* on is not verified.
+  <!-- TODO(verify): em4 archive in a Unity 6000.5+ WebGL build with WebAssembly 2023 on -->
 - **Unity's Emscripten is not a release.** The em3 archive is built with upstream 3.1.38; linking it
   with Unity's 3.1.39-git toolchain and sysroot (libc++, JS libraries) is verified only for the two
   editors above. The em4 archive has not been linked by Unity.
@@ -340,5 +361,6 @@ Fixes needed for these runs (all in the repository now):
 Also, `install_webgl.sh` maps `UNITY_EMSCRIPTEN=X.Y.Z-git` to release `X.Y.(Z-1)` (§3).
 
 Not verified: other browsers and headed Chrome, mobile browsers and real devices, Unity-side
-gzip/Brotli builds, `webgl.yml` / GameCI on GitHub, Unity 6000.5+ (em4 archive), and Core async paths
-with real asynchronous work on WebGL (model download, `Task.Delay` retries).
+gzip/Brotli builds, `webgl.yml` / GameCI on GitHub, Unity 6000.4, Unity 6000.5+ (em4 archive), a build
+from the archive inside an immutable package (release `.tgz` / Git URL), and Core async paths with
+real asynchronous work on WebGL (model download, `Task.Delay` retries).

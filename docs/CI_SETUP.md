@@ -81,7 +81,7 @@ not results; see the state table below for what has actually run on GitHub.
 |---|---|---|---|
 | Native Build | `native-build.yml` | push/PR (native, scripts), manual, `workflow_call` | no |
 | Native Mobile | `native-mobile.yml` | push (native) to main/develop, manual, `workflow_call` (used by Release and Unity Build) | no |
-| Native WebGL | `native-webgl.yml` | push/PR (`native/webgl`, pin), manual, `workflow_call` (used by WebGL) | no |
+| Native WebGL | `native-webgl.yml` | push/PR (`native/webgl`, pin), manual, `workflow_call` (used by WebGL and Release) | no |
 | .NET Tests | `dotnet-tests.yml` | push/PR (Core, tests, native), manual | no |
 | Unity Compile | `unity-compile.yml` | push/PR (everything except docs), manual | no |
 | Compatibility | `compatibility.yml` | push/PR (native, scripts, golden), weekly (Mon 04:17 UTC), manual | no |
@@ -91,6 +91,8 @@ not results; see the state table below for what has actually run on GitHub.
 | Unity IL2CPP | `unity-il2cpp.yml` | **manual only** | yes (fails without) |
 | WebGL | `webgl.yml` | **manual only** | yes (fails without) |
 | Release | `release.yml` | tag `v*.*.*`, manual | optional (install test; reported as NOT run without it) |
+| Publish upm branch | `upm-publish.yml` | **manual only** (`version`, `source` = `release` \| `run`, `run_id`) | no |
+| Player Run | `player-run.yml` | **manual only** (`release_tag` of a `player-check-*` draft, `assets`, `model`, `bench`) | no |
 | Unity License Check | `unity-license-check.yml` | `workflow_call` only | (used by the Unity workflows and Release) |
 
 What the manual Unity workflows do (design, not results):
@@ -103,6 +105,36 @@ What the manual Unity workflows do (design, not results):
   Android / iOS libraries (`native-mobile.yml`) and fails a target whose plugin is missing.
   WebGL is not built here (see WebGL).
 - **Unity IL2CPP**: Linux, Windows and macOS IL2CPP players; the Linux player is run headless.
+- **Release** (license-free parts): desktop (`native-build.yml`), mobile (`native-mobile.yml`) and
+  WebGL (`native-webgl.yml`, Emscripten 3.1.38 + 4.0.19) libraries → staged package (both WebGL
+  archives, after their `build_info.json` is checked against the pymecari pin, ABI 1 and the exact
+  Emscripten version) → `npm pack` → `verify-package` → draft release.
+- **Publish upm branch** (`upm-publish.yml`): takes `com.ayutaz.umecari-X.Y.Z.tgz` + `SHA256SUMS`
+  from the GitHub release `vX.Y.Z` (draft or published; `source=release`) or from the `release-assets`
+  artifact of a successful `release.yml` run that built the tag commit (`source=run`, `run_id`),
+  verifies the tarball's own `SHA256SUMS` entry, extracts it into an empty directory, checks name,
+  version, native plugins and `check_unity_package.py` (as of the tag), and pushes the extracted
+  `package/` unchanged to the `upm` branch + annotated tag `upm/vX.Y.Z` with
+  `scripts/ci/publish_upm_branch.sh` (the same script as Release's `upm-branch` job): fails if the
+  tag exists, plain atomic `git push`, never `--force`. Nothing is rebuilt and the release is not
+  modified. Permissions: `contents: write` (push, and reading drafts), `actions: read`.
+- **Benchmark** (`benchmark.yml`): `native-lib` calls `native-build.yml` for `linux-x86_64,macos-arm64,windows-x64`
+  (restored from the native build cache when the inputs are unchanged). `bench` runs on `ubuntu-24.04`, `macos-15`
+  and `windows-2025`: checks that the library's `build_info.json` `pymecari_commit` equals
+  `native/upstream/PYMECARI`, downloads the four models of `models-20261212` (sha256-verified, cached), and runs
+  `benchmarks/run_ci.sh` (UMecari.Benchmarks, plus the native C and Python ctypes runners on Linux / macOS; on
+  Windows those are reported as *skipped* in the job summary and `status.txt`, since `bench_capi.c` is POSIX-only).
+  Inputs: `quick` (1 measured pass: a smoke of the harness, not benchmark numbers) and `models`. No secrets,
+  `contents: read`, never a required check. GitHub-hosted runners are shared VMs: numbers vary by 10–30% between
+  runs and are not comparable to the local results in [BENCHMARKS.md](BENCHMARKS.md); use them for trends only.
+- **Player Run** (`player-run.yml`, no Unity license needed): runs Windows x64 / Linux x86_64 players (Mono or
+  IL2CPP) that a maintainer built locally and attached to a temporary **draft** release `player-check-*`
+  (`scripts/ci/stage_player.sh` zips them, writes `SHA256SUMS` and prints the `gh` commands). Jobs: Plan (validate
+  inputs, list the draft) → Fetch (download + `SHA256SUMS` check; with Plan the only job with `contents: write`,
+  because drafts are visible only to write tokens) → Run (`windows-2022` / `ubuntu-24.04`, read-only token:
+  `-umecariSmoke` with the real model, report checked by `scripts/ci/player_run.py`, the bundled library's
+  `mecari_build_info` in the summary; optional `-umecariBench`, numbers labelled as noisy CI values) → Report (fails
+  unless every planned player ran and passed). Delete the draft afterwards. See [PLAYER_CHECKS.md](PLAYER_CHECKS.md).
 - **WebGL**: `native-webgl.yml` (Emscripten 3.1.38) → `install_webgl.sh` (checks the editor's
   Emscripten) → model in StreamingAssets → build → Playwright smoke that fails unless `backend` is
   `webgl` and `isRealInference` is true → optional GitHub Pages deploy (manual run on `main` with
@@ -129,9 +161,11 @@ history: [STATUS.md](STATUS.md).
 | Compatibility | ✅ library vs the official CLI, 4 models, 0 differences (2 tolerated merges). |
 | Native Mobile | ✅ Android ELF / 16 KB alignment checks (static only); iOS `capi_smoke` in the Simulator with a real model. No device, no Unity player on CI. |
 | Native WebGL | ✅ Emscripten 3.1.38 and 4.0.19 archives, node smoke, `UMecariUCaseMap` symbol check. |
-| Benchmark | ⏳ no run yet. <!-- TODO(verify): run URL --> |
+| Benchmark | ⏳ no run yet (the workflow was rewritten on 2026-12-16; it passed BenchmarkDotNet arguments the custom runner rejects, so it could not have succeeded before). <!-- TODO(verify): run URL --> |
+| Player Run | ⏳ never run on GitHub. <!-- TODO(verify): player-run.yml run URL --> |
 | Unity Tests, Unity Build, Unity IL2CPP, WebGL | ⏳ manual only, never run on GitHub (no Unity license secret, so a run would fail in its `License` job by design). |
-| Release | ✅ tag `v0.1.0-preview.1` ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)): every build / verify / package job green, draft created; `Install test` skipped (no license) and run locally instead; `Publish upm branch` not requested. Published as a pre-release on 2026-12-16; the `upm` branch was pushed by hand ([below](#running-workflows-with-gh)). |
+| Release | ✅ tag `v0.1.0-preview.1` ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)): every build / verify / package job green, draft created; `Install test` skipped (no license) and run locally instead; `Publish upm branch` not requested. Published as a pre-release on 2026-12-16; the `upm` branch was pushed by hand ([below](#running-workflows-with-gh)). 🚧 The `webgl` job (WebGL archives in the package) was added after that release and has not run on GitHub. <!-- TODO(verify): release run with the webgl job --> |
+| Publish upm branch | ⏳ never run on GitHub. `scripts/ci/publish_upm_branch.sh` was run locally (2026-12-16, macOS) against a scratch bare repository with the `v0.1.0-preview.1` tarball: tree identical to the real `upm/v0.1.0-preview.1` (`f4e84a8…`), a second run fails (tag exists), a concurrent update of `upm` makes the push fail with neither ref changed. <!-- TODO(verify): upm-publish.yml run URL --> |
 
 Unity tests and players run locally before a release, not on CI ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)).
 The rest of this page describes what the workflows are designed to do, not measured results.
@@ -256,7 +290,8 @@ gh workflow run native-webgl.yml -f emscripten=3.1.38,4.0.19
 
 gh workflow run dotnet-tests.yml
 gh workflow run compatibility.yml
-gh workflow run benchmark.yml -f filter='*Analyze*'
+gh workflow run benchmark.yml -f quick=true                    # smoke of the harness, all three OSes
+gh workflow run player-run.yml -f release_tag=player-check-YYYYMMDD -f model=prons_pitch -f bench=false
 
 # Unity (manual only; fail in the License job until the Unity secrets are set)
 gh workflow run unity-tests.yml
@@ -265,7 +300,9 @@ gh workflow run unity-il2cpp.yml
 gh workflow run webgl.yml -f deploy=false          # build + smoke only
 gh workflow run webgl.yml --ref main               # build + smoke + Pages deploy (deploy defaults to true)
 gh workflow run release.yml -f version=0.1.0-preview.1    # draft release
-gh workflow run release.yml -f version=0.1.0-preview.1 -f publish_upm_branch=true
+gh workflow run release.yml -f version=0.1.0-preview.1 -f publish_upm_branch=true   # rebuilds; see below
+gh workflow run upm-publish.yml -f version=X.Y.Z -f source=release              # upm branch from the release .tgz
+gh workflow run upm-publish.yml -f version=X.Y.Z -f source=run -f run_id=<release run id>
 
 # Follow and inspect
 gh run list --workflow native-build.yml -L 5
@@ -283,24 +320,23 @@ never publishes: review and publish the draft with `gh release edit v0.1.0-previ
 (add `--prerelease` for `-preview` versions). The workflow creates the `upm` branch and `upm/v<version>`
 tag only in a manual run with `publish_upm_branch=true`.
 
-> **Prepare the `upm` branch before publishing.** A manual run with `publish_upm_branch=true` rebuilds
-> every library and replaces the draft's assets (`gh release upload --clobber`), so the artifacts you
-> checked by hand are no longer the ones shipped; after the release is published the workflow refuses
-> to modify it, and the `upm-branch` job (it needs the release job) cannot run for that version any
-> more. Either run it with `publish_upm_branch=true` **before** the manual checks, or, to ship the
-> already-checked artifacts unchanged, push the `upm` branch by hand from the tag run's `upm-package`
-> artifact with the same steps as the `upm-branch` job:
+> **Prepare the `upm` branch from the checked tarball.** A manual run with `publish_upm_branch=true`
+> rebuilds every library and replaces the draft's assets (`gh release upload --clobber`), so the
+> artifacts you checked by hand are no longer the ones shipped; after the release is published the
+> workflow refuses to modify it, and the `upm-branch` job (it needs the release job) cannot run for
+> that version any more. Use **`upm-publish.yml`** instead (before or after publishing): it pushes the
+> content of the release's own `com.ayutaz.umecari-X.Y.Z.tgz`, verified against `SHA256SUMS`, without
+> rebuilding. The same script can be run by hand from a clone with push rights:
 >
 > ```bash
-> gh run download <tag-run-id> -n upm-package -D <empty-dir>     # compare with the .tgz contents first
-> git worktree add --orphan -b upm <wt>      # or: git worktree add -B upm <wt> origin/upm
-> cp -a <empty-dir>/. <wt>/ && cd <wt> && git add -A
-> git commit -m "upm: com.ayutaz.umecari X.Y.Z (from <tag commit>)"
-> git tag -a upm/vX.Y.Z -m "com.ayutaz.umecari X.Y.Z for Git URL installs"
-> git push origin upm && git push origin upm/vX.Y.Z
+> gh release download vX.Y.Z -p com.ayutaz.umecari-X.Y.Z.tgz -p SHA256SUMS -D <empty-dir>
+> (cd <empty-dir> && grep ' com.ayutaz.umecari-X.Y.Z.tgz$' SHA256SUMS | shasum -a 256 -c -)
+> mkdir <extract-dir> && tar -xzf <empty-dir>/com.ayutaz.umecari-X.Y.Z.tgz -C <extract-dir>
+> bash scripts/ci/publish_upm_branch.sh <extract-dir>/package X.Y.Z "$(git rev-list -n1 vX.Y.Z)"
 > ```
 >
-> `v0.1.0-preview.1` was shipped this way ([DISTRIBUTION.md](DISTRIBUTION.md)).
+> `v0.1.0-preview.1` was shipped before this existed: its `upm` branch was pushed by hand from the
+> tag run's `upm-package` artifact with the steps of the `upm-branch` job ([DISTRIBUTION.md](DISTRIBUTION.md)).
 
 ## Artifacts
 
@@ -309,15 +345,17 @@ tag only in a manual run with `publish_upm_branch=true`.
 | `native-<label>` | Native Build (and every caller) | library, `build_info.json`, `SHA256SUMS` (+ `mecari_analyze_main` for linux-x86_64 with `build_cli`); `native-macos-universal` when both macOS slices are built | 30 d |
 | `raw-native-<label>` | Native Build | unverified build output (internal hand-off) | 1 d |
 | `native-ios-arm64`, `native-ios-simulator-arm64`, `native-ios-xcframework`, `native-android-arm64` | Native Mobile (and Release, Unity Build) | `libmecari_capi.a` / `MecariCapi.xcframework` / stripped `libmecari_capi.so` + `symbols/`, `build_info.json`, `SHA256SUMS` | repository default |
-| `native-webgl-em<version>`, `native-webgl-em<version>-log` | Native WebGL | `libmecari_capi_webgl.a`, `build_info.json`, `SHA256SUMS`; build log | 30 / 7 d |
+| `native-webgl-em<version>`, `log-native-webgl-em<version>` | Native WebGL (and Release, WebGL) | `libmecari_capi_webgl.a`, `build_info.json`, `SHA256SUMS`; build log (not named `native-*`: Release downloads that pattern and needs `SHA256SUMS` in every match) | 30 / 7 d |
 | `dotnet-test-results-<os>`, `dotnet-native-test-results-<label>` | .NET Tests | TRX files | 14 d |
 | `unity-test-results-<ver>-<mode>`, `unity-coverage-<ver>-<mode>` | Unity Tests | NUnit XML, coverage HTML/Cobertura | 14 d |
 | `unity-build-<target>`, `unity-il2cpp-<target>` | Unity Build / IL2CPP | players | 7 d |
 | `unity-smoke-*`, `unity-il2cpp-smoke-*` | Unity Build / IL2CPP | `smoke-result.json`, `player.log` | 14 d |
 | `webgl-build`, `webgl-smoke` | WebGL | site, screenshot, console log | 7 / 14 d |
 | `compatibility-report` | Compatibility | diff report | 30 d |
-| `benchmark-results` | Benchmark | BenchmarkDotNet results | 90 d |
-| `release-assets`, `upm-package`, `release-package-test-results`, `install-test-results` | Release | tgz, `umecari-native-<label>-v<version>.zip`, `SHA256SUMS`; staged package; TRX of the .NET tests against the packaged library; NUnit XML of the install test | 30 / 7 / 14 / 14 d |
+| `benchmark-<label>` | Benchmark | JSON / Markdown reports, `status.txt`, per-runner JSON | 90 d |
+| `player-zip-<os>-<backend>-<unity>` | Player Run (Fetch) | the player zip handed to the Run job | 1 d |
+| `player-run-<os>-<backend>-<unity>` | Player Run | `smoke.json`, `player.log`, `native-info.json`, `bench.json` / `bench-summary.md` (bench=true) | 14 d |
+| `release-assets`, `upm-package`, `release-package-test-results`, `install-test-results` | Release | tgz, `umecari-native-<label>-v<version>.zip` (including `webgl-em3.1.38` / `webgl-em4.0.19` with `build_info.json`), `SHA256SUMS`; staged package; TRX of the .NET tests against the packaged library; NUnit XML of the install test | 30 / 7 / 14 / 14 d |
 
 ## Caches
 
@@ -384,7 +422,7 @@ gh cache delete <key>        # or: gh cache delete --all
 | Unity test model | `-umecariTestModelDir /github/workspace/build/models` |
 | .NET native tests | `UMECARI_NATIVE_LIB`, `UMECARI_TEST_MODEL_DIR`, `UMECARI_REQUIRE_NATIVE=1` (fail instead of ignore) |
 | Compatibility | `python3 -I scripts/compat/compare.py --lib --cli --runfiles --model --report --json` for readings, readings_pitch, prons, prons_pitch; library + CLI built in the same job and Bazel workspace (linux-x86_64, manylinux_2_28; the CLI does not build on macOS) |
-| Benchmarks | first `.csproj` under `benchmarks/` outside `benchmarks/compare/` (BenchmarkDotNet; `--filter --exporters github json --artifacts`); env `UMECARI_NATIVE_LIB`, `UMECARI_TEST_MODEL_DIR` |
+| Benchmarks | `bash benchmarks/run_ci.sh <lib> <models-dir>`; env `BENCH_QUICK`, `BENCH_MODELS`, `BENCH_PLATFORM`, `BENCH_OUT_DIR` (see [benchmarks/README.md](../benchmarks/README.md)) |
 | Release | `Packages/com.ayutaz.umecari/{LICENSE.md, Third Party Notices.md}`, `.meta` for every packaged file; `INSTALL_LABELS` = `macos-universal linux-x86_64 windows-x64 android-arm64 ios-arm64 ios-simulator-arm64` |
 
 ## Pinned versions

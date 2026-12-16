@@ -1,27 +1,29 @@
 # Benchmarks
 
 How fast uMecari is with real Mecari inference (the official Mecari C++ core behind the C ABI v1,
-the four official models). The only full benchmark so far is from one macOS arm64 laptop under .NET;
-Unity players have single-call smoke timings only.
+the four official models). The only full benchmark so far is from one macOS arm64 laptop under .NET,
+made with the library from an earlier pin (`e574794`) and the 359-sentence corpus of that time.
+Unity players have single-call smoke timings only; those are not benchmarks.
 
 Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 
 | Environment | What exists | Status |
 |---|---|---|
-| macOS arm64, .NET (CoreCLR) | full benchmark with the tools in [`benchmarks/`](../benchmarks/README.md) | ✅ pin `e574794` (2026-12-15); 🚧 not re-run on `b481dc9` |
-| Unity players (Mono, IL2CPP, WebGL) on macOS, iOS Simulator, Android emulator, headless Chrome | one `Analyze` call per smoke run | 🚧 no benchmark |
-| Linux / Windows (`benchmark.yml` on CI) | – | 🚧 no successful CI run yet |
+| macOS arm64, .NET (CoreCLR) | full benchmark with the tools in [`benchmarks/`](../benchmarks/README.md) | ✅ pin `e574794`, 359 sentences (2026-12-15); 🚧 formal re-run on `b481dc9` (391 sentences) pending — only a quick smoke of the harness ran on it ([Methodology](#methodology)) |
+| Unity players (Mono, IL2CPP, WebGL) on macOS, iOS Simulator, Android emulator, headless Chrome | one `Analyze` call per smoke run (single-call timings) | 🚧 no benchmark |
+| Linux x86_64 / Windows x64 / macOS arm64 on GitHub-hosted runners (`benchmark.yml`) | workflow rewritten 2026-12-16 (weekly + manual) | 🚧 no CI run yet |
 | Android / iOS devices, real browsers | – | 🚧 not measured |
 
 ## Results by environment
 
 `prons_pitch` model, one short sentence (`今日はいい天気ですね。`) unless stated. Smoke timings are one call
-each as reported by the smoke runner, in simulators, emulators or headless Chrome — **not benchmarks
-and not device numbers**. Host for every local row: macOS 26.2, Apple M4 Max.
+each as reported by the smoke runner, in simulators, emulators or headless Chrome — **single-call
+timings, not benchmarks and not device numbers**. Host for every local row: macOS 26.2, Apple M4 Max.
+The first row is the only benchmark; it is from pin `e574794` with the 359-sentence corpus.
 
 | Environment | Runtime | Pin | Create analyzer | Analyze | Source |
 |---|---|---|---:|---:|---|
-| macOS arm64 | .NET 10 CoreCLR, `MecariAnalyzer` | `e574794` | 547 ms | p50 455 µs over the corpus; 8,702 sentences/s with 8 threads | this page |
+| macOS arm64 | .NET 10 CoreCLR, `MecariAnalyzer` | `e574794` | 547 ms | p50 455 µs over the corpus (359 sentences); 8,702 sentences/s with 8 threads | this page (benchmark) |
 | macOS arm64 player | Unity 6000.3.19f1 / 6000.0.87f1, Mono | `b481dc9` | – | 4.66 ms / 5.1 ms (single call) | smoke |
 | macOS x86_64 player (Rosetta) | Unity 6000.3.19f1 / 6000.0.87f1, Mono | `b481dc9` | – | 34.8 ms / 42.0 ms (single call) | smoke |
 | iOS Simulator (iPhone 17 Pro, iOS 26.0) | Unity 6000.3.19f1, IL2CPP | `b481dc9` | – | 34.4 ms (single call) | smoke |
@@ -31,9 +33,69 @@ and not device numbers**. Host for every local row: macOS 26.2, Apple M4 Max.
 | iOS Simulator, C `capi_smoke` | C ABI | `b481dc9` | 5039.5 ms | 11.24 ms | GitHub-hosted runner, [MOBILE.md](MOBILE.md) |
 | iOS Simulator / Android emulator, C `capi_smoke` | C ABI | previous pin | 827 ms / 713–1075 ms | 0.26 ms / 0.39–1.45 ms (warm) | local, [MOBILE.md](MOBILE.md) |
 
-The rest of this page is the macOS arm64 .NET benchmark.
+## Methodology
 
-## macOS arm64 (.NET)
+### Environments
+
+| Environment | Runner | Where | Status |
+|---|---|---|---|
+| macOS arm64, .NET | `benchmarks/run_local_formal.sh` (C# API + native C + Python ctypes) | maintainer laptop, quiet window | ✅ `e574794` (below); ⏳ re-run on `b481dc9` |
+| Linux x86_64, Windows x64, macOS arm64, .NET | `benchmarks/run_ci.sh` via `.github/workflows/benchmark.yml` | GitHub-hosted runners (`ubuntu-24.04`, `windows-2025`, `macos-15`) | ⏳ first run pending. Windows: C# only (`bench_capi.c` is POSIX-only; reported as skipped) |
+| Unity players (Mono / IL2CPP / WebGL), simulators, emulators, devices | a player-side corpus runner that writes the common JSON schema (`runner` = `unity-<backend>-<platform>`) | local | ⏳ planned; today only single-call smoke timings exist |
+
+### Metrics
+
+- **Model load** (`init_ms`): engine creation from the `.bin.xz` bytes (XZ decompression, FlatBuffer
+  verification, engine build). File read and download are reported separately or excluded.
+- **First call** (`first_call_ms`): the first analysis right after init.
+- **Per-sentence latency** (`latency_us`): wall clock of each call over the corpus
+  (`tests/golden/test_sentences.tsv`), p50 / p95 / p99 (nearest rank) / mean / min / max, after warm-up.
+  The .NET and C runners also record thread CPU time.
+- **Throughput and scaling** (.NET, C): sentences/s with 1–8 workers sharing one analyzer.
+- **Memory**: RSS before / after init / after a corpus pass (fresh child process per model).
+- **Allocations / GC** (.NET), **sizes** (library, models, package).
+- Recorded with every run: OS, CPU, logical cores, 1-minute load average, runtime, uMecari commit,
+  the library's pymecari commit (`build_info.json`) and sha256, and the checkout's pin.
+
+The JSON schemas (C# result `umecari-bench/1`, per-runner rows `umecari-runner/1`, Unity runner
+fields) are in [`benchmarks/README.md`](../benchmarks/README.md#common-runner-json-schema-umecari-runner1).
+
+### Protocol
+
+- **Formal (local)**: 1 warm-up pass + 5 measured passes per runner and model, single thread (plus
+  native C with 8 threads), 3 rounds one after another, best round kept (C#: lowest sum of per-model
+  p50; comparison runners: lowest p50 per runner and model). The script refuses to start when the
+  1-minute load average is above logical CPUs / 4, and records the load of every round.
+- **CI**: 1 warm-up + 3 measured passes, one round, on shared VMs. Numbers vary by 10–30% between
+  runs; use them for trends only. The workflow is never a gate.
+- **Quick smoke** (`--quick`, `BENCH_QUICK=1`, workflow input `quick`): 1 measured pass. It shows that
+  the harness works; its reports are marked as such and are not benchmark results.
+
+### Harness check on the current pin
+
+On 2026-12-16 the harness ran end to end as a **quick smoke** on macOS 26.2, Apple M4 Max, with the
+pin `b481dc9` library (`build/native/macos-arm64`, sha256 `66d9a016dddf…`) and the 391-sentence corpus:
+`run_ci.sh` with `BENCH_QUICK=1` (UMecari.Benchmarks, `bench_capi.c`, Python ctypes; all four models,
+391 calls each, 0 errors) and `run_local_formal.sh` with reduced settings (2 rounds × 1 pass, one model).
+The machine was busy (1-minute load average 4.4–8.9 on 16 cores), so no numbers from these runs are
+reported here. <!-- TODO(verify): formal run on b481dc9 (391 sentences) in a quiet window. -->
+
+### How to run
+
+```bash
+# Formal local run (quiet machine; writes benchmarks/results/<platform>-<date>.{json,md} and compare-*.{json,md})
+bash benchmarks/run_local_formal.sh build/native/macos-arm64/libmecari_capi.dylib build/models
+
+# What CI runs (BENCH_QUICK=1 for a smoke)
+bash benchmarks/run_ci.sh build/native/macos-arm64/libmecari_capi.dylib build/models
+
+# On GitHub: Actions → Benchmark → Run workflow (inputs: quick, models); results in the
+# benchmark-<label> artifacts and the job summary.
+```
+
+The rest of this page is the macOS arm64 .NET benchmark on pin `e574794` (359-sentence corpus).
+
+## macOS arm64 (.NET), pin `e574794`, 359 sentences
 
 Raw reports of this run:
 [`benchmarks/results/macos-arm64-20261215.md`](../benchmarks/results/macos-arm64-20261215.md) (C# API, all metrics) and
@@ -219,11 +281,11 @@ Notes on the external runners:
   cases (numbers, dates, emoji, Unicode). Its p50 represents short UI and dialogue strings well. Long
   texts are only 4 samples.
 - **Only macOS arm64 was benchmarked.** No Linux, Windows, Android, iOS or WebGL benchmark exists
-  yet: `benchmark.yml` has not produced a successful CI run, and device runs have not been done. The
+  yet: the rewritten `benchmark.yml` has not run on GitHub yet, and device runs have not been done. The
   Unity player timings in [Results by environment](#results-by-environment) are single smoke-test calls.
 - **Library version.** The run used the library built from an earlier pin (`e574794`). It was not
   repeated with libraries built from the later pins (`09bec65`, then the current `b481dc9`) or with
-  the 391-sentence corpus.
+  the 391-sentence corpus; only a quick smoke of the harness ran on `b481dc9` (see [Methodology](#methodology)).
   <!-- TODO(verify): rerun on the current pin b481dc9 (391-sentence corpus). -->
   <!-- TODO(verify): benchmark.yml CI results (Linux / Windows) and on-device numbers (Android / iOS / WebGL). -->
 
@@ -231,6 +293,10 @@ Notes on the external runners:
 
 ```bash
 # prerequisites: scripts/build_native.sh (native library) and the four models in build/models
+# the formal protocol (see Methodology): 3 rounds, load check, environment record
+bash benchmarks/run_local_formal.sh build/native/macos-arm64/libmecari_capi.dylib build/models
+
+# the pieces, by hand (this is how the e574794 run above was made)
 dotnet run --project benchmarks/UMecari.Benchmarks -c Release -- \
   --lib build/native/macos-arm64/libmecari_capi.dylib --models-dir build/models --iterations 5 --warmup 1
 
@@ -240,7 +306,7 @@ bash benchmarks/compare/run_compare.sh build/native/macos-arm64/libmecari_capi.d
 # mecari-csharp: needs the .NET 10 SDK; set MECARI_CSHARP_ROOT to a clone (with its origin/ submodule)
 #                or let the script clone it (MECARI_CSHARP_REF=c078099 for the version measured here). dot-net-g2p: set DOTNET_G2P_ROOT or let it clone,
 #                the naist-jdic dictionary is downloaded into $BENCH_EXT_DIR.
-#                Skip them with --skip-mecari-csharp / --skip-dotnet-g2p.
+#                Skip them with --skip-mecari-csharp / --skip-dotnet-g2p (run_local_formal.sh: BENCH_EXTERNAL=1 to include them).
 
 # CI entry point (what .github/workflows/benchmark.yml runs)
 bash benchmarks/run_ci.sh <libmecari_capi> <models-dir>

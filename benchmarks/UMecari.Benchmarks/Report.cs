@@ -12,6 +12,8 @@ namespace UMecari.Benchmarks
         private static string F(double v, int d = 1) =>
             double.IsNaN(v) || double.IsInfinity(v) ? "n/a" : v.ToString("N" + d.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 
+        private static string Short(string sha) => sha.Length > 7 && sha.All(Uri.IsHexDigit) ? "`" + sha.Substring(0, 7) + "`" : sha;
+
         private static string MiB(long bytes) => F(bytes / 1048576.0, 1) + " MiB";
         private static string KbToMiB(long kb) => F(kb / 1024.0, 1);
 
@@ -21,6 +23,11 @@ namespace UMecari.Benchmarks
             var m = r.Machine;
             sb.AppendLine($"# uMecari benchmark ({r.Platform}, {r.DateUtc})");
             sb.AppendLine();
+            if (r.Options.Quick)
+            {
+                sb.AppendLine("> **Quick smoke run** (1 measured pass, reduced scaling runs): checks that the harness works end to end. These are not benchmark results.");
+                sb.AppendLine();
+            }
             sb.AppendLine("| Machine | |");
             sb.AppendLine("|---|---|");
             sb.AppendLine($"| Model / CPU | {m.Model ?? "-"} / {m.Cpu ?? "-"} |");
@@ -31,6 +38,10 @@ namespace UMecari.Benchmarks
             sb.AppendLine($"| Load avg (1 min) at start | {F(m.LoadAvg1mAtStart, 2)} |");
             if (m.CiRunner != null) sb.AppendLine($"| CI runner | {m.CiRunner} |");
             if (m.GitSha != null) sb.AppendLine($"| Commit | {m.GitSha} |");
+            string pin = r.Native.PymecariCommit ?? "(no build_info.json next to the library)";
+            sb.AppendLine($"| Native library | pymecari {Short(pin)}" + (r.Native.UpstreamCommit != null ? $", google/mecari {Short(r.Native.UpstreamCommit)}" : "")
+                + (r.Native.RepoPin != null && r.Native.PymecariCommit != null && r.Native.RepoPin != r.Native.PymecariCommit ? $" (**differs from the checkout's pin {Short(r.Native.RepoPin)}**)" : "")
+                + (r.Native.LibrarySha256 != null ? $", sha256 `{r.Native.LibrarySha256.Substring(0, 12)}…`" : "") + " |");
             sb.AppendLine($"| Corpus | {r.Options.Corpus}: {r.Options.CorpusSentences} sentences, {r.Options.CorpusUtf8Bytes} UTF-8 bytes |");
             sb.AppendLine($"| Iterations / warm-up | {r.Options.Iterations} / {r.Options.WarmupPasses} full passes{(r.Options.Quick ? " (quick)" : "")} |");
             sb.AppendLine();

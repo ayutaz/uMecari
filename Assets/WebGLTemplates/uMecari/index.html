@@ -8,13 +8,17 @@
     <style>
       body { margin: 0; background: #222; color: #eee; font-family: sans-serif; }
       #unity-canvas { width: {{{ WIDTH }}}px; height: {{{ HEIGHT }}}px; background: #231F20; display: block; }
-      #umecari-status { padding: 8px; font-size: 14px; white-space: pre-wrap; word-break: break-all; }
+      #umecari-status, #umecari-bench { padding: 8px; font-size: 14px; white-space: pre-wrap; word-break: break-all; }
+      #umecari-bench[data-status="off"] { display: none; }
     </style>
   </head>
   <body>
     <canvas id="unity-canvas" tabindex="-1"></canvas>
     <!-- Smoke test status for CI (Playwright): data-status = loading | running | ok | error. -->
     <div id="umecari-status" data-status="loading">Loading uMecari demo...</div>
+    <!-- Benchmark status (?umecariBench=1, MecariBenchRunner): data-status = off | waiting | ok | error;
+         the text is the line "UMECARI_BENCH_JSON <json>" (or "UMECARI_BENCH_FAIL <message>"). -->
+    <div id="umecari-bench" data-status="off"></div>
     <script>
       (function () {
         var statusEl = document.getElementById("umecari-status");
@@ -24,7 +28,16 @@
           statusEl.textContent = text;
           if (state === "ok" || state === "error") document.title = "uMecari smoke: " + state;
         }
-        // Mirror the smoke markers logged by MecariSmokeRunner (Debug.Log -> console) into the DOM.
+        var benchEl = document.getElementById("umecari-bench");
+        function setBench(state, text) {
+          var cur = benchEl.getAttribute("data-status");
+          if (cur === "ok" || cur === "error") return;
+          benchEl.setAttribute("data-status", state);
+          benchEl.textContent = text;
+        }
+        if (/[?&]umecariBench=(?!0(&|$)|false(&|$))/.test(window.location.search)) setBench("waiting", "Waiting for the uMecari benchmark...");
+        // Mirror the smoke / benchmark markers logged by MecariSmokeRunner / MecariBenchRunner
+        // (Debug.Log -> console) into the DOM.
         ["log", "info", "warn", "error"].forEach(function (level) {
           var original = console[level];
           console[level] = function () {
@@ -32,6 +45,11 @@
               var text = Array.prototype.join.call(arguments, " ");
               if (text.indexOf("UMECARI_SMOKE_OK") >= 0) setStatus("ok", text);
               else if (text.indexOf("UMECARI_SMOKE_FAIL") >= 0) setStatus("error", text);
+              var b = text.indexOf("UMECARI_BENCH_JSON ");
+              if (b >= 0) {
+                var line = text.slice(b).split("\n")[0];
+                setBench(line.indexOf('"ok":true') >= 0 ? "ok" : "error", line);
+              } else if (text.indexOf("UMECARI_BENCH_FAIL") >= 0) setBench("error", text);
             } catch (e) { /* never break logging */ }
             return original.apply(console, arguments);
           };
