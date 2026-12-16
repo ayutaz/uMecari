@@ -8,7 +8,30 @@ not. A maintainer builds the players on their own machine (e.g. the Mac used for
 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)) and attaches them to a temporary **draft** release.
 The workflow then downloads them on `windows-2022` / `ubuntu-24.04` and runs them.
 
-<!-- TODO(verify): the workflow has not run yet; no Windows / Linux player result exists so far. -->
+## Last result
+
+2026-12-16, [run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768): players built
+with Unity 6000.3.19f1 on macOS 26.2 (Apple M4 Max) from `develop` `a6f81e1`, with the native libraries of
+the `v0.1.0-preview.1` release (pymecari `b481dc9`, checked against its `SHA256SUMS`), model `prons_pitch`.
+
+| Player | Runner (CPU as reported) | Smoke | Native library in the player |
+|---|---|---|---|
+| Windows x64 Mono | `windows-2022` (Windows Server 2022 10.0.20348, Xeon Platinum 8370C, 4 vCPU) | ✅ `isRealInference` true, backend `native` | `mecari_capi.dll` `9e0acc9e…`, `0.1.dev1+gb481dc9`, clang 22.1.3 |
+| Linux x86_64 Mono | `ubuntu-24.04` (EPYC 7763, 4 vCPU) | ✅ | `libmecari_capi.so` `374bb6f9…`, `0.1.dev1+gb481dc9`, clang 22.1.8 |
+| Linux x86_64 IL2CPP | `ubuntu-24.04` (Xeon 6975P-C, 4 vCPU) | ✅ | same `.so` |
+
+All three: 今日はいい天気ですね。 → きょーわいーてんきですね, accent phrases 今日は (1, HLL), いい (1, HL),
+天気ですね (1, HLLLLL). The bench pass (391 sentences × 3, 0 errors) also ran; its numbers come from
+shared CI VMs and are not benchmark results.
+
+The first attempt ([run 49728441281](https://github.com/ayutaz/uMecari/actions/runs/49728441281)) failed:
+both Linux players crashed with SIGSEGV in `PlayerMain` right after loading the first scene (no X display,
+`Selected window backend: (null)`), and the Windows job stopped before the player ran (a checksum
+comparison bug in the workflow). The workflow now runs Linux players under `xvfb-run` and hashes files
+via stdin; with that change all three passed.
+
+Not covered: Windows IL2CPP (needs a Windows host to build), players from Unity versions other than
+6000.3.19f1, Linux arm64, and the Unity Editor itself on Windows / Linux.
 
 ## What runs where
 
@@ -31,7 +54,7 @@ Each run:
    library is whatever was in `Packages/com.ayutaz.umecari/Runtime/Plugins` when the player was
    built, so the summary shows which pymecari pin the result belongs to;
 5. runs `<player> -batchmode -nographics -logFile <log> -umecariSmoke -umecariModel <model>
-   -umecariOut smoke.json` (Assets/Demo/Scripts/MecariSmokeRunner.cs; sentence
+   -umecariOut smoke.json` (on Linux under `xvfb-run`: without an X display the players crash at startup) (Assets/Demo/Scripts/MecariSmokeRunner.cs; sentence
    `今日はいい天気ですね。`), with a 10-minute timeout;
 6. checks the report: `ok` and `isRealInference` true, backend `native`, ABI 1, the Unity version,
    platform and scripting backend equal to the asset name, and for `prons_pitch` the exact result
