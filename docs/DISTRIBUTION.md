@@ -58,15 +58,15 @@ Mecari release and checked by SHA256, or supplied by the app ([MODELS.md](MODELS
 
 | Source | Binaries included | Status |
 |---|---|---|
-| `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS, built by CI) | ⏳ not published yet (the release run did not push the `upm` branch); the same layout was install-tested locally via a `git+file://` tag before `b481dc9` (§3) <!-- TODO(verify): first upm/v* tag published on GitHub and installed in a fresh project --> |
-| GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | 🚧 `v0.1.0-preview.1`: draft release created by [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506); its `.tgz` was install-tested locally on 6000.0.87f1 and 6000.3.19f1 (§3); not yet published at the time of writing |
+| `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS, built by CI) | ✅ `upm/v0.1.0-preview.1` published (2026-12-16, `upm` commit `34ec9e7`); installed from GitHub into a fresh Unity 6000.0.87f1 project on macOS arm64 with real models (§3). Not yet tried on 6000.3 or on Windows / Linux Editors |
+| GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ✅ [`v0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1) published as a **prerelease** (2026-12-16; assets from [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)); its `.tgz` was install-tested on 6000.0.87f1 and 6000.3.19f1 on macOS arm64 (§3). Not yet tried on Windows / Linux Editors |
 | `https://github.com/ayutaz/uMecari.git?path=/Packages/com.ayutaz.umecari` (no tag = `main`) or `#vX.Y.Z` (source tag) | **No** | Works only after you build and install the natives yourself ([BUILDING.md](BUILDING.md)). |
 | OpenUPM | — | ⏳ |
 
-> Git URL form: `release.yml` copies the package to the **root** of the `upm` branch, so the
-> `upm/vX.Y.Z` URL has **no** `?path=` part. `...uMecari.git?path=/Packages/com.ayutaz.umecari#upm/v0.1.0-preview.1`
-> would not resolve with the current workflow. The current package version is `0.1.0-preview.1`.
-> <!-- TODO(verify): final upm branch layout and the exact Git URL, once the first upm/v* tag exists; keep README/README_ja in sync -->
+> Git URL form: the package sits at the **root** of the `upm` branch (verified on `upm/v0.1.0-preview.1`),
+> so the URL has **no** `?path=` part: `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1`.
+> `...uMecari.git?path=/Packages/com.ayutaz.umecari#upm/v0.1.0-preview.1` does not resolve. The current
+> package version is `0.1.0-preview.1`. Keep README/README_ja in sync with this URL.
 
 `main` and `develop` never contain binaries: `Packages/com.ayutaz.umecari/Runtime/Plugins/**` is
 gitignored there, and `scripts/install_native.sh` fills it locally or in CI.
@@ -140,6 +140,15 @@ GitHub's 100 MB file limit; the release workflow refuses files over 95 MB).
 - A maintainer reviews the draft, does the manual checks in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
   (always for players, devices and WebGL; for the Unity install test too when the draft says it did
   not run), and publishes the draft release.
+- **The `upm` branch must be in place before the release is published.** A `workflow_dispatch` run
+  with `publish_upm_branch` rebuilds everything and replaces the draft's assets (`gh release upload
+  --clobber`), so the artifacts that were checked by hand would no longer be the ones shipped; and once
+  the release is published the workflow refuses to touch it, so the `upm-branch` job (which needs the
+  release job) can no longer run for that version. To ship the already-tested artifacts as they are,
+  download the `upm-package` artifact of the tag run (`gh run download <run> -n upm-package`), check it
+  against the `.tgz` contents, and do what the `upm-branch` job does: orphan/update the `upm` branch
+  with the package at its root, commit, tag `upm/vX.Y.Z` (annotated), push both. This is how
+  `v0.1.0-preview.1` was shipped (below).
 - `.unitypackage` is not produced. OpenUPM is ⏳ after the first stable release.
 
 Release preconditions checked by the workflow: `package.json` name/version equal the tag,
@@ -152,21 +161,34 @@ pin `b481dc9`, [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/
 passed, and the draft release was created with the `.tgz` (24,234,384 bytes), 11 native zips and
 `SHA256SUMS`. The install test was **skipped** because no Unity license secret is configured
 (by the maintainers' decision, [CI_SETUP.md](CI_SETUP.md)), and the draft says "Unity install test NOT
-run (no license)"; the `upm` branch was not pushed. The manual checks of
-[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) were then run locally with the draft's artifacts (all
-passed on `b481dc9`, 2026-12-16). Not yet published at the time of writing; no `upm` branch and no
-`upm/v*` tag exist.
+run (no license)"; that run did not push the `upm` branch (tag push, no `publish_upm_branch`). The manual
+checks of [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) were then run locally with the release artifacts
+(all passed on `b481dc9`, 2026-12-16).
 
-### Install test of the `v0.1.0-preview.1` draft `.tgz` (✅ 2026-12-16)
+Published 2026-12-16 (02:01 UTC) as a **prerelease**:
+[v0.1.0-preview.1](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1). The assets are
+unchanged from run 49543431506; the body adds the results of the manual checks. Before publishing, the
+`upm` branch (commit `34ec9e7`) and the annotated tag `upm/v0.1.0-preview.1` were pushed **by hand**
+(with the maintainers' approval) from that run's `upm-package` artifact, whose 190 files have the same
+SHA256 as the `.tgz` contents, following the steps of the `upm-branch` job. A `workflow_dispatch` run
+with `publish_upm_branch` (run 49692675662) had been started first and was cancelled before its release
+job; the draft's `SHA256SUMS` was checked to be unchanged afterwards.
 
-The `.tgz` downloaded from the draft release (checked against its `SHA256SUMS`) was installed into
+### Install test of the `v0.1.0-preview.1` `.tgz` and Git URL (✅ 2026-12-16)
+
+The `.tgz` downloaded from the release (then still a draft; checked against its `SHA256SUMS`) was installed into
 fresh Unity **6000.0.87f1** and **6000.3.19f1** projects (macOS 26.2, Apple M4 Max) with
 `com.unity.test-framework` and `testables`, and the package tests were run with the real models:
 EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS` on both. The
 macOS plugin it loaded is the universal dylib from the release (`x86_64 arm64`, 10,600,232 bytes,
 `mecari_build_info` → `0.1.dev1+gb481dc9`). The release libraries were also used in the macOS Mono,
-iOS Simulator and Android emulator players ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)). The `file:`
-and `git+file://` install forms were not repeated on `b481dc9`.
+iOS Simulator and Android emulator players ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)).
+
+The Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` (fetched from GitHub; the
+lock file records `"source": "git"`) was installed the same way into a fresh Unity **6000.0.87f1**
+project: EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4 passed, 0 `error CS`; the
+macOS dylib it installed has the same SHA256 as the tested one. Not yet tried from the Git URL: 6000.3,
+Windows / Linux Editors. The local `file:` and `git+file://` install forms were not repeated on `b481dc9`.
 
 Release `.tgz` contents (native plugins): macOS universal 10,600,232 B, Linux x86_64 5,818,824 B,
 Windows x64 4,761,088 B, Android arm64-v8a 3,974,112 B, iOS device 19,541,728 B, iOS Simulator

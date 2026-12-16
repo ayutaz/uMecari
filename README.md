@@ -23,10 +23,9 @@ is built from the C ABI implementation of the sibling Python binding
 [pymecari](https://github.com/ayutaz/pymecari) at a pinned commit, so it is the same binary and ABI
 as pymecari's wheels. uMecari adds the C# / Unity side.
 
-> **Status: pre-release (`0.1.0-preview.1`), work in progress.** The tag `v0.1.0-preview.1` exists; its GitHub
-> Release is still a **draft** (not published), and no `upm` branch exists yet.
+> **Status: preview release ([`0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1),
+> published 2026-12-16 as a GitHub pre-release), work in progress.** APIs may still change.
 > Rows marked 🚧 or ⏳ below are not supported yet and must not be read as working.
-> <!-- TODO(verify): remove this banner once the first release (upm/v* tag + .tgz) is published. -->
 
 Legend used in all uMecari docs: ✅ Verified · 🚧 In progress · ❌ Not supported · ⏳ Planned
 
@@ -172,7 +171,7 @@ repeated on `b481dc9` yet.
 
 **Players (b481dc9)** (2026-12-16, macOS 26.2, Apple M4 Max; Unity 6000.3.19f1 unless stated, smoke runner, real
 `prons_pitch` model, native backend except on WebGL, `IsRealInference == true`). The native libraries are the
-artifacts of the `v0.1.0-preview.1` draft release (checked against its `SHA256SUMS`, `0.1.dev1+gb481dc9`); the
+artifacts of the `v0.1.0-preview.1` release (checked against its `SHA256SUMS`, `0.1.dev1+gb481dc9`); the
 WebGL players used the local em3 (emsdk 3.1.38) archive built on `b481dc9`. Each returned
 `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases 今日は (1, HLL) · いい (1, HL) · 天気ですね (1, HLLLLL):
 
@@ -186,9 +185,11 @@ WebGL players used the local em3 (emsdk 3.1.38) archive built on `b481dc9`. Each
   from StreamingAssets. Other browsers, real devices, Unity-side gzip / brotli builds, model download on WebGL,
   Unity 6000.5 (Emscripten 4) and the GitHub `webgl.yml` workflow are 🚧. Sizes and timings:
   [docs/WEBGL.md](docs/WEBGL.md).
-- ✅ **Release tarball** (`com.ayutaz.umecari-0.1.0-preview.1.tgz` from the draft release, checked against its
+- ✅ **Release tarball** (`com.ayutaz.umecari-0.1.0-preview.1.tgz` from the release, checked against its
   `SHA256SUMS`) installed into a fresh project on 6000.0.87f1 and 6000.3.19f1, package tests with real models:
   EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4, no `error CS`.
+- ✅ **Git URL** `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` installed into a fresh project on
+  6000.0.87f1: same results (EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4, no `error CS`).
 
 IL2CPP overall is 🚧: outside WebGL it is verified only in the two mobile runs above. Steps and pitfalls:
 [docs/MOBILE.md](docs/MOBILE.md).
@@ -264,11 +265,10 @@ described above (354/359); it is fixed in `b481dc9`.
 > [!NOTE]
 > Native binaries are **not** committed to `main` / `develop`. They are built by CI and are
 > included only in the release artifacts (`upm` branch / `upm/vX.Y.Z` tags and the GitHub Release `.tgz`).
-> **No `upm` branch exists and the `v0.1.0-preview.1` GitHub Release is still a draft**, so options A and B do not
-> work until the first release is published. Until then use option C and build the native library yourself.
-> See [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
+> Options A and B ship them for macOS (universal), Windows x64, Linux x86_64, Android arm64-v8a and iOS
+> (device + simulator). See [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
-### Option A — Git URL with binaries (recommended, ⏳ after the first release)
+### Option A — Git URL with binaries (recommended, ✅ `0.1.0-preview.1`)
 
 In Unity: **Window > Package Manager > + > Add package from git URL…**
 
@@ -276,9 +276,8 @@ In Unity: **Window > Package Manager > + > Add package from git URL…**
 https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
 ```
 
-This URL resolves only after the first release has published the `upm` branch and the
-`upm/v0.1.0-preview.1` tag. The `upm` branch contains the package at its root (with native binaries),
-so no `?path=` is needed. Or in `Packages/manifest.json`:
+The `upm` branch contains the package at its root (with native binaries), so no `?path=` is needed.
+Or in `Packages/manifest.json`:
 
 ```json
 {
@@ -288,19 +287,17 @@ so no `?path=` is needed. Or in `Packages/manifest.json`:
 }
 ```
 
-A local release dry run (nothing published) staged the package with macOS universal, Android and iOS
-(device + simulator) plugins (178 files) and installed it into fresh Unity 6000.3.19f1 projects via a `file:`
-folder, a `git+file://` `upm/v*` tag and the `.tgz` (19.06 MB): 0 errors, real inference, package tests
-EditMode 4/4 and PlayMode 21/21 (before later test additions). See [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
+This URL was installed from GitHub into a fresh Unity 6000.0.87f1 project (macOS 26.2, Apple M4 Max,
+2026-12-16): package tests with real models EditMode 4/4, PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4,
+no `error CS`. Not yet tried from GitHub on other Unity versions. The `upm/v0.1.0-preview.1` content is the package
+staged by the release run (byte-identical to the release `.tgz`); see [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
-<!-- TODO(verify): first upm/v* tag published and installed in a fresh project; keep the URL in sync with release.yml. -->
-
-### Option B — Tarball from GitHub Releases (⏳ after the first release)
+### Option B — Tarball from GitHub Releases (✅ `0.1.0-preview.1`)
 
 Download `com.ayutaz.umecari-<version>.tgz` from [Releases](https://github.com/ayutaz/uMecari/releases),
 then **Package Manager > + > Add package from tarball…**.
 
-The `0.1.0-preview.1` tarball of the draft release (built by the Release workflow,
+The `0.1.0-preview.1` tarball (built by the Release workflow,
 [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)) was installed into fresh projects on
 Unity 6000.0.87f1 and 6000.3.19f1 (macOS arm64, 2026-12-16): package tests with real models EditMode 4/4,
 PlayMode 34/34, 0 skipped, no `error CS`.
@@ -311,8 +308,7 @@ PlayMode 34/34, 0 skipped, no `error CS`.
 https://github.com/ayutaz/uMecari.git?path=/Packages/com.ayutaz.umecari
 ```
 
-After a release you can pin a version with its tag, e.g. `…?path=/Packages/com.ayutaz.umecari#v0.1.0-preview.1`
-(the tag `v0.1.0-preview.1` exists on `main`).
+You can pin a version with its tag, e.g. `…?path=/Packages/com.ayutaz.umecari#v0.1.0-preview.1`.
 This installs the C# sources **without native binaries**: build the library yourself and copy it
 into `Runtime/Plugins/<platform>/` ([docs/BUILDING.md](docs/BUILDING.md)). Otherwise
 `MecariAnalyzer` throws `MecariNativeException` ("native library could not be loaded").

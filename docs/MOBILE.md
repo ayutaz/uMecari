@@ -15,7 +15,7 @@ On the current pin `b481dc9`, both targets were built by GitHub Actions *Native 
 staging patch (pymecari now carries the fix). Android: static checks only (ELF checks, every `LOAD`
 segment ≥ 16 KB aligned). iOS: device + simulator libraries built and `capi_smoke` run in the iOS
 Simulator with the real model. The release workflow built the same libraries for the
-`v0.1.0-preview.1` draft release ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)),
+`v0.1.0-preview.1` release ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)),
 and **both Unity IL2CPP players were re-run on `b481dc9`** with those release libraries (2026-12-16, §6
 below). The local native rebuilds on this page (sizes, C smoke timings) are from **previous pins**
 (`09bec65`, or the earlier `e574794` where stated). 🚧 Not repeated on `b481dc9`: the local rebuilds
@@ -32,7 +32,7 @@ emulator.
 | Unity IL2CPP player, iOS | Xcode project → Simulator app (Unity 6000.3.19f1) | ✅ local (pin `b481dc9`, release library) | ✅ iOS 26.0 Simulator (iPhone 17 Pro, arm64), real model | Links the `ios-simulator-arm64` slice (§5). No device run. |
 | Unity IL2CPP player, Android | APK, 19,069,693 B on `b481dc9` (19,095,589 B on `e574794`), arm64-v8a only, minSdk 25 / targetSdk 36 (Unity 6000.3.19f1) | ✅ local (pin `b481dc9`, release library) | ✅ arm64 emulator, API 36, 4 KB pages, real model | Not run on a 16 KB-page device/image or on a physical device. |
 | CI ([native-mobile.yml](../.github/workflows/native-mobile.yml)) | artifacts `native-ios-arm64`, `native-ios-xcframework`, `native-android-arm64` | ✅ GitHub Actions on pin `b481dc9`, [run 49530804362](https://github.com/ayutaz/uMecari/actions/runs/49530804362) (commit `ff728ea`, without the `0200` patch); earlier ✅ [run 49474627087](https://github.com/ayutaz/uMecari/actions/runs/49474627087) (pin `09bec65`, commit `e0179eb`) | ✅ iOS: Simulator smoke in CI (`b481dc9`: `engine_create` 5039.5 ms, analyze 11.24 ms, 今日 → `^きょ!ー`). Android: static checks only (no emulator in CI) | GitHub-hosted runners; CI timings are not device timings. |
-| Release ([release.yml](../.github/workflows/release.yml)) | ships `android-arm64`, `ios-arm64`, `ios-simulator-arm64` in the package (calls native-mobile.yml via `workflow_call`) | ✅ `v0.1.0-preview.1` draft release, [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506) (pin `b481dc9`) | ✅ the release's `ios-simulator-arm64` `.a` and `android-arm64` `.so` in the IL2CPP players (§6) | Zips `umecari-native-{android-arm64,ios-arm64,ios-simulator-arm64,ios-xcframework}-v0.1.0-preview.1.zip`, checked against the release's `SHA256SUMS`. |
+| Release ([release.yml](../.github/workflows/release.yml)) | ships `android-arm64`, `ios-arm64`, `ios-simulator-arm64` in the package (calls native-mobile.yml via `workflow_call`) | ✅ `v0.1.0-preview.1` release, [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506) (pin `b481dc9`) | ✅ the release's `ios-simulator-arm64` `.a` and `android-arm64` `.so` in the IL2CPP players (§6) | Zips `umecari-native-{android-arm64,ios-arm64,ios-simulator-arm64,ios-xcframework}-v0.1.0-preview.1.zip`, checked against the release's `SHA256SUMS`. |
 
 **Overall: 🚧.** Native builds and both IL2CPP players are verified on a simulator / emulator only:
 no physical-device run, no run on a 16 KB-page Android image. On CI only the native build, static
@@ -76,7 +76,7 @@ the C ABI header is unchanged), both targets were rebuilt and re-checked locally
 The ~0.55 ms figure is from a single smoke run, not a benchmark, and is not comparable with the table above.
 
 **Unity IL2CPP players on the current pin** (§6; 2026-12-16, same Mac, macOS 26.2, Apple M4 Max,
-Xcode 26.0.1, Unity 6000.3.19f1). The libraries are the `v0.1.0-preview.1` draft release artifacts
+Xcode 26.0.1, Unity 6000.3.19f1). The libraries are the `v0.1.0-preview.1` release artifacts
 (checked against its `SHA256SUMS`, `mecari_build_info` → `0.1.dev1+gb481dc9`):
 
 | Player | Library | Result |

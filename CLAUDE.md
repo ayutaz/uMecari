@@ -92,7 +92,9 @@ python3 -I scripts/compat/make_golden.py --lib build/native/macos-arm64/libmecar
 - Secrets and Unity license files: `.env*`, `*.ulf`, `*.alf`, credentials.
 - Unity generated folders: `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `obj/`.
 - Build outputs: `build/`, `bazel-*`, native binaries under `Runtime/Plugins/` on main/develop
-  (only CI adds them on release tags / the `upm` branch; see `docs/DISTRIBUTION.md`).
+  (only CI adds them on release tags / the `upm` branch; see `docs/DISTRIBUTION.md`). One exception so far: the
+  `upm` branch / `upm/v0.1.0-preview.1` tag were pushed by hand from the CI artifact `upm-package` of release
+  run 49543431506 (byte-identical to the release `.tgz`), with the maintainers' consent.
 - Do not `git commit` or `git push` unless the user asks. Never force-push or rewrite history.
 
 ### Other repositories are read-only
@@ -169,15 +171,21 @@ python3 -I scripts/compat/make_golden.py --lib build/native/macos-arm64/libmecar
   real model); Native WebGL (run 49530809245: em 3.1.38 + 4.0.19 archives, node smoke); Unity Compile (run
   49530651853).
 - Release `v0.1.0-preview.1` (tag on main `5e64ed4`): Release workflow run 49543431506 succeeded and created the
-  **draft** release (install-test skipped: no Unity license secret). Players re-run locally on `b481dc9`
-  (2026-12-16, macOS 26.2, Apple M4 Max) with the draft's native artifacts (checked against its SHA256SUMS,
+  draft (install-test skipped: no Unity license secret); after the manual checks below it was **published as a
+  GitHub pre-release** on 2026-12-16 with the artifacts of that run unchanged
+  (https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1). The `upm` branch (`34ec9e7`) and tag
+  `upm/v0.1.0-preview.1` hold that run's staged package (190 files, identical to the `.tgz` content), pushed by hand
+  instead of re-running the workflow (a re-run rebuilds everything and replaces the release assets). Players re-run
+  locally on `b481dc9` (2026-12-16, macOS 26.2, Apple M4 Max) with the release's native artifacts (checked against its SHA256SUMS,
   `0.1.dev1+gb481dc9`; WebGL: the local em3 archive, sha256 matching its build_info): macOS Mono player on
   6000.0.87f1 and 6000.3.19f1 (arm64 and x86_64 under Rosetta); IL2CPP in the iOS Simulator (iPhone 17 Pro,
   iOS 26.0, Xcode 26.0.1) and on an arm64 Android emulator (API 36, 4 KB pages), both 6000.3.19f1; WebGL on
   6000.0.87f1 and 6000.3.19f1 in headless Chrome 159 (local server, backend `webgl`). All `isRealInference`
   true, 今日はいい天気ですね。 → きょーわいーてんきですね, accent phrases 今日は (1, HLL), いい (1, HL),
-  天気ですね (1, HLLLLL). The draft's `.tgz` installed into fresh projects on 6000.0.87f1 and 6000.3.19f1:
-  EditMode 4/4, PlayMode 34/34, 0 skipped, NativeBackendTests 4/4, 0 `error CS`.
+  天気ですね (1, HLLLLL). The release `.tgz` installed into fresh projects on 6000.0.87f1 and 6000.3.19f1, and the
+  Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` into a fresh 6000.0.87f1 project: EditMode
+  4/4, PlayMode 34/34, 0 skipped, NativeBackendTests 4/4, 0 `error CS` (the Git URL install got the same macOS dylib,
+  sha256 `649a7a51…`).
 - Not re-run on `b481dc9` (say which pin a result is from): the em4 node 16/16 comparison (`09bec65`); local
   Android / iOS rebuilds (earlier pins; CI and the release build them on `b481dc9`). Older: Linux aarch64 library +
   official CLI in a manylinux_2_28 Docker container (pin `e574794`, CLI comparison 379/379 on 4 models).

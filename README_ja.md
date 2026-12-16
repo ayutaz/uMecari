@@ -22,10 +22,9 @@ C# のオブジェクトとして受け取れます。Unity だけでなく、�
 固定したコミットからビルドしたものです。pymecari の wheel と同じバイナリ・同じ ABI になります。
 uMecari が受け持つのは C# と Unity の側です。
 
-> **現状：リリース前（`0.1.0-preview.1`）の開発中です。** タグ `v0.1.0-preview.1` は作成済みですが、GitHub Release は
-> まだ**下書き**（未公開）で、`upm` ブランチもまだありません。
+> **現状：プレビュー版（[`0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1)、
+> 2026-12-16 に GitHub の pre-release として公開）で、開発中です。** API はまだ変わることがあります。
 > 下の表で 🚧 や ⏳ が付いている項目は、まだ動作を保証していません。
-> <!-- TODO(verify): 最初のリリース（upm/v* タグと .tgz）を公開したら、この注意書きを消す。 -->
 
 uMecari の文書では、次の記号で状態を示します：✅ 確認済み ・ 🚧 作業中 ・ ❌ 非対応 ・ ⏳ 予定
 
@@ -172,7 +171,7 @@ CI ではありません）か、実行へのリンクを付けた GitHub ホス
 
 **プレイヤー（b481dc9）**（2026-12-16、macOS 26.2、Apple M4 Max。特に書かない限り Unity 6000.3.19f1、smoke 用のランナー、
 実モデル `prons_pitch`、WebGL 以外はネイティブバックエンド、`IsRealInference == true`）。ネイティブライブラリは
-`v0.1.0-preview.1` の下書きリリースの成果物です（`SHA256SUMS` と照合済み、版は `0.1.dev1+gb481dc9`）。WebGL だけは、
+`v0.1.0-preview.1` のリリースの成果物です（`SHA256SUMS` と照合済み、版は `0.1.dev1+gb481dc9`）。WebGL だけは、
 `b481dc9` でローカルにビルドした em3（emsdk 3.1.38）のアーカイブを使いました。どれも `今日はいい天気ですね。` →
 `きょーわいーてんきですね`、アクセント句は今日は（1, HLL）・いい（1, HL）・天気ですね（1, HLLLLL）でした。
 
@@ -185,9 +184,11 @@ CI ではありません）か、実行へのリンクを付けた GitHub ホス
   macOS 上の headless Chrome 159 でローカルのサーバー（127.0.0.1）から実行しました。バックエンドは `webgl`、モデルは
   StreamingAssets から読みました。ほかのブラウザ、実機、Unity 側での gzip / brotli 圧縮ビルド、WebGL でのモデルのダウンロード、
   Unity 6000.5（Emscripten 4）、GitHub の `webgl.yml` ワークフローは 🚧 です。サイズと時間は [docs/WEBGL.md](docs/WEBGL.md) にあります。
-- ✅ **リリースの tarball**（下書きリリースの `com.ayutaz.umecari-0.1.0-preview.1.tgz`、`SHA256SUMS` と照合済み）を、
+- ✅ **リリースの tarball**（リリースの `com.ayutaz.umecari-0.1.0-preview.1.tgz`、`SHA256SUMS` と照合済み）を、
   6000.0.87f1 と 6000.3.19f1 の新規プロジェクトに入れ、実モデルでパッケージのテストを実行しました：EditMode 4/4、
   PlayMode 34/34、スキップ 0、`NativeBackendTests` 4/4、`error CS` なし。
+- ✅ **Git URL** `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` を 6000.0.87f1 の新規プロジェクトに入れ、
+  同じ結果でした（EditMode 4/4、PlayMode 34/34、スキップ 0、`NativeBackendTests` 4/4、`error CS` なし）。
 
 IL2CPP 全体としては 🚧 です。WebGL 以外で確認できているのは、上のモバイルの 2 つだけです。手順と注意点は [docs/MOBILE.md](docs/MOBILE.md) にあります。
 
@@ -262,11 +263,10 @@ Android arm64-v8a は静的な検査）。[docs/CI_SETUP.md](docs/CI_SETUP.md) �
 > [!NOTE]
 > ネイティブバイナリは `main` / `develop` ブランチには置いていません。CI でビルドし、
 > リリース成果物（`upm` ブランチと `upm/vX.Y.Z` タグ、GitHub Release の `.tgz`）にだけ含めます。
-> **`upm` ブランチはまだなく、`v0.1.0-preview.1` の GitHub Release もまだ下書きです。** そのため方法 A と B は、最初のリリースを公開するまで使えません。
-> それまでは方法 C を使い、ネイティブライブラリを自分でビルドしてください。
-> 詳しくは [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) を見てください。
+> 方法 A と B には、macOS（universal）、Windows x64、Linux x86_64、Android arm64-v8a、iOS（実機用とシミュレータ用）の
+> バイナリが入っています。詳しくは [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) を見てください。
 
-### 方法 A：バイナリ入りの Git URL（おすすめ。⏳ 最初のリリース後）
+### 方法 A：バイナリ入りの Git URL（おすすめ。✅ `0.1.0-preview.1`）
 
 Unity で **Window > Package Manager > + > Add package from git URL…** を開き、次を入力します。
 
@@ -274,7 +274,6 @@ Unity で **Window > Package Manager > + > Add package from git URL…** を開�
 https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
 ```
 
-この URL は、最初のリリースで `upm` ブランチと `upm/v0.1.0-preview.1` タグを公開してはじめて使えるようになります。
 `upm` ブランチはパッケージを（ネイティブバイナリごと）ルートに置いているので、`?path=` は要りません。
 `Packages/manifest.json` に直接書く場合は次のとおりです。
 
@@ -286,20 +285,17 @@ https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1
 }
 ```
 
-ローカルでのリリース予行演習（公開はしていません）では、macOS universal・Android・iOS（実機用とシミュレータ用）の
-プラグインを入れたパッケージ（178 ファイル）を、新規の Unity 6000.3.19f1 プロジェクトへ `file:` のフォルダ、
-`git+file://` の `upm/v*` タグ、`.tgz`（19.06 MB）の 3 通りで入れました。エラーは 0 件で、実推論が動き、
-パッケージのテストは EditMode 4/4・PlayMode 21/21 でした（その後にテストを追加する前の数です）。
-[docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) を見てください。
+この URL を GitHub から新規の Unity 6000.0.87f1 プロジェクトに入れて確かめました（macOS 26.2、Apple M4 Max、2026-12-16）。
+実モデルでのパッケージのテストは EditMode 4/4、PlayMode 34/34、スキップ 0、`NativeBackendTests` 4/4、`error CS` なしでした。
+ほかの Unity の版では、GitHub からの導入はまだ試していません。`upm/v0.1.0-preview.1` の中身は、リリースの実行が用意した
+パッケージで、リリースの `.tgz` とバイト単位で同じです。[docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) を見てください。
 
-<!-- TODO(verify): 最初の upm/v* タグを公開し、新規プロジェクトへ入れて確認する。URL は release.yml と揃える。 -->
-
-### 方法 B：GitHub Releases の tarball（⏳ 最初のリリース後）
+### 方法 B：GitHub Releases の tarball（✅ `0.1.0-preview.1`）
 
 [Releases](https://github.com/ayutaz/uMecari/releases) から `com.ayutaz.umecari-<version>.tgz` を取得し、
 **Package Manager > + > Add package from tarball…** で追加します。
 
-下書きリリースの `0.1.0-preview.1` の tarball（リリースのワークフローがビルドしたもの。
+`0.1.0-preview.1` の tarball（リリースのワークフローがビルドしたもの。
 [実行 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)）は、Unity 6000.0.87f1 と 6000.3.19f1 の
 新規プロジェクトに入れて確かめました（macOS arm64、2026-12-16）。実モデルでのパッケージのテストは EditMode 4/4、
 PlayMode 34/34、スキップ 0、`error CS` なしでした。
@@ -310,7 +306,7 @@ PlayMode 34/34、スキップ 0、`error CS` なしでした。
 https://github.com/ayutaz/uMecari.git?path=/Packages/com.ayutaz.umecari
 ```
 
-リリース後は、`…?path=/Packages/com.ayutaz.umecari#v0.1.0-preview.1` のようにタグで版を固定できます（タグ `v0.1.0-preview.1` は `main` にあります）。
+`…?path=/Packages/com.ayutaz.umecari#v0.1.0-preview.1` のようにタグで版を固定できます。
 この方法では C# のソースだけが入り、**ネイティブバイナリは入りません**。ライブラリを自分でビルドし、
 `Runtime/Plugins/<platform>/` へ置いてください（[docs/BUILDING.md](docs/BUILDING.md)）。置かないと、
 `MecariAnalyzer` が `MecariNativeException`（ネイティブライブラリを読み込めない）を投げます。

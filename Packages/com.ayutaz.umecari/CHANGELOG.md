@@ -63,8 +63,9 @@ native layer from pymecari `b481dc9` (pinned in `native/upstream/PYMECARI`, goog
 - Verified (locally, 2026-12-15 / 2026-12-16, macOS 26.2, Apple M4 Max, real inference, library built from `b481dc9`):
   - Editor: Unity 6000.3.19f1 and 6000.0.87f1 macOS arm64 Editor (Mono; EditMode 4/4, PlayMode 34/34 including
     `NativeBackendTests` 4/4, 0 skipped, no `error CS`), in the repository project and with the release
-    `com.ayutaz.umecari-0.1.0-preview.1.tgz` installed into fresh projects.
-  - Players (native libraries from the draft release, `0.1.dev1+gb481dc9`): macOS standalone Mono player (universal)
+    `com.ayutaz.umecari-0.1.0-preview.1.tgz` installed into fresh projects; the Git URL
+    `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` installed into a fresh 6000.0.87f1 project (same results).
+  - Players (native libraries from the release, `0.1.dev1+gb481dc9`): macOS standalone Mono player (universal)
     on Unity 6000.3.19f1 and 6000.0.87f1, each on arm64 and on x86_64 under Rosetta; on 6000.3.19f1 IL2CPP players in
     the iOS Simulator (iOS 26.0, arm64) and on an Android arm64 emulator (API 36, 4 KB pages); WebGL players (local em3
     archive) in headless Chrome 159 on 6000.0.87f1 and 6000.3.19f1.

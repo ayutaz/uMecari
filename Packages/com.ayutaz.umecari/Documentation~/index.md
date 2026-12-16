@@ -22,11 +22,11 @@ lexical pitch-accent predictor. It wraps the official Mecari C++ core through a 
 ## Installation
 
 > Native binaries are **not** in the source tree. They are shipped only in release packages
-> (the `upm` branch / `upm/vX.Y.Z` tags and the GitHub Release `.tgz`).
-> **No release exists yet** (`0.1.0-preview.1` is unreleased), so the first two options below work only
-> after the first release. See [DISTRIBUTION.md](https://github.com/ayutaz/uMecari/blob/main/docs/DISTRIBUTION.md).
+> (the `upm` branch / `upm/vX.Y.Z` tags and the GitHub Release `.tgz`), for macOS (universal), Windows x64,
+> Linux x86_64, Android arm64-v8a and iOS (device + simulator).
+> See [DISTRIBUTION.md](https://github.com/ayutaz/uMecari/blob/main/docs/DISTRIBUTION.md).
 
-### Git URL with native binaries (⏳ after the first release)
+### Git URL with native binaries (✅ `0.1.0-preview.1`)
 
 1. Open **Window > Package Manager**.
 2. Click **+ > Add package from git URL...**.
@@ -46,13 +46,15 @@ Or add it to `Packages/manifest.json`:
 }
 ```
 
-The `upm/v0.1.0-preview.1` tag is created by the first release; until then this URL does not resolve.
-<!-- TODO(verify): first upm/v* tag published and installed in a fresh project. -->
+Installed from GitHub into a fresh Unity 6000.0.87f1 project (macOS 26.2, Apple M4 Max, 2026-12-16): package tests
+with real models EditMode 4/4, PlayMode 34/34, 0 skipped, no `error CS`. Other Unity versions not tried from GitHub yet.
 
-### Tarball (⏳ after the first release)
+### Tarball (✅ `0.1.0-preview.1`)
 
 Download `com.ayutaz.umecari-<version>.tgz` from the
 [GitHub Releases](https://github.com/ayutaz/uMecari/releases) and use **+ > Add package from tarball...**.
+The `0.1.0-preview.1` tarball was installed into fresh Unity 6000.0.87f1 and 6000.3.19f1 projects (macOS, 2026-12-16):
+EditMode 4/4, PlayMode 34/34, 0 skipped, no `error CS`.
 
 ### Source tree (developers, no native binaries)
 
@@ -295,10 +297,12 @@ tests (2,139 passed, 2 skipped, 0 failed), the em3 WebGL archive + node smoke, t
 Editor tests (EditMode 4/4, PlayMode 34/34 incl. real native inference, 0 skipped), and on GitHub Actions the native
 builds of every platform ([Native Build run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185):
 12 exports, real-model smoke, golden 391/391), the official-CLI comparison, Native Mobile, Native WebGL and the
-Release workflow ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506), draft release
-`v0.1.0-preview.1`, not published). On 2026-12-16 the **players** (Mono, IL2CPP, WebGL) were re-run on `b481dc9` with
-the draft release's native artifacts (WebGL: the local em3 archive), and the release `.tgz` was installed into fresh
-6000.0.87f1 and 6000.3.19f1 projects (EditMode 4/4, PlayMode 34/34, 0 skipped). Every player returned
+Release workflow ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506); release
+[`v0.1.0-preview.1`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1), published as a pre-release on
+2026-12-16). On 2026-12-16 the **players** (Mono, IL2CPP, WebGL) were re-run on `b481dc9` with
+the release's native artifacts (WebGL: the local em3 archive), the release `.tgz` was installed into fresh
+6000.0.87f1 and 6000.3.19f1 projects, and the Git URL `#upm/v0.1.0-preview.1` into a fresh 6000.0.87f1 project
+(EditMode 4/4, PlayMode 34/34, 0 skipped). Every player returned
 今日はいい天気ですね。 → きょーわいーてんきですね with `isRealInference` true.
 
 | Platform | Native backend | Verification status |

@@ -104,7 +104,7 @@ no `System.Text.Json`, no `dynamic`, no reflection-heavy LINQ. `Runtime/link.xml
 `[Preserve]` attribute. IL2CPP is 🚧 overall.
 
 Players verified so far (Unity 6000.3.19f1 unless stated, macOS 26.2 host (Apple M4 Max), pymecari-built
-library from the current pin `b481dc9` — the `v0.1.0-preview.1` draft-release libraries for macOS, iOS and
+library from the current pin `b481dc9` — the `v0.1.0-preview.1` release libraries for macOS, iOS and
 Android, the locally built 3.1.38 archive for WebGL —, real `prons_pitch` model, smoke runner,
 2026-12-16; the same players had passed on the earlier pins `09bec65` / `e574794`). Each run reported
 `IsRealInference == true` and `backend = native` (WebGL: `backend = webgl`), and

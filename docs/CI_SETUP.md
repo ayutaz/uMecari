@@ -125,12 +125,12 @@ runners). Results from the previous pin `09bec65` are kept where they are still 
 | Native WebGL | ✅ pin `b481dc9`, commit `ff728ea` ([run 49530809245](https://github.com/ayutaz/uMecari/actions/runs/49530809245)): `wasm32 (emscripten 3.1.38)` and `wasm32 (emscripten 4.0.19)` archives built (with both `subako_nlp` patches), node smoke test and the ICU `UCaseMap` symbol check (`UMecariUCaseMap`) green. |
 | Benchmark | ⏳ no run yet. <!-- TODO(verify): run URL --> |
 | Unity Tests, Unity Build, Unity IL2CPP, WebGL | ⏳ manual only; never run on GitHub. The Unity license secrets are not configured, so a manual run would fail in its `License` job by design. |
-| Release | ✅ tag `v0.1.0-preview.1` (commit `5e64ed4`, pin `b481dc9`, [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)): `Verify version and licenses`, every native build / verify job (desktop labels incl. `macos-universal`, Android arm64-v8a, iOS device + simulator), `Package` and `Verify package (license-free)` green; draft release created with the `.tgz`, 11 native zips and `SHA256SUMS`. `Install test` **skipped** (no Unity license secret; the draft body says "Unity install test NOT run (no license)"); `Publish upm branch` skipped (not requested). The install test and the player checks were then run locally with the draft's artifacts ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)). Not yet published at the time of writing; no `upm` branch. See [DISTRIBUTION.md](DISTRIBUTION.md). |
+| Release | ✅ tag `v0.1.0-preview.1` (commit `5e64ed4`, pin `b481dc9`, [run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)): `Verify version and licenses`, every native build / verify job (desktop labels incl. `macos-universal`, Android arm64-v8a, iOS device + simulator), `Package` and `Verify package (license-free)` green; draft release created with the `.tgz`, 11 native zips and `SHA256SUMS`. `Install test` **skipped** (no Unity license secret; the draft body says "Unity install test NOT run (no license)"); `Publish upm branch` skipped (not requested). The install test and the player checks were then run locally with the draft's artifacts ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)); the release was [published as a prerelease](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1) on 2026-12-16 with those assets unchanged. The `upm` branch and `upm/v0.1.0-preview.1` were pushed by hand from this run's `upm-package` artifact (a `publish_upm_branch` run, 49692675662, was started and cancelled before its release job). See [DISTRIBUTION.md](DISTRIBUTION.md). |
 
 The rest of this page describes what the workflows are designed to do, not measured results.
 Unity tests and players were run locally, not on CI (Unity 6000.3.19f1 and 6000.0.87f1 on macOS
 arm64: Editor EditMode 4/4 and PlayMode 34/34 with the `b481dc9` library and real models; on
-2026-12-16, with the `v0.1.0-preview.1` draft-release libraries on `b481dc9`, macOS Mono players on
+2026-12-16, with the `v0.1.0-preview.1` release libraries on `b481dc9`, macOS Mono players on
 both editors, IL2CPP players in the iOS Simulator and an Android emulator on 6000.3.19f1, WebGL players
 in a local headless Chrome on both editors, and the release `.tgz` installed into fresh projects; see
 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [ROADMAP.md](ROADMAP.md)
@@ -269,9 +269,28 @@ gh run rerun <run-id> --failed
 Tag-triggered release: bump `Packages/com.ayutaz.umecari/package.json`, commit, then
 `git tag v0.1.0-preview.1 && git push origin v0.1.0-preview.1` (the current package version is
 `0.1.0-preview.1`). The workflow refuses to run if the tag and `package.json` disagree, and it
-never publishes: review and publish the draft with `gh release edit v0.1.0-preview.1 --draft=false`.
-The `upm` branch and `upm/v<version>` tag are only created by a manual run with
-`publish_upm_branch=true`.
+never publishes: review and publish the draft with `gh release edit v0.1.0-preview.1 --draft=false`
+(add `--prerelease` for `-preview` versions). The workflow creates the `upm` branch and `upm/v<version>`
+tag only in a manual run with `publish_upm_branch=true`.
+
+> **Prepare the `upm` branch before publishing.** A manual run with `publish_upm_branch=true` rebuilds
+> every library and replaces the draft's assets (`gh release upload --clobber`), so the artifacts you
+> checked by hand are no longer the ones shipped; after the release is published the workflow refuses
+> to modify it, and the `upm-branch` job (it needs the release job) cannot run for that version any
+> more. Either run it with `publish_upm_branch=true` **before** the manual checks, or, to ship the
+> already-checked artifacts unchanged, push the `upm` branch by hand from the tag run's `upm-package`
+> artifact with the same steps as the `upm-branch` job:
+>
+> ```bash
+> gh run download <tag-run-id> -n upm-package -D <empty-dir>     # compare with the .tgz contents first
+> git worktree add --orphan -b upm <wt>      # or: git worktree add -B upm <wt> origin/upm
+> cp -a <empty-dir>/. <wt>/ && cd <wt> && git add -A
+> git commit -m "upm: com.ayutaz.umecari X.Y.Z (from <tag commit>)"
+> git tag -a upm/vX.Y.Z -m "com.ayutaz.umecari X.Y.Z for Git URL installs"
+> git push origin upm && git push origin upm/vX.Y.Z
+> ```
+>
+> `v0.1.0-preview.1` was shipped this way ([DISTRIBUTION.md](DISTRIBUTION.md)).
 
 ## Artifacts
 

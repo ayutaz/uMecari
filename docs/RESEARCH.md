@@ -896,6 +896,10 @@ deviations listed above (see [PHONEMES.md](PHONEMES.md) for what remains).
 > Android + iOS device + simulator, 178 files, unique GUIDs) installed into fresh Unity 6000.3.19f1 projects
 > via `file:`, a `git+file://` upm tag and `.tgz` with 0 errors and real inference; see
 > [DISTRIBUTION.md](DISTRIBUTION.md). Developer ID signing / notarization is not done.
+> **Update (2026-12-16):** `v0.1.0-preview.1` was released as a prerelease
+> ([release](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.1)); the Git URL
+> `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` now exists (the `upm` branch was pushed from
+> the release run's `upm-package` artifact) and was install-tested from GitHub on Unity 6000.0.87f1.
 
 **Fallback:** switch to an Editor-time setup download (the LLMUnity / Unity-Sherpa-ONNX pattern) only if per-platform binaries grow past about 100 MB.
 

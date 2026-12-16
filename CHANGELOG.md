@@ -104,16 +104,21 @@ Items marked **(b481dc9)** were run with the library built from the current pin,
   editors (not run); Test Framework 1.6.0 on 6000.0.87f1.
 - **(b481dc9)** Release workflow ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506),
   tag `v0.1.0-preview.1`): every native label built and verified, package built, license-free package verification,
-  **draft** GitHub Release created (not published). Its Unity install test was skipped (no Unity license secret).
-- **(b481dc9)** Players (2026-12-16) with the draft release's native artifacts (checked against its `SHA256SUMS`,
+  draft GitHub Release created. Its Unity install test was skipped (no Unity license secret). After the manual checks
+  below, the release was published as a GitHub **pre-release** on 2026-12-16 with the artifacts of that run unchanged.
+  The `upm` branch / `upm/v0.1.0-preview.1` tag were pushed by hand from that run's staged package (artifact
+  `upm-package`, identical to the `.tgz` content) instead of re-running the workflow.
+- **(b481dc9)** Players (2026-12-16) with the release's native artifacts (checked against its `SHA256SUMS`,
   `0.1.dev1+gb481dc9`), real `prons_pitch` model, native backend, `isRealInference` true: macOS standalone Mono
   player (universal) on Unity 6000.3.19f1 and 6000.0.87f1, each on arm64 and on x86_64 under Rosetta; on 6000.3.19f1
   iOS IL2CPP in the iOS Simulator (iPhone 17 Pro, iOS 26.0, arm64, Xcode 26.0.1) and Android IL2CPP (arm64-v8a) on an
   arm64 emulator (API 36, 4 KB pages). Each returned `今日はいい天気ですね。` → `きょーわいーてんきですね`, accent phrases
   今日は (1, HLL), いい (1, HL), 天気ですね (1, HLLLLL). See [docs/MOBILE.md](docs/MOBILE.md).
-- **(b481dc9)** The draft release's `com.ayutaz.umecari-0.1.0-preview.1.tgz` (checked against `SHA256SUMS`) installed
+- **(b481dc9)** The release's `com.ayutaz.umecari-0.1.0-preview.1.tgz` (checked against `SHA256SUMS`) installed
   into fresh Unity 6000.0.87f1 and 6000.3.19f1 projects (2026-12-16): package tests with real models EditMode 4/4,
-  PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4, no `error CS`.
+  PlayMode 34/34, 0 skipped, `NativeBackendTests` 4/4, no `error CS`. The Git URL
+  `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.1` installed from GitHub into a fresh 6000.0.87f1
+  project: same results.
 - WebGL static wasm archive (upstream Emscripten 3.1.38 / 4.0.19): node output byte-identical to native (16/16)
   (previous pin). **(b481dc9)** 3.1.38 archive rebuilt locally (`libmecari_capi_webgl.a` 19,217,190 B), node smoke OK
   (今朝の気温は-5度まで下がった。 → けさのきおんわまいなすごどまでさがった). GitHub Actions *Native WebGL*
