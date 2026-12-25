@@ -486,6 +486,12 @@ def check_asmdefs(pkg: Path, repo: Path | None, rep: Report) -> int:
                 target = ref
             elif ref in EXTERNAL_ASSEMBLIES:
                 continue
+            elif (name == "UMecari.Samples.Localization.Editor" and editor_only(d)
+                  and ref in ("Unity.Localization", "Unity.Localization.Editor")
+                  and d.get("defineConstraints") == ["UMECARI_LOCALIZATION"]
+                  and d.get("versionDefines") == [{"name": "com.unity.localization",
+                       "expression": "[1.5.8,2.0.0)", "define": "UMECARI_LOCALIZATION"}]):
+                continue
             if target is None:
                 rep.error("asmdef", f"{label}: reference {ref!r} does not resolve")
                 continue
@@ -931,6 +937,10 @@ def self_test(repo: Path, pkg_rel: str) -> int:
     @case("asmdef", "unresolved reference")
     def _(r, p):
         _edit(p / "Runtime/UMecari.Runtime.asmdef", '"UMecari.Core"', '"UMecari.Core",\n        "UMecari.DoesNotExist"')
+
+    @case("asmdef", "unguarded Localization reference")
+    def _(r, p):
+        _edit(p / "Runtime/UMecari.Runtime.asmdef", '"UMecari.Core"', '"UMecari.Core", "Unity.Localization"')
 
     @case("asmdef", "player assembly references Editor-only assembly")
     def _(r, p):
