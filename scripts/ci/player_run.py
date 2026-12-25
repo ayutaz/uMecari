@@ -42,15 +42,15 @@ LIB_NAMES = {"linux-x86_64": "libmecari_capi.so", "windows-x64": "mecari_capi.dl
 MODEL_RE = re.compile(r"(\.bin|\.bin\.xz)$|^mecari_.*\.bin", re.IGNORECASE)
 
 TEXT = "今日はいい天気ですね。"  # MecariSmokeRunner.DefaultText (the workflow passes no -umecariText)
-# prons_pitch result of TEXT, measured with the pymecari-built library at pin b481dc9 on every
-# player checked so far (docs/RELEASE_CHECKLIST.md "Last run"). Other models: generic checks only.
+# Pin b481dc9, models-20261212. Check each explicit model without changing what is downloaded.
+PITCH = [("今日は", 1, "HLL"), ("いい", 1, "HL"), ("天気ですね", 1, "HLLLLL")]
 EXPECTED = {
-    "prons_pitch": {
-        "pronunciation": "きょーわいーてんきですね",
-        "accentPhrases": [("今日は", 1, "HLL"), ("いい", 1, "HL"), ("天気ですね", 1, "HLLLLL")],
-    },
+    "readings": ("きょうはいいてんきですね", []),
+    "readings_pitch": ("きょうはいいてんきですね", PITCH),
+    "prons": ("きょーわいーてんきですね", []),
+    "prons_pitch": ("きょーわいーてんきですね", PITCH),
+    "tenji": ("きょーわいいてんきですね", []),
 }
-MODELS = ("readings", "readings_pitch", "prons", "prons_pitch")
 
 
 def err(msg: str) -> None:
@@ -245,7 +245,7 @@ def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str) 
         e.append("token 天気 missing")
     if "テンキ" not in str(r.get("reading", "")):
         e.append(f"reading {r.get('reading')!r} does not contain テンキ")
-    if r.get("model") != model or model not in MODELS:
+    if r.get("model") != model or model not in EXPECTED:
         e.append("wrong model")
     cursor = 0
     for token in tokens:
@@ -264,20 +264,21 @@ def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str) 
         e.append("incomplete token coverage")
     exp = EXPECTED.get(model)
     if exp:
-        if r.get("pronunciation") != exp["pronunciation"]:
-            e.append(f"pronunciation {r.get('pronunciation')!r} != {exp['pronunciation']!r}")
+        pronunciation, expected_phrases = exp
+        if r.get("pronunciation") != pronunciation:
+            e.append(f"pronunciation {r.get('pronunciation')!r} != {pronunciation!r}")
         phrases = r.get("accentPhrases")
         got = []
-        if isinstance(phrases, list):
+        if not isinstance(phrases, list):
+            e.append("missing accent phrase list")
+        else:
             for p in phrases:
-                if isinstance(p, dict):
-                    got.append((str(p.get("text", "")).rstrip("。"), p.get("accentType"), p.get("pitch")))
-        if got != exp["accentPhrases"]:
-            e.append(f"accent phrases {got!r} != {exp['accentPhrases']!r}")
-    elif model.endswith("_pitch"):
-        phrases = r.get("accentPhrases")
-        if not isinstance(phrases, list) or not phrases:
-            e.append("pitch model but no accent phrases")
+                if not isinstance(p, dict) or type(p.get("accentType")) is not int:
+                    e.append("invalid accent phrase")
+                    break
+                got.append((str(p.get("text", "")).rstrip("。"), p.get("accentType"), p.get("pitch")))
+        if got != expected_phrases:
+            e.append(f"accent phrases {got!r} != {expected_phrases!r}")
     return e
 
 
@@ -295,7 +296,7 @@ def cmd_check_smoke(args: list[str]) -> int:
     if not path or not all(opts.values()):
         err("usage: check-smoke SMOKE_JSON --model M --os O --backend B --unity U")
         return 1
-    if opts["--model"] not in MODELS:
+    if opts["--model"] not in EXPECTED:
         err(f"unknown model {opts['--model']!r}")
         return 1
     p = Path(path)
@@ -453,8 +454,14 @@ def cmd_self_test(_: list[str]) -> int:
         expect(check_smoke(bad, *args) != [], f"smoke: {key}={val!r} fails")
     bad = dict(good, accentPhrases=[{"text": "今日は", "accentType": 0, "pitch": "LHH"}])
     expect(check_smoke(bad, *args) != [], "smoke: wrong accent fails")
-    expect(check_smoke(dict(good, model="prons", accentPhrases=[], pronunciation="x"), "prons", "linux-x86_64", "mono", "6000.3.19f1") == [],
-           "smoke: non-pitch model, generic checks only")
+    for name, (pron, pitch) in EXPECTED.items():
+        sample = dict(good, model=name, pronunciation=pron, accentPhrases=good["accentPhrases"] if pitch else [])
+        params = (name, *args[1:])
+        expect(not check_smoke(sample, *params), f"smoke: {name}")
+        for invalid in (dict(sample, pronunciation="x"), dict(sample, accentPhrases=None),
+                        dict(sample, accentPhrases=[None]),
+                        dict(sample, accentPhrases=[] if pitch else good["accentPhrases"])):
+            expect(bool(check_smoke(invalid, *params)), f"smoke: malformed {name}")
 
     with tempfile.TemporaryDirectory() as d:
         dp = Path(d)
