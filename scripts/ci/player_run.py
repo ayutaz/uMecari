@@ -9,7 +9,7 @@ exits 1 on failure.
                                        modes); fails if the zip contains a model file
   native-info PLAYER_DIR OS OUT_JSON   sha256 + mecari_build_info() of the native library bundled
                                        in the player (via scripts/compat/mecari_ctypes.py)
-  check-smoke SMOKE_JSON --model M --os O --backend B --unity U
+  check-smoke SMOKE_JSON --model M --os O --backend B --unity U [--case default|temperature]
                                        pass / fail of the smoke report written by the player
                                        (-umecariSmoke ... -umecariOut, Assets/Demo/Scripts/MecariSmokeRunner.cs)
   bench-summary BENCH_JSON             Markdown lines for the job summary (bench.json must parse)
@@ -44,6 +44,16 @@ MODEL_RE = re.compile(r"(\.bin|\.bin\.xz)$|^mecari_.*\.bin", re.IGNORECASE)
 TEXT = "今日はいい天気ですね。"  # MecariSmokeRunner.DefaultText (the workflow passes no -umecariText)
 # Pin b481dc9, models-20261212. Check each explicit model without changing what is downloaded.
 PITCH = [("今日は", 1, "HLL"), ("いい", 1, "HL"), ("天気ですね", 1, "HLLLLL")]
+PHRASE_PRONS = {
+    "readings_pitch": ["きょうは", "いい", "てんきですね"],
+    "prons_pitch": ["きょーわ", "いー", "てんきですね"],
+}
+# Independent input number-004 in tests/golden/prons_pitch.jsonl exercises
+# the Windows EntryDecoder regression. Do not accept it for a default smoke.
+COLD = "今朝の気温は-5度まで下がった。"
+COLD_PITCH = [("今朝の", 1, "HLL"), ("気温は", 0, "LHHH"), ("-", 0, "LHHH"),
+              ("5度まで", 1, "HLLL"), ("下がった", 2, "LHLL")]
+COLD_PRONS = ["けさの", "きおんわ", "まいなす", "ごどまで", "さがった"]
 EXPECTED = {
     "readings": ("きょうはいいてんきですね", []),
     "readings_pitch": ("きょうはいいてんきですね", PITCH),
@@ -217,7 +227,7 @@ def cmd_native_info(args: list[str]) -> int:
 
 
 # ---------------------------------------------------------------- check-smoke
-def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str) -> list[str]:
+def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str, *, cold: bool = False) -> list[str]:
     if not isinstance(r, dict):
         return ["report is not a JSON object"]
     e: list[str] = []
@@ -235,15 +245,18 @@ def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str) 
         e.append(f"platform {r.get('platform')!r} != {PLATFORMS.get(os_label)!r}")
     if r.get("scriptingBackend") != SCRIPTING.get(backend):
         e.append(f"scriptingBackend {r.get('scriptingBackend')!r} != {SCRIPTING.get(backend)!r} (asset name)")
-    if r.get("text") != TEXT:
-        e.append(f"text {r.get('text')!r} != {TEXT!r}")
+    text = COLD if cold else TEXT
+    if cold and model != "prons_pitch":
+        e.append("temperature regression requires prons_pitch")
+    if r.get("text") != text:
+        e.append(f"text {r.get('text')!r} != {text!r}")
     tokens = r.get("tokens")
     if not isinstance(tokens, list) or not tokens:
         e.append("no tokens")
         tokens = []
-    if not any(isinstance(t, dict) and t.get("surface") == "天気" for t in tokens):
+    if not cold and not any(isinstance(t, dict) and t.get("surface") == "天気" for t in tokens):
         e.append("token 天気 missing")
-    if "テンキ" not in str(r.get("reading", "")):
+    if not cold and "テンキ" not in str(r.get("reading", "")):
         e.append(f"reading {r.get('reading')!r} does not contain テンキ")
     if r.get("model") != model or model not in EXPECTED:
         e.append("wrong model")
@@ -253,16 +266,17 @@ def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str) 
             e.append("invalid token")
             break
         start, end = token.get("start"), token.get("end")
-        if (type(start) is not int or type(end) is not int or start != cursor or not start < end <= len(TEXT)
-                or TEXT[start:end] != token["surface"]
-                or token.get("utf8Start") != len(TEXT[:start].encode())
-                or token.get("utf8End") != len(TEXT[:end].encode())):
+        if (type(start) is not int or type(end) is not int or start != cursor or not start < end <= len(text)
+                or text[start:end] != token["surface"]
+                or token.get("utf8Start") != len(text[:start].encode())
+                or token.get("utf8End") != len(text[:end].encode())):
             e.append("wrong token coordinates")
             break
         cursor = end
-    if cursor != len(TEXT):
+    if cursor != len(text):
         e.append("incomplete token coverage")
-    exp = EXPECTED.get(model)
+    exp = ("".join(COLD_PRONS), COLD_PITCH) if cold else EXPECTED.get(model)
+    pronunciations = COLD_PRONS if cold else PHRASE_PRONS.get(model, [])
     if exp:
         pronunciation, expected_phrases = exp
         if r.get("pronunciation") != pronunciation:
@@ -272,10 +286,13 @@ def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str) 
         if not isinstance(phrases, list):
             e.append("missing accent phrase list")
         else:
-            for p in phrases:
+            for index, p in enumerate(phrases):
                 if not isinstance(p, dict) or type(p.get("accentType")) is not int:
                     e.append("invalid accent phrase")
                     break
+                if (index >= len(pronunciations) or p.get("pronunciation") != pronunciations[index]
+                        or type(p.get("moraCount")) is not int or p["moraCount"] != len(expected_phrases[index][2])):
+                    e.append(f"wrong pronunciation or mora count in phrase {index}")
                 got.append((str(p.get("text", "")).rstrip("。"), p.get("accentType"), p.get("pitch")))
         if got != expected_phrases:
             e.append(f"accent phrases {got!r} != {expected_phrases!r}")
@@ -283,7 +300,7 @@ def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str) 
 
 
 def cmd_check_smoke(args: list[str]) -> int:
-    path, opts = None, {"--model": "", "--os": "", "--backend": "", "--unity": ""}
+    path, opts = None, {"--model": "", "--os": "", "--backend": "", "--unity": "", "--case": "default"}
     it = iter(args)
     for a in it:
         if a in opts:
@@ -294,7 +311,10 @@ def cmd_check_smoke(args: list[str]) -> int:
             err(f"check-smoke: unexpected argument {a}")
             return 1
     if not path or not all(opts.values()):
-        err("usage: check-smoke SMOKE_JSON --model M --os O --backend B --unity U")
+        err("usage: check-smoke SMOKE_JSON --model M --os O --backend B --unity U [--case default|temperature]")
+        return 1
+    if opts["--case"] not in ("default", "temperature"):
+        err("unknown smoke case")
         return 1
     if opts["--model"] not in EXPECTED:
         err(f"unknown model {opts['--model']!r}")
@@ -308,7 +328,8 @@ def cmd_check_smoke(args: list[str]) -> int:
     except ValueError as ex:
         err(f"smoke report is not valid JSON: {ex}")
         return 1
-    errors = check_smoke(r, opts["--model"], opts["--os"], opts["--backend"], opts["--unity"])
+    errors = check_smoke(r, opts["--model"], opts["--os"], opts["--backend"], opts["--unity"],
+                         cold=opts["--case"] == "temperature")
     for x in errors:
         err("smoke: " + x)
     if not errors:
@@ -444,8 +465,13 @@ def cmd_self_test(_: list[str]) -> int:
         "accentPhrases": [{"text": "今日は", "accentType": 1, "pitch": "HLL"}, {"text": "いい", "accentType": 1, "pitch": "HL"},
                           {"text": "天気ですね。", "accentType": 1, "pitch": "HLLLLL"}],
     }
+    for phrase, pron in zip(good["accentPhrases"], PHRASE_PRONS["prons_pitch"]):
+        phrase.update(pronunciation=pron, moraCount=len(phrase["pitch"]))
     args = ("prons_pitch", "linux-x86_64", "mono", "6000.3.19f1")
     expect(check_smoke(good, *args) == [], "smoke: good report passes")
+    for key, value in (("moraCount", 99), ("pronunciation", "きょうは")):
+        phrases = [dict(good["accentPhrases"][0], **{key: value}), *good["accentPhrases"][1:]]
+        expect(bool(check_smoke(dict(good, accentPhrases=phrases), *args)), f"smoke: bad phrase {key}")
     expect(bool(check_smoke(dict(good, model="tenji"), *args)), "smoke: wrong model")
     expect(bool(check_smoke(dict(good, tokens=good["tokens"][:-1]), *args)), "smoke: truncated")
     for key, val in [("ok", False), ("isRealInference", False), ("backend", "mock"), ("unityVersion", "6000.0.87f1"),
@@ -455,7 +481,8 @@ def cmd_self_test(_: list[str]) -> int:
     bad = dict(good, accentPhrases=[{"text": "今日は", "accentType": 0, "pitch": "LHH"}])
     expect(check_smoke(bad, *args) != [], "smoke: wrong accent fails")
     for name, (pron, pitch) in EXPECTED.items():
-        sample = dict(good, model=name, pronunciation=pron, accentPhrases=good["accentPhrases"] if pitch else [])
+        phrases = [dict(x, pronunciation=s) for x, s in zip(good["accentPhrases"], PHRASE_PRONS.get(name, []))]
+        sample = dict(good, model=name, pronunciation=pron, accentPhrases=phrases)
         params = (name, *args[1:])
         expect(not check_smoke(sample, *params), f"smoke: {name}")
         for invalid in (dict(sample, pronunciation="x"), dict(sample, accentPhrases=None),
