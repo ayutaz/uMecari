@@ -338,7 +338,7 @@ namespace UMecari.Interop
     }
 
     /// <summary>A loaded native engine. Concurrent calls allowed; Dispose waits for in-flight calls.</summary>
-    internal sealed class NativeEngineHandle : IMecariEngineHandle
+    internal sealed partial class NativeEngineHandle : IMecariEngineHandle
     {
         private readonly MecariEngineSafeHandle _handle;
         private int _disposed;
@@ -419,6 +419,45 @@ namespace UMecari.Interop
                         int st = NativeMethods.mecari_engine_analyze_json(_handle.DangerousGetHandle(), p, (UIntPtr)(uint)u.Length, out IntPtr json, out UIntPtr len, out IntPtr err);
                         return NativeBackend.TakeResult(st, json, len, err, "mecari_engine_analyze_json");
                     }
+                }
+            }
+            finally { if (added) _handle.DangerousRelease(); }
+        }
+
+        internal unsafe string Invoke(string text, NativeOperation operation, uint flags = 0)
+        {
+            AuxiliaryHandle.Validate(text);
+            OptionalNative.Require(operation switch
+            {
+                NativeOperation.Markup => 3u,
+                NativeOperation.Foreign => 4u,
+                NativeOperation.Options => 6u,
+                NativeOperation.Diagnostics => 7u,
+                NativeOperation.LtsvToMcorpus or NativeOperation.LtsvToLtsv => 9u,
+                _ => 1u
+            });
+            using var input = new NativeBackend.Utf8Buffer(text);
+            bool added = AddRef();
+            try
+            {
+                fixed (byte* p = input.PinnableSpan)
+                {
+                    var h = _handle.DangerousGetHandle();
+                    UIntPtr n = (UIntPtr)(uint)input.Length, len;
+                    IntPtr buf, err;
+                    int code = operation switch
+                    {
+                        NativeOperation.Markup => OptionalNative.mecari_engine_analyze_markup(h, p, n, 0, flags, out buf, out len, out err),
+                        NativeOperation.Foreign => OptionalNative.mecari_engine_foreign_to_kana(h, p, n, out buf, out len, out err),
+                        // ABI 1.9 uses input 3 (LTSV) and output 3 (mcorpus) or 4 (LTSV).
+                        NativeOperation.LtsvToMcorpus or NativeOperation.LtsvToLtsv =>
+                            OptionalNative.mecari_engine_analyze_ex(h, p, n, 3,
+                                operation == NativeOperation.LtsvToMcorpus ? 3 : 4, flags, out buf, out len, out err),
+                        NativeOperation.Options => OptionalNative.mecari_engine_analyze_ex(h, p, n, 0, 0, flags, out buf, out len, out err),
+                        NativeOperation.Diagnostics => OptionalNative.mecari_engine_analyze_diagnostics(h, p, n, 1048576, out buf, out len, out err),
+                        _ => OptionalNative.mecari_engine_analyze(h, p, n, (int)operation, out buf, out len, out err)
+                    };
+                    return NativeBackend.TakeResult(code, buf, len, err, operation.ToString());
                 }
             }
             finally { if (added) _handle.DangerousRelease(); }

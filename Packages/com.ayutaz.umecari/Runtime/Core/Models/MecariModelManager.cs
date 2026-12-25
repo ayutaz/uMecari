@@ -192,6 +192,9 @@ namespace UMecari
             set => _offline = value;
         }
 
+        /// <summary>Rehash cached bytes on every ensure, even if size and mtime still match.</summary>
+        public bool AlwaysVerify { get; set; }
+
         /// <summary>Retries after transient download errors (default 3; 0 = no retry).</summary>
         public int MaxRetries
         {
@@ -267,7 +270,7 @@ namespace UMecari
         {
             var spec = GetSpec(model);
             string path = GetModelPath(model);
-            if (HasValidStamp(spec, path)) return Task.FromResult(path);
+            if (!AlwaysVerify && HasValidStamp(spec, path)) return Task.FromResult(path);
             return RunLockedAsync(path, () => EnsureLockedAsync(spec, path, progress, cancellationToken), cancellationToken);
         }
 
@@ -432,7 +435,7 @@ namespace UMecari
 
         private async Task<string> EnsureLockedAsync(MecariModelSpec spec, string path, IProgress<MecariDownloadProgress>? progress, CancellationToken ct)
         {
-            if (HasValidStamp(spec, path)) return path;
+            if (!AlwaysVerify && HasValidStamp(spec, path)) return path;
 
             if (File.Exists(path))
             {

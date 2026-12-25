@@ -28,6 +28,7 @@ namespace UMecari.Editor
         readonly Dictionary<MecariModel, RowState> _rows = new Dictionary<MecariModel, RowState>();
         Vector2 _scroll;
         string _globalError;
+        CancellationTokenSource _optional;
 
         // Bumped when the window is disabled so that late continuations do nothing.
         int _generation;
@@ -49,6 +50,7 @@ namespace UMecari.Editor
         void OnDisable()
         {
             _generation++;
+            _optional?.Cancel();
             foreach (var row in _rows.Values)
             {
                 CancelRow(row);
@@ -134,9 +136,34 @@ namespace UMecari.Editor
             }
 
             EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Extended native library only • optional data", EditorStyles.boldLabel);
+            foreach (MecariOptionalModel item in Enum.GetValues(typeof(MecariOptionalModel)))
+            {
+                using var row = new EditorGUILayout.HorizontalScope();
+                string path = MecariOptionalModels.PathFor(item, manager);
+                EditorGUILayout.LabelField(Path.GetFileName(path));
+                using var disabled = new EditorGUI.DisabledScope(_optional != null);
+                if (GUILayout.Button(File.Exists(path) ? "Verify / repair" : "Download")) DownloadOptional(item, manager);
+                if (File.Exists(path) && GUILayout.Button("Delete") &&
+                    EditorUtility.DisplayDialog("Delete cached file?", Path.GetFileName(path), "Delete", "Cancel"))
+                    MecariOptionalModels.Delete(item, manager);
+            }
+            if (_optional != null && GUILayout.Button("Cancel download")) _optional.Cancel();
+            if (GUILayout.Button("Open Scenario")) ScenarioWindow.Open();
             MecariNativeStatus.DrawSection();
 
             EditorGUILayout.EndScrollView();
+        }
+
+        async void DownloadOptional(MecariOptionalModel item, MecariModelManager manager)
+        {
+            using var cancel = new CancellationTokenSource();
+            _optional = cancel;
+            _globalError = null;
+            try { await MecariOptionalModels.EnsureAsync(item, manager, cancel.Token); }
+            catch (OperationCanceledException) { }
+            catch (Exception e) { _globalError = e.Message; }
+            finally { _optional = null; if (this) Repaint(); }
         }
 
         void DrawToolbar(MecariModelManager manager)

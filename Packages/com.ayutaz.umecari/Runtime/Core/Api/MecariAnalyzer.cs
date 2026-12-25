@@ -14,7 +14,7 @@ namespace UMecari
     /// at once. Dispose releases the native engine once in-flight calls have returned; later
     /// calls throw <see cref="ObjectDisposedException"/>.
     /// </summary>
-    public sealed class MecariAnalyzer : IDisposable
+    public sealed partial class MecariAnalyzer : IDisposable
     {
         private readonly IMecariEngineHandle _engine;
         private readonly bool _keepRawJson;
@@ -248,6 +248,15 @@ namespace UMecari
                 {
                     for (int i = 0; i < total; i++)
                     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                        // Unity posts Yield back to its next player-loop update. Never schedule a
+                        // ThreadPool continuation when called outside the Unity context.
+                        if (i > 0 && i % 8 == 0 && SynchronizationContext.Current != null)
+                        {
+                            linked.Token.ThrowIfCancellationRequested();
+                            await Task.Yield();
+                        }
+#endif
                         await sem.WaitAsync(linked.Token).ConfigureAwait(false);
                         int index = i;
                         running.Add(MecariTaskRunner.Run(() =>

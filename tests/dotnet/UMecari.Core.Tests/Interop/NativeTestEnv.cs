@@ -27,7 +27,8 @@ namespace UMecari.Tests.Interop
         /// <summary>Assert.Fail when UMECARI_REQUIRE_NATIVE=1 and the prerequisite is not <paramref name="optional"/>; otherwise Assert.Ignore.</summary>
         public static void Skip(string reason, bool optional = false)
         {
-            if (NativeRequired && !optional) Assert.Fail($"{RequireEnv}=1 but native prerequisites are missing: {reason}");
+            if (Environment.GetEnvironmentVariable("UMECARI_REQUIRE_ALL_MODELS") == "1" ||
+                (NativeRequired && !optional)) Assert.Fail($"{RequireEnv}=1 but native prerequisites are missing: {reason}");
             Assert.Ignore(reason);
         }
 
