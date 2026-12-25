@@ -104,6 +104,57 @@ public static class RubyProbe
         image.ReadPixels(new Rect(0,0,960,600),0,0);
         image.Apply();
         File.WriteAllBytes(Environment.GetEnvironmentVariable("RUBY_SHOT"),image.EncodeToPNG());
+        // Exercise reuse after a different string, hard line breaks, wrapping and scale.
+        cells.gameObject.SetActive(false);
+        canvas.transform.localScale = Vector3.one * 1.2f;
+        for (int pass=0;pass<2;pass++)
+        {
+            for(int i=0;i<styles.Length;i++)
+            {
+                var label=canvas.transform.GetChild(i).GetComponent<TMP_Text>();
+                label.rectTransform.sizeDelta=new Vector2(pass==0?360:260,135);
+                label.rectTransform.anchoredPosition=new Vector2(0,110-150*i);
+                label.fontSize=28;
+                label.enableAutoSizing=true;
+                label.fontSizeMin=16;
+                label.fontSizeMax=pass==0?28:32;
+                label.lineSpacing=36;
+                string source=pass==0?"国際宇宙ステーション\n東京":"東京から大阪へ東京から大阪へ";
+                var marks=pass==0?new[]{new ScenarioRuby(0,4,"こくさいうちゅう"),new ScenarioRuby(11,13,"とうきょう")}:
+                    new[]{new ScenarioRuby(0,2,"とうきょう"),new ScenarioRuby(4,6,"おおさか"),new ScenarioRuby(7,9,"とうきょう"),new ScenarioRuby(11,13,"おおさか")};
+                string value=ScenarioRuby.Format(source,marks,styles[i]);
+                string last=null;
+                for(int trial=0;trial<2;trial++)
+                {
+                    if(i==0)label.SetText(value);
+                    if(i==1)((RubyTextMeshProUGUI)label).SetUneditedText(value);
+                    if(i==2)label.SetTextAndExpandRuby(value);
+                    Canvas.ForceUpdateCanvases();
+                    label.ForceMeshUpdate(true,true);
+                    string parsed=label.GetParsedText();
+                    var size=label.textBounds.size;
+                    Debug.Log($"RUBY_STRESS {pass} {styles[i]} {label.textInfo.lineCount} {size} {label.fontSize} {parsed.Replace("\n","/")}");
+                    string expected=i==0 ? value : pass==0 ? "国際宇宙こくさいうちゅうステーション\n東京とうきょう" :
+                        "東京とうきょうから大阪おおさかへ東京とうきょうから大阪おおさかへ";
+                    if((trial!=0 && last!=parsed) || parsed!=expected ||
+                        label.textInfo.lineCount<2 || size.x<=0 || size.x>label.rectTransform.rect.width+1 ||
+                        size.y>label.rectTransform.rect.height+1)
+                        throw new Exception("Ruby layout out of bounds or missing text");
+                    for(int j=0;j<label.textInfo.characterCount;j++)
+                    {
+                        var info=label.textInfo.characterInfo[j];
+                        if(info.isVisible && (!info.fontAsset.HasCharacter(info.character) ||
+                            info.character=='\u25A1' || info.character=='\uFFFD')) throw new Exception("Glyph " + j);
+                    }
+                    last=parsed;
+                }
+            }
+            camera.Render();
+            RenderTexture.active=rt;
+            image.ReadPixels(new Rect(0,0,960,600),0,0);
+            image.Apply();
+            File.WriteAllBytes(Path.ChangeExtension(Environment.GetEnvironmentVariable("RUBY_SHOT"),pass+".png"),image.EncodeToPNG());
+        }
         RenderTexture.active=null;
         camera.targetTexture=null;
         rt.Release();
@@ -151,6 +202,9 @@ def main():
         "jp.amagamina.text-mesh-pro-ruby": "https://github.com/ina-amagami/TextMeshProRuby.git#36fa18c693df4dc383fe185a22b6247f8ad99cff"})
     (project / "Packages/manifest.json").write_text(json.dumps(dict(dependencies=deps)))
     env = dict(os.environ, RUBY_FONT=str(a.font.resolve()), BRAILLE_FONT=str(a.symbols.resolve()), RUBY_SHOT=str(out / "render.png"), UMECARI_OFFLINE="1")
+    if os.name == "nt":
+        env.setdefault("ALLUSERSPROFILE", env["PROGRAMDATA"])
+        env.setdefault("PUBLIC", str(Path(env["SYSTEMDRIVE"] + "/Users/Public")))
     log = out / "render.log"
     subprocess.run([a.editor.resolve(), "-batchmode", "-quit", "-projectPath", project, "-executeMethod",
                     "RubyProbe.Run", "-logFile", log], env=env, check=True, timeout=900)
@@ -161,7 +215,9 @@ def main():
                         ("jp.amagamina.text-mesh-pro-ruby","36fa18c693df4dc383fe185a22b6247f8ad99cff")):
         if lock[key]["hash"] != digest:
             raise ValueError(key)
-    if "RUBY_PROBE_OK" not in data or not (out / "render.png").is_file() or "error CS" in data:
+    images = [out / name for name in ("render.png", "render.0.png", "render.1.png")]
+    if ("RUBY_PROBE_OK" not in data or data.count("RUBY_STRESS ") != 12 or "error CS" in data or
+            not all(image.is_file() and image.stat().st_size > 0 for image in images)):
         raise RuntimeError("No valid layout")
     print("Ruby component probe passed")
 

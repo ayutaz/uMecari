@@ -72,6 +72,60 @@ They do not establish release readiness.
   the same review as a fresh run. The 12 fixed label cases had 13 of 14 exact
   spans with one boundary difference and one extra span. With two project
   dictionary entries all 14 matched.
-- 🚧 Interactive review, actual disk exhaustion, a remote Addressables outage,
-  Linux Editor, macOS execution and the full rendering matrix remain open.
-  <!-- TODO(verify): repeat on each host using one final signed-off archive. -->
+
+## Follow-up on 2026-12-26
+
+These checks used isolated development copies with the preview ABI and models-20261212.
+The Windows Editor tests used Unity 6000.3.19f1. This is not a release sign-off.
+
+- **D1–D2.** The preceding local archive updated from preview.2 on Windows
+  6000.0.85f2, 6000.3.19f1 and 6000.5.11f1. A missing or incompatible DLL
+  failed explicitly on Mono and IL2CPP. Restoring the verified DLL and restarting
+  restored inference. A .NET cache owner was stopped after writing 4 KiB while
+  the Editor waited. The cancelled wait, retry, SHA check and offline Editor
+  restart succeeded. Repeat the two-process test without Unity on Windows or
+  Linux with `python -IB scripts/ci/model_cache_race.py --models "$MODELS"`.
+  The transport copies the verified Readings file locally. The test only
+  interrupts its own child. The Linux run used WSL.
+- **S1–S3, L2–L3.** An automated graphical Editor run processed the 107
+  Japanese records. After reversing the input and restarting, JSON records
+  matched by ID, including the separate readings of 0004 and 0005. The extra
+  English record and original columns survived CSV round-trip. Changing one
+  source raised a review warning. Switching grade, always and never settings
+  preserved the proposal. A truncated review failed without replacing the
+  active one. The promotion test now protects comments and explicit zero.
+- **S2.** In a disposable copy, enable checkpoints, save at 64 of 10,000
+  records and interrupt that Editor. In another copy trigger script compilation
+  after the first save. Reopen the first complete checkpoint in each, bind the
+  same script and compare JSON Lines with a fresh run. Both exports matched
+  byte for byte. A single graphical run took 65.944 s and had a maximum
+  Editor update gap of 1.156 s under concurrent load. This includes startup
+  work and does not measure input latency. The earlier isolated Linux tmpfs
+  tests preserved the old output on both ENOSPC and a read-only volume.
+- **S4.** The fixed-size parentheses fixture exceeded the 135-unit height
+  at 28 points. With automatic sizing, the three TMP paths fitted the tested
+  360 and 260 unit widths at 1.2 scale. Both external libraries kept the
+  readings above their base text in the two test images. Parentheses can wrap
+  mid-reading. Use `scripts/ci/ruby_components.py` with local TMP essentials
+  and fonts as described in [validation](VALIDATION.md). These fixtures are
+  manually authored, independent of model accuracy.
+- **L1.** The Windows Development Player with Localization 1.5.8 and
+  Addressables 2.9.1 passed 141 assertions. A supplemental catalog on loopback
+  returned HTTP 503, then succeeded at the same URL. Local tables remained
+  available. The test observed 4,096 separate entry handles becoming invalid
+  after completion while refreshing the display. This checks automatic release
+  for the sampled requests, not process-wide leak freedom. Package removal
+  compiled. Only the disposable development build allows local HTTP.
+
+### Remaining host checks
+
+Run the consumer command above from each native host with the same archive and
+model manifest. Record `uname -m`, Editor patch, lock file and both XML reports.
+Run the five models and temperature case on each Player per [Player probes](PLAYER_PROBES.md).
+WSL Player execution is separate from native Linux Editor coverage. On macOS,
+run `lipo -archs` and `codesign --verify --strict --verbose=2` on the packaged
+dylib, check the signed app and notarization separately and record which CPU
+actually loaded each slice. The preview dylib has an LC_CODE_SIGNATURE command
+on arm64 only. Its presence does not establish publisher identity or notarization.
+Linux desktop Editor, Mac runtime, manual creator review and final archive
+acceptance remain open. Keep single-project inference exclusion unverified.

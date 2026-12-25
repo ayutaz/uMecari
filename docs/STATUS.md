@@ -1,5 +1,7 @@
 # Verification status
 
+**2026-12-26** · [Desktop and authoring acceptance follow-up](AUTHORING_ACCEPTANCE.md#follow-up-on-2026-12-26).
+
 **2026-12-25** · [Windows Editor and Player checks, native comparisons and remaining release gates](VALIDATION.md). The tables below retain the original run dates.
 
 What has been run, where, and with which native library. The README shows only the summary; this page

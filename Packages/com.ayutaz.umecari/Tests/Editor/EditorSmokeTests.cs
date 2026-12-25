@@ -224,6 +224,30 @@ namespace UMecari.Tests.Editor
         }
 
         [Test]
+        public void Scenario_PromotionRetainsCommentsAndExplicitAccents()
+        {
+            var method = typeof(UMecari.Editor.ScenarioWindow).GetMethod("Promote",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            string Promote(string tsv, string word, string reading) =>
+                (string)method.Invoke(null, new object[] { tsv, word, reading });
+            const string old = "# names\r\n一\tいち\t0\r\n東京\tとうきょう\t1";
+            Assert.AreEqual(old, Promote(old, "一", "いち"));
+            string added = Promote(old, "京都", "きょうと");
+            StringAssert.StartsWith(old + "\r\n", added);
+            var entries = MecariDictionary.Parse(added);
+            Assert.AreEqual(0, entries.Match("一")[0].Accent);
+            Assert.AreEqual(1, entries.Match("東京")[0].Accent);
+            Assert.AreEqual("きょうと", entries.Match("京都")[0].Reading);
+            Assert.IsEmpty(entries.Match("東京都", wholeKanjiRun: true));
+            string replaced = Promote(added, "一", "はじめ");
+            StringAssert.StartsWith(added, replaced);
+            var hit = MecariDictionary.Parse(replaced).Match("一")[0];
+            Assert.AreEqual("はじめ", hit.Reading);
+            Assert.IsNull(hit.Accent);
+            Assert.AreEqual(replaced, Promote(replaced, "一", "はじめ"));
+        }
+
+        [Test]
         public void Scenario_RowVersionTracksNewAndDeletedMatches()
         {
             var w = UnityEngine.ScriptableObject.CreateInstance<UMecari.Editor.ScenarioWindow>();

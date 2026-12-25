@@ -52,7 +52,7 @@ namespace UMecari.Editor
         bool boundary => review.wholeKanjiRun;
         [SerializeField] int grade, page;
         [SerializeField] RubyFormat format;
-        Vector2 scroll;
+        Vector2 scroll, panelScroll;
         CancellationTokenSource operation;
         const int PageSize = 12;
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
@@ -60,6 +60,9 @@ namespace UMecari.Editor
         [MenuItem("Tools/uMecari/Scenario")]
         public static void Open() => GetWindow<ScenarioWindow>("uMecari • 台詞");
 
+        // Docked panes may be narrower than the floating window minimum.
+        static readonly Vector2 PanelSize = new Vector2(660, 620);
+        void OnEnable() => minSize = PanelSize;
         void OnDisable() => operation?.Cancel();
 
         void OnGUI()
@@ -70,9 +73,46 @@ namespace UMecari.Editor
                 if (GUILayout.Button("中断")) operation.Cancel();
                 return;
             }
-            try { Draw(); }
+            try
+            {
+                if (position.width >= PanelSize.x && position.height >= PanelSize.y)
+                {
+                    Draw();
+                    return;
+                }
+                using var panel = new EditorGUILayout.ScrollViewScope(panelScroll);
+                panelScroll = panel.scrollPosition;
+                using var content = new EditorGUILayout.VerticalScope(
+                    GUILayout.MinWidth(PanelSize.x), GUILayout.MinHeight(PanelSize.y));
+                Draw();
+            }
             catch (ExitGUIException) { throw; }
             catch (Exception e) { message = e.Message; }
+        }
+
+        void OpenReview(string path)
+        {
+            var saved = JsonUtility.FromJson<Review>(ScenarioTable.ReadUtf8(path));
+            if (saved == null || saved.schemaVersion != 1 || saved.lines == null ||
+                saved.lines.Any(x => x == null || x.text == null || x.id == null || x.locale == null))
+                throw new FormatException("校正データを読み込めません。");
+            var keys = new HashSet<(string,string)>();
+            if (saved.history == null || saved.dictionary == null ||
+                saved.lines.Any(x => !keys.Add((x.id, x.locale))))
+                throw new FormatException("校正履歴または ID に問題があります。");
+            MecariDictionary.Parse(saved.dictionary);
+            foreach (var x in saved.lines.Concat(saved.history))
+            {
+                if (x == null || string.IsNullOrWhiteSpace(x.id) || string.IsNullOrWhiteSpace(x.locale) ||
+                    x.text == null || x.sourceHash != Hash(x.text) || x.ruby == null || x.proposal == null)
+                    throw new FormatException("校正本文の照合に失敗しました。");
+                if (x.ruby.Count > 0) ScenarioRuby.Validate(x.text, x.ruby);
+                if (x.proposal.Count > 0) ScenarioRuby.Validate(x.text, x.proposal);
+            }
+            Undo.RecordObject(this, "Open review");
+            review = saved;
+            boundSource = null;
+            page = 0;
         }
 
         void Draw()
@@ -95,27 +135,7 @@ namespace UMecari.Editor
                     var path = EditorUtility.OpenFilePanel("校正", "", "json");
                     if (path != "")
                     {
-                        var saved = JsonUtility.FromJson<Review>(ScenarioTable.ReadUtf8(path));
-                        if (saved == null || saved.schemaVersion != 1 || saved.lines == null ||
-                            saved.lines.Any(x => x == null || x.text == null || x.id == null || x.locale == null))
-                            throw new FormatException("校正データを読み込めません。");
-                        var keys = new HashSet<(string,string)>();
-                        if (saved.history == null || saved.dictionary == null ||
-                            saved.lines.Any(x => !keys.Add((x.id, x.locale))))
-                            throw new FormatException("校正履歴または ID に問題があります。");
-                        MecariDictionary.Parse(saved.dictionary);
-                        foreach (var x in saved.lines.Concat(saved.history))
-                        {
-                            if (x == null || string.IsNullOrWhiteSpace(x.id) || string.IsNullOrWhiteSpace(x.locale) ||
-                                x.text == null || x.sourceHash != Hash(x.text) || x.ruby == null || x.proposal == null)
-                                throw new FormatException("校正本文の照合に失敗しました。");
-                            if (x.ruby.Count > 0) ScenarioRuby.Validate(x.text, x.ruby);
-                            if (x.proposal.Count > 0) ScenarioRuby.Validate(x.text, x.proposal);
-                        }
-                        Undo.RecordObject(this, "Open review");
-                        review = saved;
-                        boundSource = null;
-                        page = 0;
+                        OpenReview(path);
                     }
                 }
             }
@@ -160,7 +180,11 @@ namespace UMecari.Editor
                         message = $"重複 {parsed.DuplicateCount} 件（後勝ち）";
                     }
                 }
-                if (GUILayout.Button("辞書を保存")) Save("dictionary", "tsv", MecariDictionary.Parse(review.dictionary).ToTsv());
+                if (GUILayout.Button("辞書を保存"))
+                {
+                    MecariDictionary.Parse(review.dictionary);
+                    Save("dictionary", "tsv", review.dictionary);
+                }
             }
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -196,6 +220,21 @@ namespace UMecari.Editor
             using var view = new EditorGUILayout.ScrollViewScope(scroll);
             scroll = view.scrollPosition;
             foreach (var line in rows.Skip(page * PageSize).Take(PageSize)) DrawLine(line);
+        }
+
+        static string Promote(string dictionary, string word, string reading)
+        {
+            // Keep author comments, order, quoting and explicit accent 0. Only a
+            // different reading needs a new, last-wins entry without an accent.
+            var old = MecariDictionary.Parse(dictionary).Match(word);
+            var entry = new MecariDictionary();
+            entry.Add(word, reading);
+            if (old.Count == 1 && old[0].Start == 0 && old[0].End == word.Length &&
+                old[0].Reading == reading) return dictionary;
+            string newline = dictionary.Contains("\r\n") ? "\r\n" : "\n";
+            string separator = dictionary.Length == 0 || dictionary.EndsWith("\n", StringComparison.Ordinal) ||
+                dictionary.EndsWith("\r", StringComparison.Ordinal) ? "" : newline;
+            return dictionary + separator + entry.ToTsv().TrimEnd('\n') + newline;
         }
 
         void DrawLine(Line line)
@@ -239,16 +278,20 @@ namespace UMecari.Editor
                 if (GUILayout.Button("辞書へ", GUILayout.Width(68)))
                 {
                     var current = RowVersion(MecariDictionary.Parse(review.dictionary));
-                    var d = MecariDictionary.Parse(review.dictionary);
-                    d.Add(word, s.reading);
-                    var changed = RowVersion(d);
+                    string nextDictionary = Promote(review.dictionary, word, s.reading);
+                    if (nextDictionary == review.dictionary)
+                    {
+                        message = "同じ読みが登録済みです。アクセント指定は保持します。";
+                        continue;
+                    }
+                    var changed = RowVersion(MecariDictionary.Parse(nextDictionary));
                     var affected = review.lines.Where(x => current(x.text) != changed(x.text)).ToList();
                     string examples = string.Join("\n", affected.Take(5).Select(x => $"{x.id}  {x.text}"));
                     if (EditorUtility.DisplayDialog("辞書に追加",
-                        $"{word} → {s.reading}\n再生成対象 {affected.Count} 件（手修正は保持）\n{examples}", "追加", "戻る"))
+                        $"{word} → {s.reading}\n末尾に追記します。同じ表記では新しい読みを優先し、アクセントは予測に戻ります。\n再生成対象 {affected.Count} 件（手修正は保持）\n{examples}", "追加", "戻る"))
                     {
                         Undo.RecordObject(this, "Add dictionary entry");
-                        review.dictionary = d.ToTsv();
+                        review.dictionary = nextDictionary;
                     }
                 }
             }
@@ -476,15 +519,20 @@ namespace UMecari.Editor
         string Version() => Hash("ruby-4\n" + MecariModelCatalog.Get(MecariModel.Readings).Sha256 +
             "\n" + boundary + "\n" + review.dictionary);
 
-        async void Generate(bool preview)
+        void Generate(bool preview)
+        {
+            RequireBinding();
+            string folder = checkpoint && !preview ? EditorUtility.OpenFolderPanel("中間保存先", "", "") : null;
+            if (folder != "") GenerateRows(preview, folder);
+        }
+
+        async void GenerateRows(bool preview, string folder)
         {
             using var cancel = new CancellationTokenSource();
             operation = cancel;
             try
             {
                 RequireBinding();
-                string folder = checkpoint && !preview ? EditorUtility.OpenFolderPanel("中間保存先", "", "") : null;
-                if (folder == "") return;
                 string run = Guid.NewGuid().ToString("N");
                 var dictionary = MecariDictionary.Parse(review.dictionary);
                 string version = Version();
@@ -599,6 +647,13 @@ namespace UMecari.Editor
 
         void Export(bool table)
         {
+            string content = BuildOutput(table);
+            if (table) Save("display", Separator == ',' ? "csv" : "tsv", content);
+            else Save("dialogue", "jsonl", content);
+        }
+
+        string BuildOutput(bool table)
+        {
             var rows = Read(out int id, out int locale, out int text);
             RequireBinding();
             var index = review.lines.ToDictionary(x => (x.id, x.locale));
@@ -630,8 +685,7 @@ namespace UMecari.Editor
                 }
                 records.Add(row.Concat(new[] { display }).ToArray());
             }
-            if (table) Save("display", Separator == ',' ? "csv" : "tsv", ScenarioTable.Write(records, Separator, spreadsheet));
-            else Save("dialogue", "jsonl", output.ToString());
+            return table ? ScenarioTable.Write(records, Separator, spreadsheet) : output.ToString();
         }
     }
 }

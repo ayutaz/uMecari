@@ -64,7 +64,7 @@ public static class ScaleProbe
         try
         {
             if (resume != null)
-                Set(w,"review",JsonUtility.FromJson(ScenarioTable.ReadUtf8(resume),Get(w,"review").GetType()));
+                Window.GetMethod("OpenReview",Fields).Invoke(w,new object[]{resume});
             Set(w,"source",Out(size+".csv"));
             if (resume != null) Window.GetMethod("Bind",Fields).Invoke(w,new object[]{true});
             else Window.GetMethod("Import",Fields).Invoke(w,null);
@@ -96,6 +96,12 @@ public static class ScaleProbe
             Check(warnings==0 && updates>1 && (mode=="cancel"?done>=64 && done<size:done==size));
             Check((string)Get(lines[0],"text")==original && ((IList)Get(lines[0],"ruby")).Count>0);
             if (mode=="resume") Check(before>=64 && before<size);
+            if (mode != "cancel")
+            {
+                string output = (string)Window.GetMethod("BuildOutput",Fields).Invoke(w,new object[]{false});
+                Check(output.Count(c=>c=='\n')==size);
+                return output;
+            }
             return JsonUtility.ToJson(review);
         }
         finally { EditorApplication.update-=Tick; UnityEngine.Object.DestroyImmediate(w); }
@@ -148,6 +154,19 @@ public static class ScaleProbe
             Set(review,"alwaysRuby","");
             Set(review,"neverRuby","");
             Check(Display()=="一(はじめ)、本(もと)" && ReferenceEquals(proposal,Get(first,"proposal")));
+            var promoted=(string)Window.GetMethod("Promote",BindingFlags.Static|BindingFlags.NonPublic)
+                .Invoke(null,new object[]{"# names\n一\tいち\t0","一","はじめ"});
+            Check(promoted.StartsWith("# names\n一\tいち\t0\n",StringComparison.Ordinal));
+            Undo.IncrementCurrentGroup();
+            Undo.RegisterCompleteObjectUndo(w,"Promote reading");
+            Set(review,"dictionary",promoted);
+            Undo.FlushUndoRecordObjects();
+            Undo.PerformUndo();
+            Check((string)Get(Get(w,"review"),"dictionary")=="一\tいち\n本\tもと");
+            Undo.PerformRedo();
+            Check((string)Get(Get(w,"review"),"dictionary")==promoted);
+            Undo.ClearUndo(w);
+            first=((IList)Get(Get(w,"review"),"lines"))[0];
             Set(first,"confirmed",true);
             Set(w,"source",Out("b.csv"));
             try { Window.GetMethod("Import",Fields).Invoke(w,null); throw new InvalidDataException(); }
@@ -254,6 +273,9 @@ def main():
     deps["com.ayutaz.umecari"] = "file:" + a.tar.name
     env = dict(os.environ, UMECARI_OFFLINE="1", SCALE_OUT=str(out))
     env.pop("UMECARI_NATIVE_LIB", None)
+    if os.name == "nt":
+        env.setdefault("ALLUSERSPROFILE", env["PROGRAMDATA"])
+        env.setdefault("PUBLIC", str(Path(env["SYSTEMDRIVE"] + "/Users/Public")))
     for phase in ("installed", "removed"):
         if phase == "installed":
             deps["com.unity.localization"] = "1.5.8"

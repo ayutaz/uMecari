@@ -10,6 +10,9 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 ## [Unreleased]
 
+- Preserve TSV comments and explicit accent values when promoting an unchanged reading. Append changed readings after preview and keep controls reachable in narrow Scenario windows.
+- Exercise cache contention, catalog recovery, repeated localization requests and constrained TMP layouts.
+
 - Keep the last verified model if replacing a download fails. When atomic replacement is unavailable, choose a new model directory.
 - Match scenario dictionary changes only in eligible text. Recompute earlier row fingerprints and keep IVS and combining marks with their bases. Reject blank column names.
 - Improve typewriter handling of joined emoji and halfwidth kana. Report complex Smart String fallbacks in the optional Localization sample.
