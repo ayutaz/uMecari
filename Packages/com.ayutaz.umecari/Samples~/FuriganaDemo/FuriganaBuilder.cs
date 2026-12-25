@@ -54,293 +54,34 @@ namespace UMecari.Samples.Furigana
     /// </summary>
     public static class FuriganaBuilder
     {
-        static readonly FuriganaOptions DefaultOptions = new FuriganaOptions();
-
-        /// <summary>
-        /// Splits the ORIGINAL input text into plain and ruby segments using the token offsets
-        /// (<see cref="MecariToken.Start"/> / <see cref="MecariToken.End"/>, UTF-16 indices).
-        /// Concatenating every <see cref="FuriganaSegment.Text"/> gives back <see cref="MecariAnalysisResult.Text"/>.
-        /// </summary>
         public static List<FuriganaSegment> Build(MecariAnalysisResult result, FuriganaOptions options = null)
         {
-            if (result == null) throw new ArgumentNullException(nameof(result));
-            options ??= DefaultOptions;
-
-            var segments = new List<FuriganaSegment>();
-            string text = result.Text;
-            int cursor = 0;
-            bool useOffsets = true;
-
-            foreach (MecariToken token in result.Tokens)
+            options ??= new FuriganaOptions();
+            return RubyBuilder.Build(result, new RubyOptions
             {
-                string surface;
-                if (useOffsets && token.Start >= cursor && token.End >= token.Start && token.End <= text.Length)
-                {
-                    // Text between the previous token and this one (whitespace / skipped
-                    // characters; normally equal to token.LeadingWhitespace).
-                    if (token.Start > cursor) AddPlain(segments, text.Substring(cursor, token.Start - cursor));
-                    surface = text.Substring(token.Start, token.End - token.Start);
-                    cursor = token.End;
-                }
-                else
-                {
-                    // Defensive fallback; offsets should always be valid. Rebuild the text from
-                    // LeadingWhitespace + Surface for the rest of the result instead of throwing.
-                    useOffsets = false;
-                    AddPlain(segments, token.LeadingWhitespace);
-                    surface = token.Surface;
-                }
-
-                AddToken(segments, surface, token.Pronunciation, options);
-            }
-
-            // Text after the last token (normally equal to result.TrailingWhitespace).
-            if (useOffsets)
-            {
-                if (cursor < text.Length) AddPlain(segments, text.Substring(cursor));
-            }
-            else
-            {
-                AddPlain(segments, result.TrailingWhitespace);
-            }
-            return segments;
+                KanjiOnly = options.KanjiOnly,
+                Katakana = options.Katakana,
+                SplitOkurigana = options.SplitOkurigana
+            }).ConvertAll(s => new FuriganaSegment(s.Text, s.Ruby));
         }
 
-        // ------------------------------------------------------------------ output formats
-
-        /// <summary>Plain text style: 漢字(かんじ).</summary>
-        public static string ToParenthesized(IReadOnlyList<FuriganaSegment> segments, string open = "(", string close = ")")
+        static List<RubySegment> Convert(IReadOnlyList<FuriganaSegment> segments)
         {
-            var sb = new StringBuilder();
-            foreach (FuriganaSegment s in segments)
-            {
-                sb.Append(s.Text);
-                if (s.HasRuby) sb.Append(open).Append(s.Ruby).Append(close);
-            }
-            return sb.ToString();
+            var list = new List<RubySegment>(segments.Count);
+            foreach (var s in segments) list.Add(new RubySegment(s.Text, s.Ruby));
+            return list;
         }
 
-        /// <summary>
-        /// HTML ruby markup: &lt;ruby&gt;漢字&lt;rp&gt;(&lt;/rp&gt;&lt;rt&gt;かんじ&lt;/rt&gt;&lt;rp&gt;)&lt;/rp&gt;&lt;/ruby&gt;.
-        /// All text is HTML-escaped. Line breaks are kept as-is.
-        /// </summary>
-        public static string ToHtmlRuby(IReadOnlyList<FuriganaSegment> segments)
-        {
-            var sb = new StringBuilder();
-            foreach (FuriganaSegment s in segments)
-            {
-                if (!s.HasRuby)
-                {
-                    AppendHtmlEscaped(sb, s.Text);
-                    continue;
-                }
-                sb.Append("<ruby>");
-                AppendHtmlEscaped(sb, s.Text);
-                sb.Append("<rp>(</rp><rt>");
-                AppendHtmlEscaped(sb, s.Ruby);
-                sb.Append("</rt><rp>)</rp></ruby>");
-            }
-            return sb.ToString();
-        }
+        public static string ToParenthesized(IReadOnlyList<FuriganaSegment> segments, string open = "(", string close = ")") =>
+            RubyBuilder.ToParenthesized(Convert(segments), open, close);
 
-        /// <summary>
-        /// TextMeshPro rich-text APPROXIMATION of ruby (TMP has no native ruby support):
-        /// <c>&lt;nobr&gt;base&lt;space=-Xem&gt;&lt;voffset=1em&gt;&lt;size=50%&gt;ruby&lt;/size&gt;&lt;/voffset&gt;&lt;space=Yem&gt;&lt;/nobr&gt;</c>.
-        /// Widths are estimated (full-width characters = 1em, others = 0.5em), so centering is only
-        /// approximate with proportional fonts, and a reading wider than its base overlaps the
-        /// neighbouring text slightly. Give the TMP text enough line spacing for the ruby line
-        /// (see <paramref name="lineHeightPercent"/>). This method only builds a string; it does not
-        /// reference TextMeshPro.
-        /// </summary>
-        /// <param name="rubySizePercent">Ruby font size relative to the base text.</param>
-        /// <param name="rubyOffsetEm">Vertical offset of the ruby in em.</param>
-        /// <param name="lineHeightPercent">If &gt; 0, prefixes a &lt;line-height=N%&gt; tag.</param>
-        public static string ToTmpRichText(
-            IReadOnlyList<FuriganaSegment> segments,
-            float rubySizePercent = 50f,
-            float rubyOffsetEm = 1f,
-            float lineHeightPercent = 0f)
-        {
-            CultureInfo inv = CultureInfo.InvariantCulture;
-            var sb = new StringBuilder();
-            if (lineHeightPercent > 0f) sb.Append("<line-height=").Append(lineHeightPercent.ToString("0.##", inv)).Append("%>");
+        public static string ToHtmlRuby(IReadOnlyList<FuriganaSegment> segments) =>
+            RubyBuilder.ToHtmlRuby(Convert(segments));
 
-            float rubyScale = rubySizePercent / 100f;
-            foreach (FuriganaSegment s in segments)
-            {
-                if (!s.HasRuby)
-                {
-                    AppendTmpEscaped(sb, s.Text);
-                    continue;
-                }
+        public static string ToTmpRichText(IReadOnlyList<FuriganaSegment> segments,
+            float rubySizePercent = 50f, float rubyOffsetEm = 1f, float lineHeightPercent = 0f) =>
+            RubyBuilder.ToTmpRichText(Convert(segments), rubySizePercent, rubyOffsetEm, lineHeightPercent);
 
-                float baseWidth = EstimateWidthEm(s.Text);
-                float rubyWidth = EstimateWidthEm(s.Ruby) * rubyScale;
-                // After the base the pen is at baseWidth. Move back so the ruby is centred on the
-                // base, draw it, then move to the end of the base again.
-                float back = -(baseWidth + rubyWidth) / 2f;
-                float forward = (baseWidth - rubyWidth) / 2f;
-
-                sb.Append("<nobr>");
-                AppendTmpEscaped(sb, s.Text);
-                sb.Append("<space=").Append(back.ToString("0.###", inv)).Append("em>");
-                sb.Append("<voffset=").Append(rubyOffsetEm.ToString("0.###", inv)).Append("em>");
-                sb.Append("<size=").Append(rubySizePercent.ToString("0.##", inv)).Append("%>");
-                AppendTmpEscaped(sb, s.Ruby);
-                sb.Append("</size></voffset>");
-                sb.Append("<space=").Append(forward.ToString("0.###", inv)).Append("em>");
-                sb.Append("</nobr>");
-            }
-            return sb.ToString();
-        }
-
-        // ------------------------------------------------------------------ ruby rules
-
-        static void AddToken(List<FuriganaSegment> segments, string surface, string reading, FuriganaOptions options)
-        {
-            // Empty pronunciation: punctuation, symbols, special parts ("∅", "*", "sil*").
-            if (string.IsNullOrEmpty(reading) || !NeedsRuby(surface, options.KanjiOnly))
-            {
-                AddPlain(segments, surface);
-                return;
-            }
-
-            string readingHira = MecariKana.ToHiragana(reading);
-            if (MecariKana.ToHiragana(surface) == readingHira)
-            {
-                AddPlain(segments, surface);
-                return;
-            }
-
-            int prefix = 0, suffix = 0;
-            if (options.SplitOkurigana)
-            {
-                // Strip kana shared at both ends (お茶 → お + 茶(ちゃ), 食べる → 食(た) + べる).
-                // Equal characters are always kana because the reading is kana. Keep at least one
-                // character on both sides so the ruby never becomes empty. Compared char by char
-                // on the original surface so indices always match the surface string.
-                int max = Math.Min(surface.Length, readingHira.Length) - 1;
-                while (prefix < max && ToHiraganaChar(surface[prefix]) == readingHira[prefix]) prefix++;
-                while (suffix < max - prefix &&
-                       ToHiraganaChar(surface[surface.Length - 1 - suffix]) == readingHira[readingHira.Length - 1 - suffix])
-                    suffix++;
-            }
-
-            string head = surface.Substring(0, prefix);
-            string core = surface.Substring(prefix, surface.Length - prefix - suffix);
-            string tail = surface.Substring(surface.Length - suffix);
-            string ruby = readingHira.Substring(prefix, readingHira.Length - prefix - suffix);
-
-            if (!NeedsRuby(core, options.KanjiOnly))
-            {
-                // Should not happen for real data; fall back to annotating the whole token.
-                head = tail = string.Empty;
-                core = surface;
-                ruby = readingHira;
-            }
-
-            AddPlain(segments, head);
-            segments.Add(new FuriganaSegment(core, options.Katakana ? MecariKana.ToKatakana(ruby) : ruby));
-            AddPlain(segments, tail);
-        }
-
-        static void AddPlain(List<FuriganaSegment> segments, string text)
-        {
-            if (string.IsNullOrEmpty(text)) return;
-            int last = segments.Count - 1;
-            if (last >= 0 && !segments[last].HasRuby)
-            {
-                // Merge consecutive plain segments.
-                segments[last] = new FuriganaSegment(segments[last].Text + text, null);
-                return;
-            }
-            segments.Add(new FuriganaSegment(text, null));
-        }
-
-        /// <summary>
-        /// True when the text contains something worth annotating: kanji (always), or with
-        /// kanjiOnly == false any character that is not kana, whitespace, punctuation or a symbol.
-        /// </summary>
-        public static bool NeedsRuby(string text, bool kanjiOnly)
-        {
-            for (int i = 0; i < text.Length; i++)
-            {
-                int cp = text[i];
-                if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
-                {
-                    cp = char.ConvertToUtf32(text[i], text[i + 1]);
-                    i++;
-                }
-                if (IsKanji(cp)) return true;
-                if (kanjiOnly || IsKana(cp) || cp > 0xFFFF) continue;
-                char c = (char)cp;
-                if (char.IsWhiteSpace(c) || char.IsPunctuation(c) || char.IsSymbol(c)) continue;
-                return true; // Latin letters, digits, ...
-            }
-            return false;
-        }
-
-        /// <summary>Full-width katakana ァ..ヶ to hiragana; any other character unchanged.</summary>
-        static char ToHiraganaChar(char c) => c >= '\u30A1' && c <= '\u30F6' ? (char)(c - 0x60) : c;
-
-        static bool IsKana(int cp) =>
-            (cp >= 0x3041 && cp <= 0x309F) ||  // hiragana (incl. ゝゞ゛゜)
-            (cp >= 0x30A0 && cp <= 0x30FF) ||  // katakana (incl. ー・ヽヾ)
-            (cp >= 0x31F0 && cp <= 0x31FF) ||  // katakana phonetic extensions
-            (cp >= 0xFF66 && cp <= 0xFF9F);    // half-width katakana
-
-        static bool IsKanji(int cp) =>
-            (cp >= 0x4E00 && cp <= 0x9FFF) ||   // CJK unified ideographs
-            (cp >= 0x3400 && cp <= 0x4DBF) ||   // extension A
-            (cp >= 0xF900 && cp <= 0xFAFF) ||   // compatibility ideographs
-            (cp >= 0x20000 && cp <= 0x3FFFF) || // extensions B and later (surrogate pairs)
-            cp == 0x3005 || cp == 0x3006 || cp == 0x3007; // 々 〆 〇
-
-        /// <summary>Rough text width in em: full-width characters 1em, everything else 0.5em.</summary>
-        static float EstimateWidthEm(string s)
-        {
-            float w = 0f;
-            for (int i = 0; i < s.Length; i++)
-            {
-                int cp = s[i];
-                if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]))
-                {
-                    cp = char.ConvertToUtf32(s[i], s[i + 1]);
-                    i++;
-                }
-                bool wide = (cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) ||
-                            (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
-                            (cp >= 0xFE30 && cp <= 0xFE4F) || (cp >= 0xFF00 && cp <= 0xFF60) ||
-                            (cp >= 0xFFE0 && cp <= 0xFFE6) || cp >= 0x20000;
-                w += wide ? 1f : 0.5f;
-            }
-            return w;
-        }
-
-        static void AppendHtmlEscaped(StringBuilder sb, string s)
-        {
-            foreach (char c in s)
-            {
-                switch (c)
-                {
-                    case '&': sb.Append("&amp;"); break;
-                    case '<': sb.Append("&lt;"); break;
-                    case '>': sb.Append("&gt;"); break;
-                    case '"': sb.Append("&quot;"); break;
-                    case '\'': sb.Append("&#39;"); break;
-                    default: sb.Append(c); break;
-                }
-            }
-        }
-
-        /// <summary>Wraps every '&lt;' in &lt;noparse&gt; so user text is never parsed as TMP tags.</summary>
-        static void AppendTmpEscaped(StringBuilder sb, string s)
-        {
-            foreach (char c in s)
-            {
-                if (c == '<') sb.Append("<noparse><</noparse>");
-                else sb.Append(c);
-            }
-        }
+        public static bool NeedsRuby(string text, bool kanjiOnly) => RubyBuilder.NeedsRuby(text, kanjiOnly);
     }
 }

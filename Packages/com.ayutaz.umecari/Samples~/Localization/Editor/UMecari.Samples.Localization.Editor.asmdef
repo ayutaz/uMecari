@@ -1,0 +1,13 @@
+{
+    "name": "UMecari.Samples.Localization.Editor",
+    "references": ["UMecari.Core", "Unity.Localization", "Unity.Localization.Editor"],
+    "includePlatforms": ["Editor"],
+    "defineConstraints": ["UMECARI_LOCALIZATION"],
+    "versionDefines": [
+        {
+            "name": "com.unity.localization",
+            "expression": "[1.5.8,2.0.0)",
+            "define": "UMECARI_LOCALIZATION"
+        }
+    ]
+}
