@@ -1,6 +1,8 @@
 """Build an isolated Unity 6 Windows Player with Localization and the SDK-free display sample."""
 import argparse
 import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 import os
 from pathlib import Path
 import shutil
@@ -32,6 +34,7 @@ public static class DialogueBuild
     public static void Run()
     {
         UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.GetSettings(true);
+        PlayerSettings.insecureHttpOption = InsecureHttpOption.DevelopmentOnly;
         var settings = ScriptableObject.CreateInstance<LocalizationSettings>();
         settings.GetStringDatabase().UseFallback = true;
         AssetDatabase.CreateAsset(settings, "Assets/Settings.asset");
@@ -74,7 +77,7 @@ public static class DialogueBuild
         AddressableAssetSettings.BuildPlayerContent(out var content);
         if (!string.IsNullOrEmpty(content.Error)) throw new System.Exception(content.Error);
         var report = BuildPipeline.BuildPlayer(new[]{"Assets/Test.unity"},
-            System.Environment.GetEnvironmentVariable("PROBE_EXE"), BuildTarget.StandaloneWindows64, BuildOptions.None);
+            System.Environment.GetEnvironmentVariable("PROBE_EXE"), BuildTarget.StandaloneWindows64, BuildOptions.Development);
         if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new System.Exception("Build failed");
     }
 }
@@ -82,6 +85,8 @@ public static class DialogueBuild
 
 PROBE = r'''
 using System.Collections;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine;
 using UnityEngine.Localization.Settings;
 using UMecari.Samples;
@@ -176,6 +181,54 @@ public class DialogueProbe : MonoBehaviour
         view.entryId = prefix + (First + 900);
         view.Refresh();
         yield return Expect("Translation unavailable. Check Addressables and retry.", "original");
+        // The optional remote catalog is served only on loopback. Lose it,
+        // keep the regular translation available, then retry at the same URL.
+        var path=System.Environment.GetEnvironmentVariable("PROBE_CATALOG");
+        var old=UnityEngine.ResourceManagement.ResourceManager.ExceptionHandler;
+        bool failed=false;
+        UnityEngine.ResourceManagement.ResourceManager.ExceptionHandler=(op,e) =>
+        {
+            if (e.ToString().Contains(path)) failed=true;
+            else if(old!=null) old(op,e);
+            else Debug.LogException(e);
+        };
+        try
+        {
+            var request=Addressables.LoadContentCatalogAsync(path,false);
+            yield return request;
+            if(request.Status!=AsyncOperationStatus.Failed || !failed) { Application.Quit(4); yield break; }
+            Addressables.Release(request);
+        }
+        finally { UnityEngine.ResourceManagement.ResourceManager.ExceptionHandler=old; }
+        view.entryId=prefix+(First+2);
+        view.Refresh();
+        yield return Expect("Ruby","東京(とうきょう)");
+        System.IO.File.WriteAllText(System.Environment.GetEnvironmentVariable("PROBE_RETRY"),"ready");
+        var recovered=Addressables.LoadContentCatalogAsync(path,false);
+        yield return recovered;
+        if(recovered.Status!=AsyncOperationStatus.Succeeded || recovered.Result==null)
+        { Application.Quit(5); yield break; }
+        Addressables.RemoveResourceLocator(recovered.Result);
+        Addressables.Release(recovered);
+        Debug.Log("CATALOG_RECOVERED");
+
+        // Check the Localization PlayMode auto-release contract without acquiring handles.
+        var guid=System.Guid.ParseExact(prefix.Substring(0,32),"N");
+        var observed=new AsyncOperationHandle[32];
+        for(int batch=0;batch<128;batch++)
+        {
+            for(int j=0;j<observed.Length;j++)
+            {
+                view.entryId=prefix+(First+2);
+                view.Refresh();
+                observed[j]=LocalizationSettings.StringDatabase.GetTableEntryAsync(guid,First+2);
+            }
+            yield return Expect("Ruby","東京(とうきょう)");
+            yield return null;
+            yield return null;
+            foreach(var h in observed) if(h.IsValid()) { Application.Quit(6); yield break; }
+        }
+        Debug.Log("AUTO_RELEASE_OK 4096");
         view.Refresh();
         Destroy(go);
         yield return null;
@@ -222,10 +275,37 @@ def main():
         return data
 
     run("build", editor + ["-buildTarget", "Win64", "-executeMethod", "DialogueBuild.Run"], 1200)
-    if any("mecari" in f.name.lower() and f.name != "UMecari.Samples.Localization.dll"
+    if any("mecari" in f.name.lower() and f.name not in ("UMecari.Samples.Localization.dll", "UMecari.Samples.Localization.pdb")
            for f in exe.parent.rglob("*")):
         raise RuntimeError("Unexpected inference files")
-    if "LOCALIZATION_PLAYER_OK 12" not in run("player", [exe, "-batchmode", "-nographics"], 90):
+    requests = []
+    marker = out / "retry"
+    catalog = exe.parent / "Test_Data/StreamingAssets/aa/catalog.bin"
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/catalog.bin":
+                self.send_error(404)
+                return
+            ready = marker.is_file()
+            requests.append(ready)
+            data = catalog.read_bytes() if ready else b""
+            self.send_response(200 if ready else 503)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        env["PROBE_CATALOG"] = f"http://127.0.0.1:{server.server_port}/catalog.bin"
+        env["PROBE_RETRY"] = str(marker)
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            result = run("player", [exe, "-batchmode", "-nographics"], 180)
+        finally:
+            server.shutdown()
+    if (not requests or requests[0] or not requests[-1] or "CATALOG_RECOVERED" not in result or
+            "AUTO_RELEASE_OK 4096" not in result or "LOCALIZATION_PLAYER_OK 141" not in result):
         raise RuntimeError("Player probe missing")
     print("Player passed", flush=True)
     (project / "Assets/DialogueProbe.cs").unlink()
