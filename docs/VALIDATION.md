@@ -108,3 +108,19 @@ A later local.6 package included the corrected uPiper template (tarball SHA-256 
 On reopening the consumer, eight Mecari inputs reached the actual phoneme encoder. The basic sentence produced 21 phonemes and 42 expanded entries. Checked cancellation, ID bounds and all three prosody lengths. For 今日はいい天気ですね。 the sample produced 21,504 samples, and PiperTTS.GenerateAudioWithMultilingualAsync produced 23,040. Both buffers contained finite, non-silent samples. These lengths are observations, not reference values. The Editor also logged a SearchDatabase startup exception in that project. This was a synthesis check, not a clean Editor log, listening test or device run. No model, audio or dictionary is redistributed.
 
 Use `python -I scripts/ci/upiper_consumer.py --help` for the required input paths. Supply the pinned Git references in local clones, the reviewed tarball and its SHA-256, and the verified preview PronsPitch XZ. The helper extracts the source trees into a new test project and reads the adapter from the tarball. Run it on its own with a licensed Windows Editor. Check the two logs as well as the markers.
+
+### Repeated scenario imports
+
+Import replaces the complete list of rows. Unity can spend several seconds recording the individual differences for that replacement. Use one object snapshot for the import. Individual reading edits still use their existing undo records.
+
+On Windows x64 in Unity 6000.3.19f1 batch mode, the test imported 10,000 rows and generated readings three times per project. Each input repeated the 107 Japanese sample records with distinct IDs. The probe timed the synchronous import, called `Undo.FlushUndoRecordObjects()`, yielded twice, then timed generation with the preview Readings model. The two packages differed in the import undo method and local version.
+
+| Operation in milliseconds | RecordObject | RegisterCompleteObjectUndo |
+|---|---|---|
+| Import | 159, 164, 161 | 181, 184, 165 |
+| Undo flush | 296, 2303, 4289 | <1, <1, <1 |
+| Generation | 31862, 31822, 31862 | 31923, 31813, 31862 |
+
+Both runs completed without row warnings. A separate fresh Editor test compared the serialized review before import, after import, after Undo and after Redo. It repeated the check after confirming one row and adding a new one. Both implementations restored the review. To repeat interactively, use an isolated project and keep a copy of the review at each checkpoint. Reimport the revised table, undo once, then redo once. Compare the row order and confirmation state as well as the text. The batch measurements exclude GUI rendering and large interactive review histories.
+
+The local.7 package also passed both speech paths in Windows x64 Mono and IL2CPP Players. Both produced the same sample counts as the local.6 Editor probe. Audio quality and other operating systems remain unverified.

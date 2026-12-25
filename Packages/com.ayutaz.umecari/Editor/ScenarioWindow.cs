@@ -391,7 +391,7 @@ namespace UMecari.Editor
                         ? "本文変更。以前の校正は適用していません。旧本文は履歴に保持しています。" : ""
                 });
             }
-            Undo.RecordObject(this, "Import scenario");
+            Undo.RegisterCompleteObjectUndo(this, "Import scenario");
             var retained = new HashSet<Line>(next);
             history.AddRange(review.lines.Where(x => !retained.Contains(x)));
             boundSource = source;
