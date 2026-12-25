@@ -245,6 +245,23 @@ def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str) 
         e.append("token 天気 missing")
     if "テンキ" not in str(r.get("reading", "")):
         e.append(f"reading {r.get('reading')!r} does not contain テンキ")
+    if r.get("model") != model or model not in MODELS:
+        e.append("wrong model")
+    cursor = 0
+    for token in tokens:
+        if not isinstance(token, dict) or not isinstance(token.get("surface"), str):
+            e.append("invalid token")
+            break
+        start, end = token.get("start"), token.get("end")
+        if (type(start) is not int or type(end) is not int or start != cursor or not start < end <= len(TEXT)
+                or TEXT[start:end] != token["surface"]
+                or token.get("utf8Start") != len(TEXT[:start].encode())
+                or token.get("utf8End") != len(TEXT[:end].encode())):
+            e.append("wrong token coordinates")
+            break
+        cursor = end
+    if cursor != len(TEXT):
+        e.append("incomplete token coverage")
     exp = EXPECTED.get(model)
     if exp:
         if r.get("pronunciation") != exp["pronunciation"]:
@@ -421,19 +438,22 @@ def cmd_self_test(_: list[str]) -> int:
         "ok": True, "error": None, "unityVersion": "6000.3.19f1", "platform": "LinuxPlayer", "scriptingBackend": "Mono",
         "backend": "native", "isRealInference": True, "abiVersion": 1, "model": "prons_pitch", "text": TEXT,
         "pronunciation": "きょーわいーてんきですね", "reading": "キョーワイーテンキデスネ",
-        "tokens": [{"surface": "今日"}, {"surface": "は"}, {"surface": "いい"}, {"surface": "天気"}],
+        "tokens": [{"surface": TEXT[a:b], "start": a, "end": b, "utf8Start": a * 3, "utf8End": b * 3}
+                   for a, b in [(0, 2), (2, 3), (3, 5), (5, 7), (7, 9), (9, 10), (10, 11)]],
         "accentPhrases": [{"text": "今日は", "accentType": 1, "pitch": "HLL"}, {"text": "いい", "accentType": 1, "pitch": "HL"},
                           {"text": "天気ですね。", "accentType": 1, "pitch": "HLLLLL"}],
     }
     args = ("prons_pitch", "linux-x86_64", "mono", "6000.3.19f1")
     expect(check_smoke(good, *args) == [], "smoke: good report passes")
+    expect(bool(check_smoke(dict(good, model="tenji"), *args)), "smoke: wrong model")
+    expect(bool(check_smoke(dict(good, tokens=good["tokens"][:-1]), *args)), "smoke: truncated")
     for key, val in [("ok", False), ("isRealInference", False), ("backend", "mock"), ("unityVersion", "6000.0.87f1"),
                      ("scriptingBackend", "IL2CPP"), ("platform", "WindowsPlayer"), ("pronunciation", "きょうはいいてんきですね")]:
         bad = dict(good, **{key: val})
         expect(check_smoke(bad, *args) != [], f"smoke: {key}={val!r} fails")
     bad = dict(good, accentPhrases=[{"text": "今日は", "accentType": 0, "pitch": "LHH"}])
     expect(check_smoke(bad, *args) != [], "smoke: wrong accent fails")
-    expect(check_smoke(dict(good, accentPhrases=[], pronunciation="x"), "prons", "linux-x86_64", "mono", "6000.3.19f1") == [],
+    expect(check_smoke(dict(good, model="prons", accentPhrases=[], pronunciation="x"), "prons", "linux-x86_64", "mono", "6000.3.19f1") == [],
            "smoke: non-pitch model, generic checks only")
 
     with tempfile.TemporaryDirectory() as d:

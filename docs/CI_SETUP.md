@@ -437,3 +437,7 @@ curl -s "https://hub.docker.com/v2/repositories/unityci/editor/tags?page_size=10
 ```
 
 Run `actionlint` after editing any workflow.
+
+## Development checks
+
+`check_upstream.py` validates the selected header and function inventories offline. `check_results.py --self-test` exercises rejection of incomplete result sets. The result guard checks a minimum count and sentinel cases, so complete reviewed inventories remain a release requirement. `expected_sha256` binds UPM publishing to a previously reviewed tarball when provided.

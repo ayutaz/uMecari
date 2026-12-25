@@ -461,3 +461,7 @@ bash benchmarks/run_ci.sh <libmecari_capi> <models-dir>
 
 Close other heavy processes first, and check `loadavg_1m` in the JSON. If it is well above the
 number of performance cores, rerun.
+
+## Scenario throughput
+
+[Windows development measurements](VALIDATION.md) use the opt-in `UMECARI_PROFILE` fixture. Retain the individual trials and process peaks. These are CPU-side repeated-line measurements with no Unity frame budget attached.

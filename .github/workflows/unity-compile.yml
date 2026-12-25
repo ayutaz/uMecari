@@ -93,6 +93,11 @@ jobs:
       - name: Check the package
         run: python3 -I scripts/ci/check_unity_package.py --package-dir Packages/com.ayutaz.umecari --repo-root .
 
+      - name: Check pinned and optional ABI inventories
+        run: python3 -I scripts/ci/check_upstream.py
+      - name: Reject skipped and missing required tests
+        run: python3 -I scripts/ci/check_results.py --self-test
+
       # Keeps the checker honest: every rule must still fail on a deliberately broken copy.
       - name: Self-test of the checker
         run: python3 -I scripts/ci/check_unity_package.py --self-test

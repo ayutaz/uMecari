@@ -702,3 +702,13 @@ Mono ✅); the windows themselves were not exercised by a test.
 
 Generated from source at 2026-12-15; if names differ, the code wins.
 <!-- TODO(verify): re-sync this reference with Packages/com.ayutaz.umecari/Runtime/** and Editor/** before the 0.1.0 release (names, defaults, thread-safety notes). -->
+
+## Unreleased additions
+
+See [Scenario and optional native API](../Packages/com.ayutaz.umecari/Documentation~/scenario.md) and [ABI inventory](design/UPSTREAM_COVERAGE.md). No new mandatory methods on third-party backend interfaces.
+
+The unreleased Editor menu **Tools > uMecari > Dictionary** stores a project JSON with separate readings and speech pronunciations. A purpose-specific TSV is the interchange format for `MecariDictionary.Parse`. The empty scope is common, with exact named overrides for nonempty fields. A scope is selected manually before export. Use per-line corrections for exceptions in mixed scenarios. Numeric accents require native mora counting.
+
+### One LTSV sentence (experimental, dynamic ABI 1.9)
+
+`analyzer.LtsvToCorpus("surface:東京\teos:true\n", ltsv: true)` parses one complete block with the upstream LTSV parser and returns LTSV including its terminal blank line. Omit `ltsv` for mcorpus output. Normalization and accent prediction default to enabled. Constraint application and ignoring explicit accents default to disabled. For multiple sentences split at the file reader, preserving sentence boundaries. A malformed or multi-sentence block raises `MecariAnalysisException`. Earlier libraries reject this operation with `NotSupportedException`. Continue to use plain `Analyze` for dialogue. No new native library is distributed with this change.

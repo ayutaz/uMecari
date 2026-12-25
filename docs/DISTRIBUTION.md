@@ -26,8 +26,8 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 
 | Source | Binaries included | Status |
 |---|---|---|
-| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS; WebGL archives from `0.1.0-preview.2` on, see [below](#platforms-in-a-release)) | ✅ `upm/v0.1.0-preview.2` installed from GitHub into fresh Unity 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1 projects (macOS, real models). Not yet tried on Windows / Linux Editors |
-| GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ✅ [`v0.1.0-preview.2`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2) (pre-release); installed into 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1 (macOS), including a WebGL build from it. Not yet tried on Windows / Linux Editors |
+| Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2` (`upm` branch / `upm/vX.Y.Z` tag) | Yes (desktop + Android + iOS; WebGL archives from `0.1.0-preview.2` on, see [below](#platforms-in-a-release)) | ✅ `upm/v0.1.0-preview.2` installed from GitHub into fresh Unity 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1 projects (macOS, real models). Windows x64 6000.3.19f1 Editor and Mono consumer verified. Linux Editor pending |
+| GitHub Release `com.ayutaz.umecari-X.Y.Z.tgz` (Package Manager > **+** > *Add package from tarball...*) | Yes | ✅ [`v0.1.0-preview.2`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2) (pre-release); installed into 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1 (macOS), including a WebGL build from it. Windows x64 6000.3.19f1 Editor and Mono consumer verified. Linux Editor pending |
 | Git URL of the source tree `...uMecari.git?path=/Packages/com.ayutaz.umecari` (`main`) or `#vX.Y.Z` | **No** | Works only after you build and install the natives yourself ([BUILDING.md](BUILDING.md)) |
 | OpenUPM | — | ⏳ |
 
@@ -242,3 +242,7 @@ The package contains uMecari (Apache-2.0) and native code compiled from pymecari
 Abseil, ICU data, xz, FlatBuffers). The package must include `LICENSE.md` and third-party notices;
 `release.yml` fails without them.
 <!-- TODO(verify): complete third-party notice list for the statically linked dependencies -->
+
+## Rechecking a download
+
+Use `scripts/ci/audit_assets.py` on the unmodified release directory and a fixed distribution checkout with `core.autocrlf=false`. Inspect the reported source SHA independently against the tag. For UPM dispatch, supply `expected_sha256` from the archived candidate record. See [validation](VALIDATION.md).

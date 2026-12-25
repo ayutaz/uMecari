@@ -515,3 +515,7 @@ Research notes: [RESEARCH.md](RESEARCH.md). Plan: [ROADMAP.md](ROADMAP.md).
 - [google/mecari](https://github.com/google/mecari) — the official engine and models (Apache-2.0). uMecari never modifies it; the pinned commit comes in through pymecari.
 - [ayutaz/pymecari](https://github.com/ayutaz/pymecari) — sibling Python binding; owner of the C ABI v1 header, the native implementation and the build script that uMecari reuses.
 - uPiper / piper-plus — TTS consumers of the phoneme and prosody output; see [PHONEMES.md](PHONEMES.md).
+
+## Authoring boundary
+
+Core owns scenario parsing, raw UTF-16 spans, grade selection and formatting. Editor holds review history, bounded rendering and explicit export. The display sample has no SDK reference. The optional Localization sample is Editor-only. See [Scenario](../Packages/com.ayutaz.umecari/Documentation~/scenario.md).

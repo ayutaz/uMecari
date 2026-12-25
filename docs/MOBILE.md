@@ -277,3 +277,7 @@ Verified on an arm64 emulator (API 36, 4 KB pages) only; no physical device and 
 ✅ Green on the current pin `b481dc9` (2026-12-15; the first build without the removed `0200` patch)
 and in the `v0.1.0-preview.1` release run. Run links: [STATUS.md](STATUS.md). CI does not run a Unity
 player, an Android emulator or a device.
+
+## Development checkpoint
+
+The preview Android library had three 16384-byte-aligned ELF LOAD segments. Recheck the packaged APK with `zipalign -c -P 16 -v 4` and the selected device with `adb -s SERIAL shell getconf PAGE_SIZE` before claiming 16 KB execution. The current iOS static archives expose legacy calls only. Neither physical-device target was exercised in this pass.

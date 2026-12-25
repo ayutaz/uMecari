@@ -391,3 +391,7 @@ Not verified: other browsers and headed Chrome, mobile browsers and real devices
 gzip/Brotli builds, `webgl.yml` / GameCI on GitHub, Unity 6000.4 and 6000.6+, a build from the
 Git URL package (the `.tgz` form ran, same content), and Core async paths with
 real asynchronous work on WebGL (model download, `Task.Delay` retries).
+
+## Development changes
+
+The inline batch path yields after groups of eight inputs when a Unity synchronization context is present. This path passed compilation only. Repeat browser execution, cancellation and frame timing for both Emscripten versions. The new dynamic ABI bindings are unavailable in the shipping WebGL archives.

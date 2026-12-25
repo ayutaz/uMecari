@@ -1,10 +1,19 @@
 # Third Party Notices
 
+## Grade assignments
+
+Adapted from the Ministry of Education, Culture, Sports, Science and Technology, Japan (MEXT),
+[2017 elementary school curriculum, appendix 9](https://www.mext.go.jp/content/20220614-mxt_kyoiku02-100002607_11.pdf).
+Retrieved 2026-12-25. uMecari extracted the kanji and regrouped them by grade.
+[Terms of use](https://www.mext.go.jp/b_menu/1351168.htm). No endorsement is implied.
+
+## Native dependencies
+
 uMecari (`com.ayutaz.umecari`) is an **unofficial** Unity SDK for Google Mecari. It is not affiliated with or endorsed by Google.
 
 The uMecari C# code is licensed under Apache-2.0 (see `LICENSE.md`). The native library `mecari_capi` that ships in this package (`libmecari_capi.dylib`, `libmecari_capi.so`, `mecari_capi.dll`, the static library / xcframework, or the wasm module, depending on platform) **statically links** the components listed below.
 
-Pins come from google/mecari `MODULE.bazel` at commit `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`. The license texts below were copied from the exact source trees that Bazel fetched for that commit. The component list is the dependency closure of `//mecari/web_demo:mecari_web_demo_core` + `//mecari/web_demo:wasm_icu_init`, per `bazel query`, which pymecari's `native/` engine builds on. The native library is built from pymecari `e5747941a0ed2618bf24df0b214ec23b592e23f6` (`native/upstream/PYMECARI`). pymecari's engine links the `//mecari` analyzer libraries directly (not the web demo), and its direct external deps (abseil, flatbuffers, ICU, subako_nlp, xz) are all in the list below. It adds **no new external repository**. The list may therefore be a slight superset. For example, googleapis is only reached via pron_aligner in the web demo. An exact per-target closure for `//pymecari_native:mecari_capi` is **UNVERIFIED**.
+Pins come from google/mecari `MODULE.bazel` at commit `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95`. The license texts below were copied from the exact source trees that Bazel fetched for that commit. The component list is the dependency closure of `//mecari/web_demo:mecari_web_demo_core` + `//mecari/web_demo:wasm_icu_init`, per `bazel query`, which pymecari's `native/` engine builds on. The native library is built from pymecari `b481dc94e5ef91835de8b8875db15a5dc9c5ccbb` (`native/upstream/PYMECARI`). pymecari's engine links the `//mecari` analyzer libraries directly (not the web demo), and its direct external deps (abseil, flatbuffers, ICU, subako_nlp, xz) are all in the list below. It adds **no new external repository**. The list may therefore be a slight superset. For example, googleapis is only reached via pron_aligner in the web demo. An exact per-target closure for `//pymecari_native:mecari_capi` is **UNVERIFIED**.
 
 Items marked **UNVERIFIED** still need a check against a final release build, for example with a linker map or `nm`.
 
@@ -13,7 +22,7 @@ Items marked **UNVERIFIED** still need a check against a final release build, fo
 | Component | Version / commit | License (SPDX) | Source |
 |---|---|---|---|
 | Google Mecari (engine sources) | `8c688b865ea15adec1c7d8a7454d5dee6aa8ea95` | Apache-2.0 | https://github.com/google/mecari |
-| pymecari native layer: C ABI v1 header and implementation (`native/`), portability patches 0001–0003 | `develop` @ `e5747941a0ed2618bf24df0b214ec23b592e23f6` | Apache-2.0 | https://github.com/ayutaz/pymecari |
+| pymecari native layer: C ABI v1 header and implementation (`native/`), portability patches 0001–0005 | `develop` @ `b481dc94e5ef91835de8b8875db15a5dc9c5ccbb` | Apache-2.0 | https://github.com/ayutaz/pymecari |
 | Abseil C++ | git `eff33cfb3b55efb344cd6f82cbebde6335c0175c` (module 20260817.0) | Apache-2.0 | https://github.com/abseil/abseil-cpp |
 | gloop | git `a6633c520b1324de046a5b55cd3662aaa20e379f` (module 20261006.0) | Apache-2.0 | https://github.com/abseil/gloop |
 | subako-nlp | git `28bdd875011570306442d9a08feae1bf45266dcf` | Apache-2.0 | https://github.com/google/subako-nlp |

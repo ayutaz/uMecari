@@ -35,6 +35,10 @@ a device is checked here, on a maintainer machine, with the draft release's arti
 [6. WebGL](#6-webgl-player-in-headless-chrome) · [7. Install the release](#7-install-the-release-tarball-into-a-fresh-project) ·
 [Last run](#last-run-v010-preview2-2026-12-16) · [`v0.1.0-preview.1`](#last-run-v010-preview1-2026-12-15--2026-12-16)
 
+## Candidate record
+
+Follow [the matrix](VALIDATION.md) in addition to every check below. Preserve the source and distribution commits, native pins, model digests, release run and attempt, asset IDs, byte sizes and checksums outside the draft. Verify every required test identity and count against a reviewed list. Reject zero results, skips, compiler errors and stale logs. Compare the extracted native files against the corresponding ZIPs. Recheck immutable bytes immediately before publication. Stop for a changed digest, a missing license notice or a missing required target.
+
 ## Pass criteria (every check)
 
 - Editor tests: **0 failed and 0 skipped / ignored**, and every `NativeBackendTests` case

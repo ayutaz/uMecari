@@ -1,5 +1,7 @@
 # uMecari (com.ayutaz.umecari)
 
+[Scenario authoring and extended native requirements](Documentation~/scenario.md) apply to the development checkout only. The public preview uses the original ABI.
+
 Japanese readings (furigana), pronunciations and lexical pitch accent for Unity, powered by
 [Google Mecari](https://github.com/google/mecari).
 

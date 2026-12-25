@@ -10,6 +10,16 @@ and **lexical pitch accent** of Japanese text, on device, by calling the officia
 > uMecari is an unofficial, community-maintained project. It is not a Google product.
 > Preview release ([`0.1.0-preview.2`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2)); APIs may still change.
 
+## Start with one line
+
+Install `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2` in Unity Package Manager.
+In **Tools > uMecari > Model Manager**, download and verify **Readings**. Enable offline mode after caching it.
+Try **今日、本を読む** in **Tools > uMecari > Analyzer**. In an async method, use `using var a = await MecariAnalyzer.CreateAsync(MecariModel.Readings);` and `var line = await a.AnalyzeAsync("今日、本を読む");`. Reuse the analyzer across lines.
+
+The [unreleased authoring workflow](Packages/com.ayutaz.umecari/Documentation~/scenario.md) produces
+**今日(きょう)、本(ほん)を読(よ)む** for a separate game without inference.
+See [verification by platform](docs/VALIDATION.md) before using extended features. Voice integration is an optional sample.
+
 ## Features
 
 - **Official engine, in-process** — the Mecari C++ core through a small C ABI, built from
@@ -120,12 +130,12 @@ Full reference: [docs/API.md](docs/API.md). Phonemes: [docs/PHONEMES.md](docs/PH
 | Platform | Backend | Status |
 |---|---|---|
 | macOS (arm64, x86_64) | Native (`.dylib`) | ✅ Mono player (Unity 6000.0, 6000.3, 6000.5); IL2CPP player (6000.3, 6000.5) |
-| Windows x64 | Native (`.dll`) | ✅ Mono player (Unity 6000.3, on a GitHub-hosted runner); IL2CPP 🚧 |
+| Windows x64 | Native (`.dll`) | ✅ Mono and IL2CPP smoke on Windows (6000.3.19f1, preview DLL) |
 | Linux x86_64 | Native (`.so`) | ✅ Mono and IL2CPP players (Unity 6000.3, on a GitHub-hosted runner) |
 | iOS | Native (static `.a`) | ✅ IL2CPP in the iOS Simulator; devices 🚧 |
 | Android (arm64-v8a) | Native (`.so`) | ✅ IL2CPP on an emulator; devices 🚧 |
 | WebGL | WebGL (wasm archive) | ✅ headless Chrome / Chromium (Unity 6000.0, 6000.3, 6000.5); archives ship in the package from `0.1.0-preview.2` ([docs/WEBGL.md](docs/WEBGL.md)) |
-| Editor | Native | ✅ macOS (Unity 6000.0, 6000.3, 6000.5); Windows / Linux 🚧 |
+| Editor | Native | ✅ macOS (Unity 6000.0, 6000.3, 6000.5); Windows x64 (6000.3.19f1) ✅, Linux 🚧 |
 
 ✅ Verified · 🚧 In progress. Where and how each item was verified: [docs/STATUS.md](docs/STATUS.md).
 

@@ -16,6 +16,8 @@ Contents: [Requirements](#requirements) · [Installation](#installation) · [Con
 [Usage](#usage) · [Editor tools](#editor-tools) · [Samples](#samples) ·
 [Troubleshooting](#troubleshooting) · [Platform status](#platform-status) · [License](#license-and-attribution)
 
+See [Scenario authoring](scenario.md) for development-only CSV, Localization, offline display and Japanese braille.
+
 ## Requirements
 
 - Unity **6000.0** or later (tested on 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1).

@@ -17,6 +17,11 @@ on:
         description: Package version, e.g. 0.1.0-preview.1 (release tag v<version> must exist)
         type: string
         required: true
+      expected_sha256:
+        description: SHA-256 of the reviewed release tarball (lower-case hex)
+        type: string
+        required: false
+        default: ""
       source:
         description: "Where the tarball comes from: release = GitHub release v<version>; run = release-assets artifact of a Release run"
         type: choice
@@ -50,6 +55,7 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
       SOURCE: ${{ inputs.source }}
+      EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
       RUN_ID: ${{ inputs.run_id }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -125,6 +131,10 @@ jobs:
           line="$(awk -v f="$tgz" '$2 == f || $2 == "*" f' SHA256SUMS)"
           [ "$(printf '%s\n' "$line" | grep -c .)" = 1 ] || { echo "::error::SHA256SUMS has no single entry for $tgz"; exit 1; }
           printf '%s\n' "$line" | sha256sum -c -
+          if [[ -n "$EXPECTED_SHA256" ]]; then
+            [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Invalid expected SHA-256"; exit 1; }
+            printf '%s  %s\n' "$EXPECTED_SHA256" "$tgz" | sha256sum -c -
+          fi
           sha256sum -c --ignore-missing SHA256SUMS
           echo "- \`$tgz\`: \`$(cut -d' ' -f1 <<<"$line")\` (matches SHA256SUMS)" >> "$GITHUB_STEP_SUMMARY"
 

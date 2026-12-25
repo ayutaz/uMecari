@@ -119,3 +119,7 @@ namespace UMecari.Phonemes
 - `tests/dotnet/UMecari.Core.Tests/UMecari.Core.Tests.csproj` (net8.0, NUnit, LangVersion 9) compiles every `.cs` under `Runtime/Core/**` and its own tests. Subfolders per stream: `Json/`, `Api/`, `Interop/`, `Text/`, `Models/`, `Phonemes/`, `Backend/`.
 - Golden data: `tests/golden/` (JSON lines produced by the real native library; never by MockBackend).
 - MockBackend is test-only: `IsRealInference == false`, readings are deterministic fake kana, and it must never be selected implicitly.
+
+## Development boundary
+
+The shipping ABI, `MecariModel` and `MecariPronType` values remain fixed. Extended methods are available only on compatible dynamic libraries. Unsupported calls fail explicitly. [Function ownership and model boundaries](UPSTREAM_COVERAGE.md) and [Scenario schema](../../Packages/com.ayutaz.umecari/Documentation~/scenario.md) describe the experimental contracts.

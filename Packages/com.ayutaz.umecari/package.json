@@ -33,6 +33,21 @@
   },
   "samples": [
     {
+      "displayName": "Japanese Localization Export",
+      "description": "Optional read-only Scenario CSV export. Requires com.unity.localization 1.5.8.",
+      "path": "Samples~/Localization"
+    },
+    {
+      "displayName": "Scenario Authoring",
+      "description": "Japanese CSV and dictionary for Tools > uMecari > Scenario, with a standalone display component.",
+      "path": "Samples~/Scenario"
+    },
+    {
+      "displayName": "Dynamic Readings",
+      "description": "Attach DynamicReading to an active object. Uses the Readings model.",
+      "path": "Samples~/Dynamic"
+    },
+    {
       "displayName": "Basic Analysis",
       "description": "Download a model, analyze text and show the pronunciation, tokens and accent phrases.",
       "path": "Samples~/BasicAnalysis"

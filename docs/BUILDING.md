@@ -211,8 +211,8 @@ These commands were last run locally on the older pin `e574794` (aarch64 contain
 > WebGL were not affected. pymecari `b481dc9` fixes it (`patches/0005`); both Windows labels now match
 > the golden data.
 
-Neither Windows label has been built locally, and no Unity Editor or player has run on Windows (🚧).
-<!-- TODO(verify): local Windows build (Git Bash); Unity Editor / player on Windows -->
+Windows native compilation from source remains open. [Local Windows Editor and Player runs](VALIDATION.md) loaded the release DLL.
+<!-- TODO(verify): local Windows native source build (Git Bash) -->
 
 ### 3.3 iOS and Android
 
@@ -457,7 +457,7 @@ Steps: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [MOBILE.md](MOBILE.md), [WE
 
 🚧 Not run yet:
 
-- Windows / Linux Editors, Windows IL2CPP players. (Windows x64 Mono and Linux x86_64 Mono / IL2CPP players built
+- Linux Editor and other Windows Editor versions. (Windows x64 Mono and Linux x86_64 Mono / IL2CPP players built
   on macOS with 6000.3.19f1: ✅ run on GitHub-hosted runners, 2026-12-16; see [PLAYER_CHECKS.md](PLAYER_CHECKS.md).) (macOS standalone IL2CPP: ✅
   6000.3.19f1 and 6000.5.11f1, arm64 and x86_64 under Rosetta, 2026-12-16; see [STATUS.md](STATUS.md).)
 - IL2CPP players and devices on 6000.0.
