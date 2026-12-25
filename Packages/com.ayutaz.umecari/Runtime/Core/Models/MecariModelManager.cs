@@ -626,15 +626,14 @@ namespace UMecari
         {
             if (File.Exists(destination))
             {
-                try
+                // Never unlink the last verified model on a failed replacement. A lost
+                // partial, permission error or full disk cannot be fixed by deleting it.
+                try { File.Replace(source, destination, null); }
+                catch (NotSupportedException error)
                 {
-                    File.Replace(source, destination, null);
-                    return;
+                    throw new IOException("Atomic replacement is unavailable. Use a new model directory.", error);
                 }
-                catch (NotSupportedException) { } // incl. PlatformNotSupportedException (some IL2CPP targets)
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-                File.Delete(destination);
+                return;
             }
             File.Move(source, destination);
         }
