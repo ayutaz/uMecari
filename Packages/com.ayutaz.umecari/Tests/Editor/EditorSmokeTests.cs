@@ -142,6 +142,96 @@ namespace UMecari.Tests.Editor
             return result;
         }
 
+        [Test]
+        public void Scenario_IndependentWorkRequiresExplicitChoice()
+        {
+            var w = UnityEngine.ScriptableObject.CreateInstance<UMecari.Editor.ScenarioWindow>();
+            var a = System.IO.Path.GetTempFileName();
+            var b = System.IO.Path.GetTempFileName();
+            try
+            {
+                foreach (string file in new[] { a, b })
+                    System.IO.File.WriteAllText(file, "id,locale,text\n0001,ja,一\n");
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var t = w.GetType();
+                void Source(string path) => t.GetField("source", flags).SetValue(w, path);
+                void Import() => t.GetMethod("Import", flags).Invoke(w, null);
+                void Bind(bool retain) => t.GetMethod("Bind", flags).Invoke(w, new object[] { retain });
+                Source(a);
+                Import();
+                var so = new SerializedObject(w);
+                SerializedProperty Confirmed() => so.FindProperty("review.lines").GetArrayElementAtIndex(0)
+                    .FindPropertyRelative("confirmed");
+                Confirmed().boolValue = true;
+                so.FindProperty("review.dictionary").stringValue = "一\tはじめ";
+                so.ApplyModifiedPropertiesWithoutUndo();
+                Source(b);
+                Assert.IsInstanceOf<System.InvalidOperationException>(
+                    Assert.Throws<TargetInvocationException>(() => Import()).InnerException);
+                Bind(true);
+                so.Update();
+                Assert.True(Confirmed().boolValue);
+                Source(a);
+                Bind(false);
+                so.Update();
+                Assert.False(Confirmed().boolValue);
+                Assert.IsEmpty(so.FindProperty("review.dictionary").stringValue);
+                Assert.AreEqual(0, so.FindProperty("review.history").arraySize);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(w);
+                System.IO.File.Delete(a);
+                System.IO.File.Delete(b);
+            }
+        }
+
+        [Test]
+        public void Scenario_ManualSpanDoesNotFreezeTheRow()
+        {
+            var type = typeof(UMecari.Editor.ScenarioWindow);
+            var lineType = type.GetNestedType("Line", BindingFlags.NonPublic);
+            var line = System.Activator.CreateInstance(lineType, true);
+            var manual = new ScenarioRuby(0, 1, "はじめ", "manual");
+            lineType.GetField("ruby").SetValue(line, new List<ScenarioRuby> { manual, new ScenarioRuby(2, 3, "ほん") });
+            void Apply(params ScenarioRuby[] proposal) =>
+                type.GetMethod("ApplyProposal", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, new object[] { line, proposal.ToList() });
+            List<ScenarioRuby> Ruby() => (List<ScenarioRuby>)lineType.GetField("ruby").GetValue(line);
+            Apply(new ScenarioRuby(0, 1, "いち"), new ScenarioRuby(2, 3, "もと", "dictionary"));
+            Assert.AreEqual("一(はじめ)、本(もと)", ScenarioRuby.Format("一、本", Ruby()));
+            manual.reading = "";
+            Apply(new ScenarioRuby(2, 3, "ほん"));
+            Assert.AreEqual("一、本(ほん)", ScenarioRuby.Format("一、本", Ruby()));
+            Apply(new ScenarioRuby(0, 3, "まとめ"));
+            Assert.True((bool)lineType.GetField("mergeConflict").GetValue(line));
+            Assert.AreEqual("一、本(ほん)", ScenarioRuby.Format("一、本", Ruby()));
+            Ruby().Clear();
+            lineType.GetField("confirmed").SetValue(line, true);
+            Apply(new ScenarioRuby(0, 1, "いち"));
+            Assert.IsEmpty(Ruby());
+        }
+
+        [Test]
+        public void Scenario_RowVersionTracksNewAndDeletedMatches()
+        {
+            var w = UnityEngine.ScriptableObject.CreateInstance<UMecari.Editor.ScenarioWindow>();
+            try
+            {
+                System.Func<string, string> Version(string text) => (System.Func<string, string>)
+                    w.GetType().GetMethod("RowVersion", BindingFlags.NonPublic | BindingFlags.Instance)
+                        .Invoke(w, new object[] { MecariDictionary.Parse(text) });
+                var empty = Version("");
+                var city = Version("京都\tきょうと");
+                var updated = Version("京都\tみやこ");
+                Assert.AreEqual(empty("大阪"), city("大阪"));
+                Assert.AreNotEqual(empty("京都"), city("京都"));
+                Assert.AreNotEqual(city("京都"), updated("京都"));
+                Assert.AreNotEqual(city("東京都"), empty("東京都"));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(w); }
+        }
+
         private static string StripShortcut(string menuItem)
         {
             int space = menuItem.LastIndexOf(' ');
