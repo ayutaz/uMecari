@@ -14,6 +14,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UMecari;
 using UMecari.Phonemes;
+using uPiper.Core.AudioGeneration;
 using uPiper.Core.Phonemizers;
 using uPiper.Core.Phonemizers.Backend;
 
@@ -67,6 +68,29 @@ namespace UMecari.Samples.UPiperIntegration
 
         /// <summary>Use only "?" for questions (models without the ?! ?. ?~ tokens). Default false.</summary>
         public bool BasicQuestionMarkersOnly { get; set; }
+
+        /// <summary>Use initialized components for the same Japanese voice. Caller owns playback.</summary>
+        public async Task<float[]> GenerateAsync(string text, PhonemeEncoder encoder,
+            InferenceAudioGenerator generator, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var p = PhonemizeWithProsody(text);
+            int n = p.Phonemes.Length;
+            if (n == 0 || p.ProsodyA1.Length != n || p.ProsodyA2.Length != n || p.ProsodyA3.Length != n)
+                throw new InvalidOperationException("Invalid phoneme prosody.");
+            var e = encoder.EncodeWithProsody(p.Phonemes, p.ProsodyA1, p.ProsodyA2, p.ProsodyA3);
+            int m = e.PhonemeIds.Length;
+            if (m == 0 || e.ExpandedProsodyA1.Length != m || e.ExpandedProsodyA2.Length != m ||
+                e.ExpandedProsodyA3.Length != m || Array.Exists(e.PhonemeIds, id => id < 0))
+                throw new InvalidOperationException("Incompatible voice encoding.");
+            cancellationToken.ThrowIfCancellationRequested();
+            var samples = await generator.GenerateAudioWithProsodyAsync(e.PhonemeIds,
+                e.ExpandedProsodyA1, e.ExpandedProsodyA2, e.ExpandedProsodyA3, cancellationToken: cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (samples == null || samples.Length == 0 || Array.Exists(samples, v => float.IsNaN(v) || float.IsInfinity(v)))
+                throw new InvalidOperationException("Invalid synthesis output.");
+            return samples;
+        }
 
         /// <summary>Same shape as DotNetG2PPhonemizer.ProsodyResult.</summary>
         public sealed class ProsodyResult
