@@ -36,3 +36,7 @@ Review state includes text hashes, proposal, corrections, dictionary and generat
 ### Project dictionary
 
 Use **Tools > uMecari > Dictionary** to edit readings, pronunciations, optional pitch accent, scope and notes. Save the project JSON to retain every field. An exact scope overlays common entries for one selected purpose. Export a reading TSV for Scenario, or a pronunciation TSV for constrained speech analysis. Only the latter carries accent. Checking a numeric accent requires a native library. Use a per-line correction for a single speaker in a mixed file. Scope selection is manual. Generation processes up to 32 records on one worker before applying the results on the Editor thread. Cancellation leaves the unfinished group available for retry.
+
+### Concurrent saves
+
+ScenarioTable.Save reserves the destination using an adjacent `.umecari-lock~` file. Use a fresh output name when another session is saving. If the Editor exits unexpectedly, keep the original and any partial file for recovery. After checking that no writer is active, move the leftover marker aside or select a different destination. This coordinates cooperating SDK writers on local filesystems. External editors and network sync clients do not observe this lock.

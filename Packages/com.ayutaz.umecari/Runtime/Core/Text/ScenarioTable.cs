@@ -73,14 +73,29 @@ namespace UMecari
 
         public static void Save(string path, string content, bool replace = false)
         {
+            // File.Move without overwrite can race on Unix. Acquire an exclusive
+            // marker before checking the destination, including across processes.
+            // A trailing ~ also keeps the transient marker out of Unity imports.
+            path = Path.GetFullPath(path);
+            string marker = path + ".umecari-lock~";
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".partial";
+            var lease = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             try
             {
-                File.WriteAllText(temp, content, new UTF8Encoding(false, true));
-                if (replace && File.Exists(path)) File.Replace(temp, path, null);
-                else File.Move(temp, path);
+                using (lease)
+                {
+                    if (!replace && File.Exists(path))
+                        throw new IOException("Output already exists. Choose a new file.");
+                    File.WriteAllText(temp, content, new UTF8Encoding(false, true));
+                    if (replace && File.Exists(path)) File.Replace(temp, path, null);
+                    else File.Move(temp, path);
+                }
             }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
+            finally
+            {
+                try { File.Delete(temp); }
+                finally { File.Delete(marker); }
+            }
         }
     }
 }

@@ -30,10 +30,34 @@ namespace UMecari.Tests
                 File.WriteAllText(path, "original");
                 Assert.Throws<IOException>(() => ScenarioTable.Save(path, "overwrite"));
                 Assert.AreEqual("original", ScenarioTable.ReadUtf8(path));
+                string marker = path + ".umecari-lock~";
+                File.WriteAllText(marker, "other writer");
+                try
+                {
+                    Assert.Throws<IOException>(() => ScenarioTable.Save(path, "conflict", true));
+                    Assert.AreEqual("other writer", File.ReadAllText(marker));
+                    Assert.AreEqual("original", ScenarioTable.ReadUtf8(path));
+                }
+                finally { File.Delete(marker); }
+                Assert.Throws<System.Text.EncoderFallbackException>(() => ScenarioTable.Save(path, "\ud800", true));
+                Assert.IsFalse(File.Exists(marker));
+                Assert.AreEqual("original", ScenarioTable.ReadUtf8(path));
                 ScenarioTable.Save(path, "replacement", true);
                 Assert.AreEqual("replacement", ScenarioTable.ReadUtf8(path));
                 File.WriteAllBytes(path, new byte[] { 255 });
                 Assert.Throws<System.Text.DecoderFallbackException>(() => ScenarioTable.ReadUtf8(path));
+
+                File.Delete(path);
+                int winners = 0;
+                System.Threading.Tasks.Parallel.For(0, 32, i =>
+                {
+                    try { ScenarioTable.Save(path, $"row {i}"); }
+                    catch (IOException) { return; }
+                    System.Threading.Interlocked.Increment(ref winners);
+                });
+                Assert.AreEqual(1, winners);
+                StringAssert.StartsWith("row ", ScenarioTable.ReadUtf8(path));
+                Assert.IsFalse(File.Exists(marker));
             }
             finally { File.Delete(path); }
         }

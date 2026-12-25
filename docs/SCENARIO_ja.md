@@ -38,3 +38,7 @@
 - TextMeshProRuby 1.1.0 では短いタグを使う表示形式 TextMeshProRuby を選び、`using TMP_Ruby;` を追加して `label.SetTextAndExpandRuby(display)` を呼びます。
 
 [データ形式と制限](../Packages/com.ayutaz.umecari/Documentation~/scenario.md) · [環境別の検証結果](VALIDATION.md)
+
+## 同時保存と復旧
+
+保存中は出力先の名前の末尾に `.umecari-lock~` を付けたファイルで、同じ保存先への別の書き込みを検出します。競合時は新しい出力名を選んでください。異常終了後に印が残ったときは元のファイルと途中データを保全し、どのプロセスも書き込んでいないと確認できた場合だけ印を退避します。対象はローカルでこの規約を使う SDK 同士です。表計算アプリや同期ソフトによる変更もあるため、原本と出力先を分けてください。
