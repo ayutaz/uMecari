@@ -64,6 +64,9 @@ public sealed class OfflineDialogue : MonoBehaviour
         foreach (var i in boundaries)
         {
             if (i > count) break;
+            // Unity Mono's StringInfo predates extended grapheme clusters. Keep common
+            // Japanese marks, joined emoji, skin tones, flag pairs and CRLF together.
+            if (i > 0 && Joined(line.text, i)) continue;
             stop = i;
         }
         int extra = 0;
@@ -78,6 +81,23 @@ public sealed class OfflineDialogue : MonoBehaviour
                 extra += suffix.Length;
         }
         return line.display.Substring(0, Math.Min(stop + extra, line.display.Length));
+    }
+
+    static bool Joined(string text, int index)
+    {
+        int value = char.ConvertToUtf32(text, index);
+        if (value == 0x200D || text[index - 1] == '\u200D' || value == 0xFF9E || value == 0xFF9F ||
+            (value >= 0x1F3FB && value <= 0x1F3FF) || (value >= 0xE0100 && value <= 0xE01EF) ||
+            (value == '\n' && text[index - 1] == '\r')) return true;
+        if (value < 0x1F1E6 || value > 0x1F1FF) return false;
+        int flags = 0;
+        for (int i = index - 2; i >= 0 && char.IsSurrogatePair(text, i); i -= 2)
+        {
+            int previous = char.ConvertToUtf32(text, i);
+            if (previous < 0x1F1E6 || previous > 0x1F1FF) break;
+            flags++;
+        }
+        return flags % 2 != 0;
     }
 
     static void Fill(Rect rect, Color color)

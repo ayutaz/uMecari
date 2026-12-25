@@ -153,12 +153,25 @@ public class DialogueProbe : MonoBehaviour
         view.entryId = prefix + (First + 4);
         view.playerName = "yuki";
         view.Refresh();
-        yield return Expect("Translation", "yuki 4 東京");
+        yield return Expect("Translation (complex Smart String)", "yuki 4 東京");
+
+        // A failed export must not erase the actual translation or poison a later refresh.
+        view.entryId = prefix + (First + 2);
+        view.dialogue = new TextAsset(lines.text + lines.text);
+        view.Refresh();
+        yield return Expect("Check formatting and the dialogue file.", "東京");
+        view.dialogue = lines;
+        view.Refresh();
+        yield return Expect("Ruby", "東京(とうきょう)");
+        view.entryId = prefix + "0" + First;
+        view.Refresh();
+        yield return Expect("Check the collection GUID and entry ID.", "original");
+        view.entryId = prefix + First;
         view.Refresh();
         go.SetActive(false);
         yield return null;
         yield return null;
-        if (view.Text != "original" || checks != 8) { Application.Quit(3); yield break; }
+        if (view.Text != "original" || checks != 11) { Application.Quit(3); yield break; }
         go.SetActive(true);
         view.entryId = prefix + (First + 900);
         view.Refresh();
@@ -195,6 +208,9 @@ def main():
     (project / "Assets/Editor/DialogueBuild.cs").write_text(BUILDER, encoding="utf8")
     exe = out / "Player/Test.exe"
     env = dict(os.environ, PROBE_EXE=str(exe))
+    if os.name == "nt":
+        env.setdefault("ALLUSERSPROFILE", env["PROGRAMDATA"])
+        env.setdefault("PUBLIC", str(Path(env["SYSTEMDRIVE"] + "/Users/Public")))
     editor = [args.editor.resolve(), "-batchmode", "-nographics", "-quit", "-projectPath", project]
 
     def run(label, command, timeout):
@@ -209,7 +225,7 @@ def main():
     if any("mecari" in f.name.lower() and f.name != "UMecari.Samples.Localization.dll"
            for f in exe.parent.rglob("*")):
         raise RuntimeError("Unexpected inference files")
-    if "LOCALIZATION_PLAYER_OK 9" not in run("player", [exe, "-batchmode", "-nographics"], 90):
+    if "LOCALIZATION_PLAYER_OK 12" not in run("player", [exe, "-batchmode", "-nographics"], 90):
         raise RuntimeError("Player probe missing")
     print("Player passed", flush=True)
     (project / "Assets/DialogueProbe.cs").unlink()
