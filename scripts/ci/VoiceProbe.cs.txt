@@ -1,0 +1,97 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor;
+using Unity.InferenceEngine;
+using UMecari;
+using UMecari.Samples.UPiperIntegration;
+using uPiper.Core;
+using uPiper.Core.AudioGeneration;
+using Newtonsoft.Json.Linq;
+public static class VoiceProbe
+{
+    static void Require(bool b) { if (!b) throw new InvalidDataException("voice contract failed"); }
+    public static void Run()
+    {
+        SessionState.SetBool("uMecariVoiceCheck", true);
+        EditorApplication.EnterPlaymode();
+    }
+    [InitializeOnLoadMethod]
+    static void Hook()
+    {
+        EditorApplication.playModeStateChanged += state =>
+        {
+            if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool("uMecariVoiceCheck", false))
+            {
+                SessionState.SetBool("uMecariVoiceCheck", false);
+                EditorApplication.update += Check;
+            }
+        };
+    }
+    static async void Check()
+    {
+        EditorApplication.update -= Check;
+        try
+        {
+            const string file = "Packages/com.ayutaz.upiper/Resources/Models/multilingual-test-medium.onnx";
+            var model = AssetDatabase.LoadAssetAtPath<ModelAsset>(file);
+            Require(model != null);
+            var cfg = JObject.Parse(File.ReadAllText(file + ".json"));
+            var map = ((JObject)cfg["phoneme_id_map"]).Properties().ToDictionary(x => x.Name, x => (int)x.Value[0]);
+            var config = new PiperVoiceConfig
+            {
+                VoiceId = "multilingual-test-medium",
+                Language = "ja",
+                SampleRate = 22050,
+                NumSpeakers = (int)cfg["num_speakers"],
+                NumLanguages = (int)cfg["num_languages"],
+                LanguageIdMap = cfg["language_id_map"].ToObject<Dictionary<string, int>>(),
+                PhonemeIdMap = map,
+                PhonemeType = (string)cfg["phoneme_type"]
+            };
+            var encoder = new PhonemeEncoder(config);
+            using var analyzer = MecariAnalyzer.CreateFromBytes(File.ReadAllBytes(Environment.GetEnvironmentVariable("VOICE_PROBE")));
+            using var bridge = new MecariUPiperPhonemizer(analyzer);
+            string[] data = { "今日はいい天気ですね。", "ほんちょう", "20歳", "3泊", "3階", "東京の23区", "東京へ行く？", "おはよう。" };
+            foreach (string t in data)
+            {
+                var x = bridge.PhonemizeWithProsody(t);
+                var n = x.Phonemes.Length;
+                Require(n > 0 && n == x.ProsodyA1.Length && n == x.ProsodyA2.Length && n == x.ProsodyA3.Length);
+                var y = encoder.EncodeWithProsody(x.Phonemes, x.ProsodyA1, x.ProsodyA2, x.ProsodyA3);
+                int m = y.PhonemeIds.Length;
+                Debug.Log($"VOICE_ENCODE {n} -> {m}");
+                Require(m > 0 && m == y.ExpandedProsodyA1.Length && m == y.ExpandedProsodyA2.Length && m == y.ExpandedProsodyA3.Length &&
+                    y.PhonemeIds.All(id => id >= 0 && id < (int)cfg["num_symbols"]));
+            }
+            using (var gen = new InferenceAudioGenerator())
+            {
+                try
+                {
+                    await bridge.GenerateAsync(data[0], encoder, gen, new System.Threading.CancellationToken(true));
+                    throw new InvalidDataException("Cancellation ignored");
+                }
+                catch (OperationCanceledException) { }
+                await gen.InitializeAsync(model, config);
+                var audio = await bridge.GenerateAsync(data[0], encoder, gen);
+                Require(audio.Length > 2205 && audio.Length < 22050 * 30 && audio.Any(x => Math.Abs(x) > 0.0001));
+                Debug.Log("VOICE_MECARI_OK " + audio.Length);
+            }
+            using (var tts = new PiperTTS(PiperConfig.CreateDefault()))
+            {
+                await tts.InitializeWithInferenceAsync(model, config);
+                var clip = await tts.GenerateAudioWithMultilingualAsync(data[0], languageId: config.LanguageIdMap["ja"]);
+                Require(clip != null && clip.samples > 2205 && clip.samples < 22050 * 30);
+                var output = new float[clip.samples * clip.channels];
+                Require(clip.GetData(output, 0) && output.All(x => !float.IsNaN(x) && !float.IsInfinity(x)) && output.Any(x => Math.Abs(x) > 0.0001));
+                Debug.Log("VOICE_DEFAULT_OK " + clip.samples);
+                UnityEngine.Object.DestroyImmediate(clip);
+            }
+            Debug.Log("VOICE_PROBE_OK");
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(2); }
+    }
+}

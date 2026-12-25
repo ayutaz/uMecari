@@ -66,7 +66,8 @@ public static class ScaleProbe
             if (resume != null)
                 Set(w,"review",JsonUtility.FromJson(ScenarioTable.ReadUtf8(resume),Get(w,"review").GetType()));
             Set(w,"source",Out(size+".csv"));
-            Window.GetMethod("Import",Fields).Invoke(w,null);
+            if (resume != null) Window.GetMethod("Bind",Fields).Invoke(w,new object[]{true});
+            else Window.GetMethod("Import",Fields).Invoke(w,null);
             var review=Get(w,"review");
             var lines=(IList)Get(review,"lines");
             Check(lines.Count==size);
@@ -106,6 +107,47 @@ public static class ScaleProbe
         public long ms,peakBytes;
         public double maxUpdateGapMs;
     }
+    static async Task ReviewChanges()
+    {
+        var w=ScriptableObject.CreateInstance<ScenarioWindow>();
+        try
+        {
+            File.WriteAllText(Out("a.csv"),"id,locale,text\n0001,ja,一、本\n0002,ja,東京\n");
+            File.WriteAllText(Out("b.csv"),"id,locale,text\n0001,ja,一、本\n0002,ja,大阪\n");
+            Set(w,"source",Out("a.csv"));
+            Window.GetMethod("Import",Fields).Invoke(w,null);
+            var review=Get(w,"review");
+            var rows=(IList)Get(review,"lines");
+            var first=rows[0];
+            async Task RunBatch()
+            {
+                Window.GetMethod("Generate",Fields).Invoke(w,new object[]{false});
+                while(Get(w,"operation")!=null) await Task.Yield();
+                Check(rows.Cast<object>().All(row=>!string.IsNullOrEmpty((string)Get(row,"fingerprint")) &&
+                    string.IsNullOrEmpty((string)Get(row,"warning"))));
+            }
+            Set(review,"dictionary","一\tいち\n本\tほん");
+            await RunBatch();
+            var firstRuby=((IList)Get(first,"ruby"))[0];
+            Set(firstRuby,"origin","manual");
+            Set(firstRuby,"reading","はじめ");
+            var untouched=Get(rows[1],"proposal");
+            Set(review,"dictionary","一\tいち\n本\tもと");
+            await RunBatch();
+            Check(ReferenceEquals(untouched,Get(rows[1],"proposal")));
+            Check((string)Window.GetMethod("Display",Fields).Invoke(w,new[]{first})=="一(はじめ)、本(もと)");
+            Set(first,"confirmed",true);
+            Set(w,"source",Out("b.csv"));
+            try { Window.GetMethod("Import",Fields).Invoke(w,null); throw new InvalidDataException(); }
+            catch(TargetInvocationException e) when(e.InnerException is InvalidOperationException) {}
+            Window.GetMethod("Bind",Fields).Invoke(w,new object[]{false});
+            var independent=((IList)Get(Get(w,"review"),"lines"))[0];
+            Check(!(bool)Get(independent,"confirmed") && ((IList)Get(independent,"ruby")).Count==0);
+            UnityEngine.Debug.Log("SCENARIO_REVIEW_OK");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(w); }
+    }
+
     public static async void Run()
     {
         try
@@ -113,6 +155,7 @@ public static class ScaleProbe
             var type=Window.Assembly.GetType("UMecari.Editor.MecariEditorModels");
             type.GetField("s_manager",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,
                 new MecariModelManager(Out("cache")) { OfflineMode=true });
+            await ReviewChanges();
             var dictType=Window.Assembly.GetType("UMecari.Editor.ProjectDictionaryWindow");
             var dict=ScriptableObject.CreateInstance(dictType);
             try
@@ -196,7 +239,7 @@ def main():
                         "-executeMethod", "ScaleProbe.Run", "-logFile", log], check=True, timeout=1200, env=env)
         lock = json.loads((project / "Packages/packages-lock.json").read_text())["dependencies"]
         text = log.read_text(encoding="utf8", errors="replace")
-        if ("com.unity.localization" in lock) != (phase == "installed") or "SCENARIO_SCALE_OK" not in text or "error CS" in text:
+        if ("com.unity.localization" in lock) != (phase == "installed") or "SCENARIO_SCALE_OK" not in text or "SCENARIO_REVIEW_OK" not in text or "error CS" in text:
             raise RuntimeError(phase)
         print(phase, "passed", flush=True)
     data = [json.loads(x) for x in (out / "measures.jsonl").read_text().splitlines()]

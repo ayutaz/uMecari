@@ -361,3 +361,9 @@ pass criteria as above; times are one smoke call.
 | Windows x64 Mono, Linux x86_64 Mono / IL2CPP players (built on macOS) | 6000.3.19f1 | ✅ run on `windows-2022` / `ubuntu-24.04` ([run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768), [PLAYER_CHECKS.md](PLAYER_CHECKS.md#last-result)) |
 
 Details: [STATUS.md](STATUS.md#later-runs-on-develop-2026-12-16), [WEBGL.md](WEBGL.md) §6.
+
+## Desktop TRX verification for the packaged Linux library
+
+The verify-package job supplies the extracted library path, five verified XZ analysis models and the real download flag. Run `bash scripts/ci/test_release_package.sh` in a fresh Linux checkout with the environment from that job. The missing-library case runs first in an isolated process. The desktop run excludes only this negative fixture. The two TRX files must have current timestamps, successful process exit, consistent counts and the reviewed (class, test name) identities in `scripts/ci/check_results.py`. An existing output directory fails the run.
+
+To update the manifest after changing tests, review the added and removed cases against the declarations and both platforms' previous TRX files. The identity digest covers sorted pairs of class name (without assembly) and TRX testName serialized with Python json.dumps and ensure_ascii=True. Non-BMP test names can use literal characters or escaped UTF-16 pairs. Never regenerate the accepted values in the release workflow. Inspect `TestResults/release-package/{missing,desktop}/results.trx` separately. This gate covers the pinned desktop runtime. Experimental backends, Editor suites, actual Players and device runs have separate gates.

@@ -52,6 +52,9 @@ namespace UMecari
             };
         }
 
+        /// <summary>Expected file digest for offline verification and export provenance.</summary>
+        public static string GetSha256(MecariOptionalModel asset) => Spec(asset).Sha256;
+
         public static Task<string> EnsureAsync(MecariOptionalModel asset, MecariModelManager? manager = null,
             CancellationToken cancellationToken = default) =>
             Manager(asset, manager).EnsureModelAsync(Spec(asset).Model, cancellationToken: cancellationToken);

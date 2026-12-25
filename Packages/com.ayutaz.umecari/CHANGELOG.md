@@ -8,6 +8,9 @@ uMecari is an unofficial, community-maintained SDK for Google Mecari. It is not 
 
 ## [Unreleased]
 
+- Preserve manual ruby per span and require a choice when switching scripts. Refresh affected dictionary matches and support grade display exceptions.
+- Track braille corrections and reject stale conversions on export. Expose optional asset digests through MecariOptionalModels.GetSha256.
+
 - Accept one explicit LTSV sentence for mcorpus or LTSV output on experimental dynamic ABI 1.9. Earlier libraries reject this operation.
 
 - Add Scenario authoring, strict CSV and TSV, separate review files, grade filtering and a standalone dialogue sample. Add optional Localization export and dynamic readings.

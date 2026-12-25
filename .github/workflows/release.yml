@@ -313,16 +313,15 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/models
-          key: mecari-models-dotnet-${{ env.MODEL_RELEASE }}-v1
+          key: mecari-models-release-five-${{ env.MODEL_RELEASE }}-v1
           enableCrossOsArchive: true
 
       - name: Download and verify models
         run: |
-          # Same models and checksums as dotnet-tests.yml: all four analysis models, so the
-          # optional per-model tests run instead of being ignored (prons_pitch is the one
-          # UMECARI_REQUIRE_NATIVE insists on).
+          # Release-only verification includes Tenji. Consumer bulk downloads still use four models.
           mkdir -p build/models
           cat > build/models.sha256 <<'EOF'
+          f1babe0c5485d2df452e35390e4ceded6cd8b7457612b8beac3858b14745cb2e  mecari_tenji.bin.xz
           2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca  mecari_readings.bin.xz
           dfc832f0590f326f6d24915411004bd76af33cee17eac738635e97c1dd1bbfb8  mecari_readings_pitch.bin.xz
           c013b553e07ad08162434b6b8ae463d26247989891f819c89e9ad13f37e5bad5  mecari_prons.bin.xz
@@ -351,11 +350,9 @@ jobs:
           UMECARI_TEST_MODEL_DIR: ${{ github.workspace }}/build/models
           # Native tests must fail (not be ignored) when the library or model is missing.
           UMECARI_REQUIRE_NATIVE: "1"
-        run: >-
-          dotnet test "$PROJECT" -c Release -p:WarningsAsErrors=nullable
-          --logger "trx;LogFileName=results.trx"
-          --logger "console;verbosity=normal"
-          --results-directory TestResults/release-package
+          UMECARI_REQUIRE_ALL_MODELS: "1"
+          UMECARI_TEST_REAL_DOWNLOAD: "1"
+        run: bash scripts/ci/test_release_package.sh
 
       - name: Summary
         run: |

@@ -19,7 +19,9 @@ namespace UMecari.Editor
             public string id, locale, text, sourceHash, fingerprint, warning, braille, spacedKana, reverse;
             public List<ScenarioRuby> proposal = new List<ScenarioRuby>();
             public List<ScenarioRuby> ruby = new List<ScenarioRuby>();
-            public bool confirmed;
+            public bool confirmed, mergeConflict;
+            public string brailleVersion, brailleProof, correctedKana;
+            public List<string> kanaHistory = new List<string>();
         }
 
         [Serializable]
@@ -29,6 +31,7 @@ namespace UMecari.Editor
             public List<Line> lines = new List<Line>();
             public List<Line> history = new List<Line>();
             public string dictionary = "";
+            public string alwaysRuby = "", neverRuby = "";
             public bool wholeKanjiRun = true;
         }
 
@@ -38,11 +41,12 @@ namespace UMecari.Editor
             public int schemaVersion = 1;
             public string offsetUnit = "utf16";
             public string id, locale, text, display, braille, spacedKana, reverse;
+            public string sourceHash, brailleVersion;
             public List<ScenarioRuby> ruby;
         }
 
         [SerializeField] Review review = new Review();
-        [SerializeField] string source, idColumn = "id", textColumn = "text", localeColumn = "locale";
+        [SerializeField] string boundSource, source, idColumn = "id", textColumn = "text", localeColumn = "locale";
         [SerializeField] string target = "ja", filter = "", message = "";
         [SerializeField] bool pending, includeBraille, spreadsheet, checkpoint;
         bool boundary => review.wholeKanjiRun;
@@ -79,7 +83,11 @@ namespace UMecari.Editor
                 if (GUILayout.Button("CSV / TSV を選択"))
                 {
                     var path = EditorUtility.OpenFilePanel("台詞", "", "");
-                    if (path != "") source = path;
+                    if (path != "")
+                    {
+                        Undo.RecordObject(this, "Select scenario");
+                        source = path;
+                    }
                 }
                 if (GUILayout.Button("Model Manager")) MecariModelManagerWindow.Open();
                 if (GUILayout.Button("校正ファイルを開く"))
@@ -105,6 +113,7 @@ namespace UMecari.Editor
                         }
                         Undo.RecordObject(this, "Open review");
                         review = saved;
+                        boundSource = null;
                         page = 0;
                     }
                 }
@@ -117,7 +126,16 @@ namespace UMecari.Editor
                 textColumn = EditorGUILayout.TextField(textColumn);
                 target = EditorGUILayout.TextField(target);
             }
-            if (GUILayout.Button("取り込み / 差分を確認")) Import();
+            if (NeedsBinding())
+            {
+                EditorGUILayout.HelpBox("台本が変わりました。新規なら辞書と校正を分けます。移動や再開なら同じ作品として引き継いでください。", MessageType.Warning);
+                using var choice = new EditorGUILayout.HorizontalScope();
+                if (GUILayout.Button("別作品として開始") &&
+                    EditorUtility.DisplayDialog("別作品", "現在の未保存の校正と辞書を閉じます。必要なら先に別名保存してください。", "開始", "戻る"))
+                    Bind(false);
+                if (GUILayout.Button("同じ作品として引き継ぐ")) Bind(true);
+            }
+            else if (GUILayout.Button("取り込み / 差分を確認")) Import();
             EditorGUILayout.LabelField("2   作品辞書（表記・読み・任意のアクセントをタブで区切る）", EditorStyles.boldLabel);
             string tsv = EditorGUILayout.TextArea(review.dictionary, GUILayout.Height(48));
             if (tsv != review.dictionary)
@@ -153,6 +171,8 @@ namespace UMecari.Editor
             spreadsheet = EditorGUILayout.ToggleLeft("表計算用に数式の先頭を保護（CSV / TSV のみ）", spreadsheet);
             includeBraille = EditorGUILayout.ToggleLeft("確定済みの平文に点字を追加（別途取得済みのデータと拡張 DLL が必要）", includeBraille);
             grade = EditorGUILayout.IntSlider("既習の学年まで除外", grade, 0, 6);
+            review.alwaysRuby = EditorGUILayout.TextField("常に表示（語ごとに空白区切り）", review.alwaysRuby ?? "");
+            review.neverRuby = EditorGUILayout.TextField("常に非表示（優先）", review.neverRuby ?? "");
             format = (RubyFormat)EditorGUILayout.EnumPopup("表示形式", format);
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -187,7 +207,14 @@ namespace UMecari.Editor
                 EditorGUILayout.HelpBox(line.warning, MessageType.Warning);
                 var old = review.history.LastOrDefault(x => x.id == line.id && x.locale == line.locale);
                 if (old != null) EditorGUILayout.LabelField("旧本文", old.text);
-                if (GUILayout.Button("警告を解除し再生成対象にする（旧本文は履歴に保持）"))
+                if (line.mergeConflict)
+                {
+                    EditorGUILayout.LabelField("以前の校正", ScenarioRuby.Format(line.text, line.ruby));
+                    EditorGUILayout.LabelField("新しい提案", ScenarioRuby.Format(line.text, line.proposal));
+                    if (GUILayout.Button("以前の行全体を確定")) Resolve(line, true);
+                    if (GUILayout.Button("新しい提案に戻す")) Resolve(line, false);
+                }
+                else if (GUILayout.Button("警告を解除し再生成対象にする（旧本文は履歴に保持）"))
                 {
                     Undo.RecordObject(this, "Clear conflict");
                     line.warning = line.fingerprint = "";
@@ -221,11 +248,27 @@ namespace UMecari.Editor
                 }
             }
             string display;
-            try { display = ScenarioRuby.Format(line.text, line.ruby, format, grade); }
+            try { display = Display(line); }
             catch (ArgumentException e) { EditorGUILayout.HelpBox(e.Message, MessageType.Warning); return; }
             EditorGUILayout.SelectableLabel(display, EditorStyles.wordWrappedLabel, GUILayout.MinHeight(30));
-            if (!string.IsNullOrEmpty(line.braille))
+            if (includeBraille && !string.IsNullOrEmpty(line.braille))
+            {
                 EditorGUILayout.SelectableLabel($"{line.spacedKana}\n{line.braille}\n{line.reverse}", GUILayout.Height(62));
+                string kana = EditorGUILayout.TextField("点字用かな", line.correctedKana ?? "");
+                if (kana != line.correctedKana && !(kana == "" && line.correctedKana == null))
+                {
+                    Undo.RecordObject(this, "Edit braille kana");
+                    line.correctedKana = kana;
+                }
+                if (!BrailleCurrent(line, BrailleVersion()))
+                    EditorGUILayout.HelpBox("点字用かなまたは変換器が変わりました。再生成してください。空欄なら自動生成します。", MessageType.Warning);
+                if (line.kanaHistory != null && line.kanaHistory.Count > 0 &&
+                    GUILayout.Button("前回の点字用かなを復元"))
+                {
+                    Undo.RecordObject(this, "Restore braille kana");
+                    line.correctedKana = line.kanaHistory[line.kanaHistory.Count - 1];
+                }
+            }
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("確定")) { Undo.RecordObject(this, "Confirm"); line.confirmed = true; }
@@ -242,6 +285,40 @@ namespace UMecari.Editor
                     line.confirmed = false;
                 }
             }
+        }
+
+        void Resolve(Line line, bool keep)
+        {
+            Undo.RecordObject(this, "Resolve ruby conflict");
+            review.history.Add(JsonUtility.FromJson<Line>(JsonUtility.ToJson(line)));
+            if (!keep) line.ruby = Copy(line.proposal);
+            line.confirmed = keep;
+            line.mergeConflict = false;
+            line.warning = "";
+        }
+
+        static void ApplyProposal(Line line, List<ScenarioRuby> proposal)
+        {
+            line.proposal = proposal;
+            if (line.confirmed) return;
+            var merged = Copy(proposal);
+            foreach (var manual in line.ruby.Where(s => s.origin == "manual"))
+            {
+                var overlap = merged.Find(x => x.start < manual.end && manual.start < x.end);
+                if (overlap != null)
+                {
+                    if (overlap.start != manual.start || overlap.end != manual.end)
+                    {
+                        line.mergeConflict = true;
+                        line.warning = "手修正と新しい提案の範囲が異なります。行全体を確認してください。";
+                        return;
+                    }
+                    merged.Remove(overlap);
+                }
+                merged.Add(manual);
+            }
+            merged.Sort((a, b) => a.start.CompareTo(b.start));
+            line.ruby = merged;
         }
 
         static List<ScenarioRuby> Copy(List<ScenarioRuby> items) =>
@@ -270,9 +347,28 @@ namespace UMecari.Editor
             return rows;
         }
 
+        // Paths are session guards only. Never serialize machine-specific paths into review files.
+        bool NeedsBinding() => (review.lines.Count != 0 || review.history.Count != 0 || review.dictionary.Length != 0) &&
+            !string.Equals(source, boundSource, StringComparison.Ordinal);
+
+        void Bind(bool retain)
+        {
+            Read(out _, out _, out _);
+            Undo.RecordObject(this, "Choose scenario");
+            if (!retain) review = new Review();
+            boundSource = source;
+            Import();
+        }
+
+        void RequireBinding()
+        {
+            if (NeedsBinding()) throw new InvalidOperationException("別作品か同じ作品かを選んでください。");
+        }
+
         void Import()
         {
             var rows = Read(out int id, out int locale, out int text);
+            RequireBinding();
             var previous = review.lines.ToDictionary(x => (x.id, x.locale));
             var next = new List<Line>();
             var history = new List<Line>(review.history);
@@ -298,6 +394,7 @@ namespace UMecari.Editor
             Undo.RecordObject(this, "Import scenario");
             var retained = new HashSet<Line>(next);
             history.AddRange(review.lines.Where(x => !retained.Contains(x)));
+            boundSource = source;
             review.history = history;
             review.lines = next;
             page = 0;
@@ -310,7 +407,53 @@ namespace UMecari.Editor
             return Convert.ToBase64String(sha.ComputeHash(Utf8.GetBytes(text)));
         }
 
-        string Version() => Hash("ruby-2\n" + MecariModelCatalog.Get(MecariModel.Readings).Sha256 +
+        string Display(Line line)
+        {
+            var always = new HashSet<string>((review.alwaysRuby ?? "").Split(' ', '　'));
+            var never = new HashSet<string>((review.neverRuby ?? "").Split(' ', '　'));
+            var visible = line.ruby.Where(s =>
+            {
+                string word = line.text.Substring(s.start, s.end - s.start);
+                return !never.Contains(word) && (grade == 0 || always.Contains(word) || MecariGrades.NeedsRuby(word, grade));
+            }).ToList();
+            return ScenarioRuby.Format(line.text, visible, format);
+        }
+
+        static string BrailleVersion() => Hash("braille-1\n" + Interop.NativeBackend.Shared.BuildInfoJson +
+            "\n" + MecariOptionalModels.GetSha256(MecariOptionalModel.Tenji) +
+            "\n" + MecariOptionalModels.GetSha256(MecariOptionalModel.Whitespace));
+
+        static string Proof(Line line) => Hash(JsonUtility.ToJson(new BrailleRecord
+        {
+            source = line.sourceHash, version = line.brailleVersion, correction = line.correctedKana ?? "",
+            kana = line.spacedKana, cells = line.braille, reverse = line.reverse
+        }));
+
+        [Serializable]
+        sealed class BrailleRecord
+        {
+            public string source, version, correction, kana, cells, reverse;
+        }
+
+        static bool BrailleCurrent(Line line, string version) =>
+            !string.IsNullOrEmpty(line.braille) && line.brailleVersion == version && line.brailleProof == Proof(line);
+
+        // A literal surface absent from the complete source cannot match any unprotected subrange.
+        // Include superseded and protected matches conservatively, so a new longer key invalidates the row.
+        Func<string, string> RowVersion(MecariDictionary dictionary)
+        {
+            string basis = "ruby-3\n" + MecariModelCatalog.Get(MecariModel.Readings).Sha256 + "\n" + boundary;
+            var entries = ScenarioTable.Parse(dictionary.ToTsv(), '\t').Where(f => f.Length == 3).ToList();
+            return text =>
+            {
+                var key = new StringBuilder(basis);
+                foreach (var f in entries)
+                    if (text.Contains(f[0])) key.Append('\n').Append(string.Join("\t", f));
+                return Hash(key.ToString());
+            };
+        }
+
+        string Version() => Hash("ruby-3\n" + MecariModelCatalog.Get(MecariModel.Readings).Sha256 +
             "\n" + boundary + "\n" + review.dictionary);
 
         async void Generate(bool preview)
@@ -319,11 +462,14 @@ namespace UMecari.Editor
             operation = cancel;
             try
             {
+                RequireBinding();
                 string folder = checkpoint && !preview ? EditorUtility.OpenFolderPanel("中間保存先", "", "") : null;
                 if (folder == "") return;
                 string run = Guid.NewGuid().ToString("N");
                 var dictionary = MecariDictionary.Parse(review.dictionary);
                 string version = Version();
+                var rowVersion = RowVersion(dictionary);
+                string cellsVersion = includeBraille ? BrailleVersion() : null;
                 var token = cancel.Token;
                 var manager = MecariEditorModels.Manager;
                 using var analyzer = await MecariAnalyzer.CreateAsync(MecariModel.Readings,
@@ -347,12 +493,12 @@ namespace UMecari.Editor
                     while (cursor < lines.Count && targets.Count < (preview ? 1 : 32))
                     {
                         var line = lines[cursor++];
-                        if (!string.IsNullOrEmpty(line.warning) || (line.fingerprint == version &&
-                            (braille == null || !line.confirmed || !string.IsNullOrEmpty(line.braille)))) continue;
+                        if (!string.IsNullOrEmpty(line.warning) || (line.fingerprint == rowVersion(line.text) &&
+                            (braille == null || !line.confirmed || line.text.Length == 0 || BrailleCurrent(line, cellsVersion)))) continue;
                         targets.Add(line);
                     }
                     if (targets.Count == 0) break;
-                    var items = targets.Select(x => new Line { text = x.text, confirmed = x.confirmed }).ToArray();
+                    var items = targets.Select(x => new Line { text = x.text, confirmed = x.confirmed, correctedKana = x.correctedKana }).ToArray();
                     await Task.Run(() =>
                     {
                         foreach (var item in items)
@@ -364,8 +510,10 @@ namespace UMecari.Editor
                                 if (braille == null || !item.confirmed || item.text.Length == 0) continue;
                                 if (item.text.IndexOfAny(new[] { '<', '{', '\\', '\r', '\n' }) >= 0)
                                     throw new FormatException("変数、改行、タグを解決してから点字を生成してください。");
-                                item.spacedKana = braille.ToSpacedKana(item.text).Output;
-                                item.braille = braille.ToBraille(item.text).Output;
+                                bool corrected = !string.IsNullOrEmpty(item.correctedKana);
+                                item.spacedKana = corrected ? item.correctedKana : braille.ToSpacedKana(item.text).Output;
+                                item.braille = corrected ? MecariBraille.KanaToBraille(item.spacedKana).Output :
+                                    braille.ToBraille(item.text).Output;
                                 if (MecariBraille.KanaToBraille(item.spacedKana).Output != item.braille)
                                     throw new FormatException("点字変換結果が一致しません。");
                                 item.reverse = MecariBraille.BrailleToHiragana(item.braille).Output;
@@ -381,21 +529,25 @@ namespace UMecari.Editor
                     {
                         var line = targets[i];
                         var item = items[i];
-                        if (line.text != item.text || line.confirmed != item.confirmed)
+                        if (line.text != item.text || line.confirmed != item.confirmed || line.correctedKana != item.correctedKana)
                             throw new InvalidOperationException("本文または確定状態が変更されました。再開してください。");
                         if (!string.IsNullOrEmpty(item.warning))
                         {
                             line.warning = item.warning;
                             continue;
                         }
-                        line.proposal = item.proposal;
-                        if (!line.confirmed && !line.ruby.Any(x => x.origin == "manual")) line.ruby = Copy(item.proposal);
-                        line.fingerprint = version;
+                        ApplyProposal(line, item.proposal);
+                        line.fingerprint = rowVersion(line.text);
                         if (item.braille != null)
                         {
+                            line.kanaHistory ??= new List<string>();
+                            if (!string.IsNullOrEmpty(line.spacedKana) && line.spacedKana != item.spacedKana)
+                                line.kanaHistory.Add(line.spacedKana);
                             line.braille = item.braille;
                             line.spacedKana = item.spacedKana;
                             line.reverse = item.reverse;
+                            line.brailleVersion = cellsVersion;
+                            line.brailleProof = Proof(line);
                         }
                     }
                     done += items.Length;
@@ -428,10 +580,12 @@ namespace UMecari.Editor
         void Export(bool table)
         {
             var rows = Read(out int id, out int locale, out int text);
+            RequireBinding();
             var index = review.lines.ToDictionary(x => (x.id, x.locale));
             var output = new StringBuilder();
             var records = new List<string[]>();
-            string version = Version();
+            var rowVersion = RowVersion(MecariDictionary.Parse(review.dictionary));
+            string cellsVersion = includeBraille ? BrailleVersion() : null;
             if (rows[0].Contains("umecari_display")) throw new FormatException("表示列が既にあります。");
             records.Add(rows[0].Concat(new[] { "umecari_display" }).ToArray());
             foreach (var row in rows.Skip(1))
@@ -441,13 +595,14 @@ namespace UMecari.Editor
                 if (row[locale] == target)
                 {
                     if (!index.TryGetValue((row[id], target), out var x) || x.text != row[text] ||
-                        x.fingerprint != version || !string.IsNullOrEmpty(x.warning) ||
-                        (includeBraille && x.text.Length > 0 && (!x.confirmed || string.IsNullOrEmpty(x.braille))))
+                        x.fingerprint != rowVersion(x.text) || !string.IsNullOrEmpty(x.warning) ||
+                        (includeBraille && x.text.Length > 0 && (!x.confirmed || !BrailleCurrent(x, cellsVersion))))
                         throw new InvalidOperationException($"ID {row[id]} の再取込、生成または確認が必要です。");
-                    display = ScenarioRuby.Format(x.text, x.ruby, format, grade);
+                    display = Display(x);
                     output.Append(JsonUtility.ToJson(new Data
                     {
                         id = x.id, locale = x.locale, text = x.text, display = display,
+                        sourceHash = x.sourceHash, brailleVersion = includeBraille ? x.brailleVersion : "",
                         ruby = x.ruby.Where(s => s.reading != "").ToList(),
                         spacedKana = includeBraille ? x.spacedKana : "", braille = includeBraille ? x.braille : "",
                         reverse = includeBraille ? x.reverse : ""

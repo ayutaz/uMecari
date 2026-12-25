@@ -15,6 +15,7 @@ using System.Threading.Tasks;
 using UMecari;
 using UMecari.Phonemes;
 using uPiper.Core.AudioGeneration;
+using CacheStatistics = uPiper.Core.CacheStatistics;
 using uPiper.Core.Phonemizers;
 using uPiper.Core.Phonemizers.Backend;
 
@@ -74,7 +75,12 @@ namespace UMecari.Samples.UPiperIntegration
             InferenceAudioGenerator generator, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var p = PhonemizeWithProsody(text);
+            ThrowIfDisposed();
+            if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Speech requires text.", nameof(text));
+            var analysis = await _analyzer.AnalyzeAsync(text, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            ThrowIfDisposed();
+            var p = Build(analysis, PadWithSilence);
             int n = p.Phonemes.Length;
             if (n == 0 || p.ProsodyA1.Length != n || p.ProsodyA2.Length != n || p.ProsodyA3.Length != n)
                 throw new InvalidOperationException("Invalid phoneme prosody.");

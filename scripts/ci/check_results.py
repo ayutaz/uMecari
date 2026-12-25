@@ -1,5 +1,7 @@
 """Check a single test process against source-reviewed suite minima and identities."""
 import argparse
+import hashlib
+import json
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +24,9 @@ PREVIEW = [
         "Packages/com.ayutaz.umecari/Runtime/Plugins/iOS/libmecari_capi.a",
         "Assets/Plugins/WebGL/libother.a", "Assets/Plugins/WebGL/libmecari_capi_webgl_em3.jslib")]
 AUTHOR = PREVIEW + [
+    EDITOR + "Scenario_IndependentWorkRequiresExplicitChoice",
+    EDITOR + "Scenario_ManualSpanDoesNotFreezeTheRow",
+    EDITOR + "Scenario_RowVersionTracksNewAndDeletedMatches",
     EDITOR + "Scenario_ManualHistorySurvivesReorderAndConflict",
     EDITOR + 'MenuItem_IsRegistered("Tools/uMecari/Scenario")',
     EDITOR + "Dictionary_SeparatePurposesAndScope",
@@ -55,7 +60,7 @@ PLAY = [f"UMecari.Tests.{suite}.{case}" for suite, tests in {
 }.items() for case in tests]
 SUITES = {
     "editor-preview": (11, PREVIEW),
-    "editor": (15, AUTHOR),
+    "editor": (len(AUTHOR), AUTHOR),
     "play": (34, PLAY),
     "desktop": (2147, ["Abi_And_BuildInfo", "Analyze_TokyoSentence_PitchModel", "NativeRuby",
                        "DictionaryPriority", "Grades", "PreserveOutput"]),
@@ -108,6 +113,36 @@ def check(root, minimum, required, since=None):
     return n
 
 
+# Reviewed preview-backed TRX identities from the Windows and Linux desktop
+# references. The NUnit adapter sometimes escapes UTF-16 surrogate pairs.
+# Update deliberately after reviewing additions and removals, never during a run.
+RELEASE_IDENTITIES = {
+    "desktop": {
+        "f56fc403135fefece8c499fda5ba2714fd56f92aedea7e72ac26152f4b217739",
+        "d1d50f809907501908bb069bb1857e02e385d46ad904a8e1fb2301e4c9b7b24f",
+    },
+    "missing": {"0caf6164a5602969c894a0cb5f06e355a0c828dbdcf4229139a5cd94eb6481e9"},
+}
+
+
+def release_identities(root, suite):
+    classes = {}
+    for node in root.findall(".//{*}UnitTest"):
+        method = node.find("{*}TestMethod")
+        key = node.get("id")
+        require(key and key not in classes and method is not None and method.get("className"),
+                "missing or duplicated TRX test definition")
+        classes[key] = method.get("className").split(",")[0]
+    identities = []
+    for row in root.findall(".//{*}UnitTestResult"):
+        key = row.get("testId")
+        require(key in classes, "unknown TRX test ID")
+        identities.append((classes[key], row.get("testName")))
+    require(len(identities) == len(set(identities)) == len(classes), "duplicate or unused TRX identity")
+    digest = hashlib.sha256(json.dumps(sorted(identities), ensure_ascii=True).encode()).hexdigest()
+    require(digest in RELEASE_IDENTITIES[suite], f"unexpected test manifest {suite} {digest}")
+
+
 def self_test():
     xml = ('<test-run result="Passed" passed="1" total="1"><test-suite result="Passed">'
            '<test-case fullname="sample" result="Passed"/></test-suite></test-run>')
@@ -123,13 +158,32 @@ def self_test():
         except ValueError:
             continue
         raise AssertionError(new)
-    print("result guard positive and 8 negative cases passed")
+    trx = ('<TestRun><ResultSummary outcome="Completed"><Counters passed="1" executed="1" total="1"/>'
+           '</ResultSummary><UnitTest id="a"><TestMethod className="Sample"/></UnitTest>'
+           '<UnitTestResult testId="a" testName="one" outcome="Passed"/></TestRun>')
+    check(ET.fromstring(trx), 1, ["one"])
+    for old, new in [('executed="1"', 'executed="0"'), ('outcome="Passed"', 'outcome="NotExecuted"'),
+                     ('"Completed"', '"Failed"'), ('total="1"', 'total="0"')]:
+        try:
+            check(ET.fromstring(trx.replace(old, new)), 1, ["one"])
+        except ValueError:
+            continue
+        raise AssertionError(new)
+    for sample in (trx, trx.replace('testId="a"', 'testId="b"'), trx.replace('</TestRun>',
+                   '<UnitTestResult testId="a" testName="one" outcome="Passed"/></TestRun>')):
+        try:
+            release_identities(ET.fromstring(sample), "missing")
+        except ValueError:
+            continue
+        raise AssertionError("unexpected TRX identity accepted")
+    print("result guard NUnit and TRX positive and 15 negative cases passed")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--suite", choices=SUITES)
+    parser.add_argument("--release-identities", action="store_true")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--started", type=Path, help="marker created immediately before launching tests")
     parser.add_argument("--exit-code", type=int)
@@ -140,4 +194,9 @@ if __name__ == "__main__":
         require(args.exit_code == 0 and args.suite and args.report and args.started, "missing run evidence")
         since = args.started.stat().st_mtime
         require(args.report.stat().st_mtime >= since, "stale result file")
-        print(args.suite, check(ET.parse(args.report).getroot(), *SUITES[args.suite], since), "passed")
+        root = ET.parse(args.report).getroot()
+        passed = check(root, *SUITES[args.suite], since)
+        if args.release_identities:
+            require(args.suite in RELEASE_IDENTITIES, "no reviewed release identities")
+            release_identities(root, args.suite)
+        print(args.suite, passed, "passed")

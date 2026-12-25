@@ -8,7 +8,7 @@ uMecari does not depend on uPiper and does not modify it. The adapter is shipped
 
 ## Setup
 
-1. Install uPiper and uMecari in the same project.
+1. Install uPiper and uMecari in the same project. For the optional Windows Unity 6000.3.19f1 probe, use uPiper 3ede309, its eight dot-net-g2p v1.8.2 packages, Unity Inference Engine 2.5.0, Newtonsoft JSON 3.2.2, UGUI 2.0.0 and the built-in Audio module. Use uPiper's setup for StreamingAssets and its Japanese dictionary when comparing the default voice path. These dependencies apply only to this integration.
 2. Import this sample (Package Manager > uMecari > Samples > uPiper Integration).
 3. Rename `MecariUPiperPhonemizer.cs.txt` to `MecariUPiperPhonemizer.cs`.
 4. If the folder has an assembly definition, it must reference `UMecari.Core` and uPiper's runtime
@@ -23,10 +23,13 @@ Written against uPiper commit `3ede309` (`IPhonemizer`, `PhonemeResult`, `CacheS
 ```csharp
 using UMecari.Samples.UPiperIntegration;
 
-var phonemizer = await MecariUPiperPhonemizer.CreateAsync(); // prons_pitch, downloaded on first use
+using var phonemizer = await MecariUPiperPhonemizer.CreateAsync(); // prons_pitch, downloaded on first use
+
+// Run in PlayMode with initialized components on the Unity main thread.
+float[] speech = await phonemizer.GenerateAsync("今日はいい天気ですね。", phonemeEncoder, generator);
 
 // IPhonemizer path (phonemes only):
-PhonemeResult r = await phonemizer.PhonemizeAsync("今日はいい天気ですね。");
+var r = await phonemizer.PhonemizeAsync("今日はいい天気ですね。");
 int[] ids = phonemeEncoder.Encode(r.Phonemes);
 float[] audio = await generator.GenerateAudioAsync(ids);
 
@@ -80,6 +83,8 @@ Known intentional differences:
   `MecariPhonemeEncoding.Encode` for PUA) and encode those tokens.
 
 See `docs/PHONEMES.md` in the uMecari repository for the phoneme inventory and the A1/A2/A3 definitions.
+
+The helper checks cancellation before analysis, before generation and after synthesis. Use a new cancellation token for each request and cancel the previous one before playback. Keep subtitles independent of synthesis. Run in PlayMode or a Player so the audio dispatcher receives frame updates. A voice must support the input phonemes. Check uPiper logs for skipped symbols.
 
 ## Caveats
 
