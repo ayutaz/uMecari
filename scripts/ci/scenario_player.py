@@ -136,6 +136,22 @@ public class DisplayProbe : MonoBehaviour
             Application.Quit(3);
             yield break;
         }
+        foreach (var cluster in new[] { "葛\U000E0100", "か\u3099", "ｶﾞ", "👩‍💻", "🇯🇵", "👍🏽" })
+        {
+            var line = new OfflineDialogue.Line { text = cluster+"!", display = cluster+"!" };
+            for (int k = 1; k < cluster.Length; k++)
+                if (OfflineDialogue.Reveal(line, k) != "")
+                {
+                    Debug.LogError("Partial text element at " + k);
+                    Application.Quit(4);
+                    yield break;
+                }
+            if (OfflineDialogue.Reveal(line, cluster.Length) != cluster)
+            {
+                Application.Quit(5);
+                yield break;
+            }
+        }
         for (int i=0;i<5;i++)
         {
             display.index=i;

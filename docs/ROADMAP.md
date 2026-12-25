@@ -24,6 +24,16 @@ pymecari `b481dc9` (google/mecari `8c688b8`). See [CHANGELOG.md](../CHANGELOG.md
 
 ---
 
+## Three release milestones
+
+The phases below document individual subsystems. Development follows three release milestones.
+
+| Target | Outcome | Acceptance |
+|---|---|---|
+| 0.1.0 | Desktop stability and fixed dialogue | [Desktop and authoring checks](AUTHORING_ACCEPTANCE.md) including translation, grade filters and an SDK-free Player |
+| 0.2.0 | Native upgrade, constrained analysis, Japanese braille and dynamic speech | A single verified native pin across desktop, mobile and WebGL. Verify all four braille paths and optional speech on target Players. |
+| 1.0.0 | Stable API and distribution | Verify upgrades, rollback, performance and redistribution. Run all four user journeys on the final artifacts before publication. |
+
 ## Phase 0 — Native layer (reused from pymecari)
 
 uMecari reuses [pymecari](https://github.com/ayutaz/pymecari)'s native layer; it does not

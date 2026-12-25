@@ -10,6 +10,11 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 ## [Unreleased]
 
+- Keep the last verified model if replacing a download fails. When atomic replacement is unavailable, choose a new model directory.
+- Match scenario dictionary changes only in eligible text. Recompute earlier row fingerprints and keep IVS and combining marks with their bases. Reject blank column names.
+- Improve typewriter handling of joined emoji and halfwidth kana. Report complex Smart String fallbacks in the optional Localization sample.
+- Add desktop consumer checks, interrupted-save probes and phrase-level temperature regression checks. See [authoring acceptance](docs/AUTHORING_ACCEPTANCE.md).
+
 - Preserve manual ruby per span and require a choice when switching scripts. Refresh affected dictionary matches and support grade display exceptions.
 - Track braille corrections and reject stale conversions on export. Expose optional asset digests through MecariOptionalModels.GetSha256.
 

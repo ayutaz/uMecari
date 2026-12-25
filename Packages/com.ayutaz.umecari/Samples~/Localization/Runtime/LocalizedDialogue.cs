@@ -79,7 +79,8 @@ namespace UMecari.Samples
             int slash = id.IndexOf('/');
             if (slash != 32 || !Guid.TryParseExact(id.Substring(0, slash), "N", out var guid) ||
                 guid == Guid.Empty || !long.TryParse(id.Substring(slash + 1), NumberStyles.None,
-                    CultureInfo.InvariantCulture, out var key) || key <= 0)
+                    CultureInfo.InvariantCulture, out var key) || key <= 0 ||
+                id[slash + 1] == '0')
             {
                 Status = "Check the collection GUID and entry ID.";
                 return;
@@ -121,6 +122,7 @@ namespace UMecari.Samples
                             // Do not project offsets into formatted output or parse user values twice.
                             string placeholder = named ? "{playerName}" : "{0}";
                             string rest = raw.Replace(placeholder, "");
+                            Status = "Translation (complex Smart String)";
                             if (rest.Contains("{") || rest.Contains("}") ||
                                 raw.Replace(placeholder, nameValue) != Text ||
                                 row.display.Split(new[] { placeholder }, StringSplitOptions.None).Length !=
@@ -139,6 +141,8 @@ namespace UMecari.Samples
         {
             var style = new GUIStyle(GUI.skin.label) { richText = false, wordWrap = true };
             GUILayout.Label(Text ?? "", style);
+            if (Status != "Translation" && Status != "Ruby" && Status != "Loading")
+                GUILayout.Label(Status ?? "", style);
         }
     }
 }

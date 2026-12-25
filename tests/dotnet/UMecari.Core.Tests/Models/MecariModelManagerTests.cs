@@ -383,6 +383,15 @@ namespace UMecari.Core.Tests.Models
             Assert.That(dl.Calls, Is.EqualTo(2));
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(_content));
             Assert.That(await m.VerifyAsync(MecariModel.PronsPitch), Is.True);
+
+            // Simulate a verified partial that disappeared just before publication.
+            var replace = typeof(MecariModelManager).GetMethod("ReplaceFile",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+            var error = Assert.Throws<System.Reflection.TargetInvocationException>(
+                () => replace.Invoke(null, new object[] { Partial(m), path }));
+            Assert.That(error!.InnerException, Is.InstanceOf<IOException>());
+            Assert.That(File.Exists(path), Is.True, "Failed refresh must keep the previous model.");
+            Assert.That(File.ReadAllBytes(path), Is.EqualTo(_content));
         }
 
         [Test]

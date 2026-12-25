@@ -99,5 +99,9 @@ jobs:
         run: python3 -I scripts/ci/check_results.py --self-test
 
       # Keeps the checker honest: every rule must still fail on a deliberately broken copy.
+      - name: Check installed package and Player report controls
+        run: |
+          python3 -I scripts/ci/desktop_consumer.py --self-test
+          python3 -I scripts/ci/player_run.py self-test
       - name: Self-test of the checker
         run: python3 -I scripts/ci/check_unity_package.py --self-test

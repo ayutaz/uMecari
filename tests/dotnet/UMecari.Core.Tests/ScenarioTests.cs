@@ -16,6 +16,7 @@ namespace UMecari.Tests
             var rows = new[] { new[] { "0001", "  <>", "a,b\tc\r\n\"quoted\"", "" }, new[] { "" } };
             var csv = ScenarioTable.Write(rows, separator);
             Assert.AreEqual(rows, ScenarioTable.Parse("\uFEFF" + csv, separator));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ScenarioTable.Write(rows, '|'));
             Assert.Throws<FormatException>(() => ScenarioTable.Parse("a,\"b"));
             Assert.Throws<FormatException>(() => ScenarioTable.Parse("\"a\"b"));
             StringAssert.Contains("' =1", ScenarioTable.Write(new[] { new[] { " =1" } }, separator, true));
@@ -81,6 +82,16 @@ namespace UMecari.Tests
         {
             var d = MecariDictionary.Parse("\uFEFF # note\n京\tきょう\n京都\tみやこ\n京都\tきょうと\t0\n");
             Assert.AreEqual(1, d.DuplicateCount);
+            Assert.AreEqual(1, d.Match("😀京都🎵", wholeKanjiRun: true).Count);
+            Assert.IsEmpty(d.Match("𠮷京都", wholeKanjiRun: true));
+            Assert.IsEmpty(d.Match("﨑京都", wholeKanjiRun: true));
+            Assert.IsEmpty(d.Match("葛\U000E0100京都", wholeKanjiRun: true));
+            Assert.IsEmpty(d.Match("京都\U000E0100", wholeKanjiRun: true));
+            Assert.AreEqual(1, d.Match("☀️京都", wholeKanjiRun: true).Count);
+            var speech = MecariDictionary.Parse("一\tはじめ\t0\n二\tに\t");
+            var again = MecariDictionary.Parse(speech.ToTsv()).Match("一と二");
+            Assert.AreEqual(0, again[0].Accent);
+            Assert.IsNull(again[1].Accent);
             var quoted = MecariDictionary.Parse("\"京\"\"都\"\t\" みやこ \"\t\" 0 \"");
             Assert.AreEqual("みやこ", MecariDictionary.Parse(quoted.ToTsv()).Match("京\"都")[0].Reading);
             Assert.Throws<FormatException>(() => MecariDictionary.Parse(" 京都\tみやこ"));
@@ -97,6 +108,14 @@ namespace UMecari.Tests
         {
             var spans = new[] { new ScenarioRuby(2, 4, "きょう"), new ScenarioRuby(5, 6, "ほん"), new ScenarioRuby(7, 8, "よ") };
             const string s = "😀今日、本を読む";
+            foreach (string marked in new[] { "葛\U000E0100", "か\u3099", "ｶﾞ", "木\uFE00" })
+            {
+                Assert.Throws<FormatException>(() => ScenarioRuby.Validate(marked,
+                    new[] { new ScenarioRuby(0, 1, "あ") }), marked);
+                ScenarioRuby.Validate(marked, new[] { new ScenarioRuby(0, marked.Length, "あ") });
+            }
+            Assert.AreEqual("x<y で今日(きょう)", ScenarioRuby.Format("x<y で今日",
+                new[] { new ScenarioRuby(5, 7, "きょう") }));
             Assert.AreEqual("😀<ruby=きょう>今日</ruby>、<ruby=ほん>本</ruby>を<ruby=よ>読</ruby>む",
                 ScenarioRuby.Format(s, spans, RubyFormat.RubyTextMeshPro));
             StringAssert.Contains("<r=きょう>今日</r>", ScenarioRuby.Format(s, spans, RubyFormat.TextMeshProRuby));
@@ -110,6 +129,10 @@ namespace UMecari.Tests
         [Test]
         public void Grades()
         {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                ScenarioRuby.Format("今日", Array.Empty<ScenarioRuby>(), completedGrade: -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                ScenarioRuby.Format("今日", Array.Empty<ScenarioRuby>(), completedGrade: 7));
             var counts = new int[6];
             for (int i = 0; i <= char.MaxValue; i++)
                 if (MecariGrades.LearnedIn((char)i) is int g) counts[g - 1]++;
@@ -123,6 +146,58 @@ namespace UMecari.Tests
         public void NativeRuby()
         {
             using var analyzer = MecariAnalyzer.CreateFromFile(NativeTestEnv.RequireModel("readings"));
+            // Authored independently of analyzer output. Coordinates refer to the original UTF-16.
+            var labels = new (string id, string text, (int start, int end, string reading)[] spans)[]
+            {
+                ("emoji", "😀今日、本を読む", new[] { (2, 4, "きょう"), (5, 6, "ほん"), (7, 8, "よ") }),
+                ("okurigana", "食べる", new[] { (0, 1, "た") }),
+                ("compound", "大人", new[] { (0, 2, "おとな") }),
+                ("halfwidth", "ｶﾞ、東京", new[] { (3, 5, "とうきょう") }),
+                ("name", "𠮷野家", new[] { (0, 4, "よしのや") }),
+                ("ivs", "葛\U000E0100", new[] { (0, 3, "くず") }),
+                ("combining", "か\u3099、京都", new[] { (3, 5, "きょうと") }),
+                ("space", "  駅で会う ", new[] { (2, 3, "えき"), (4, 5, "あ") }),
+                ("repeat", "本、本", new[] { (0, 1, "ほん"), (2, 3, "ほん") }),
+                ("protected", "<b>今日</b>{本}", new[] { (3, 5, "きょう") }),
+                ("empty", "", Array.Empty<(int, int, string)>()),
+                ("control", "<ruby=えき>駅</ruby>{name}", Array.Empty<(int, int, string)>())
+            };
+            foreach (var dictionary in new[] { new MecariDictionary(),
+                MecariDictionary.Parse("𠮷野家\tよしのや\n葛\U000E0100\tくず") })
+            {
+                int exact = 0, missing = 0, extra = 0, boundary = 0, reading = 0;
+                foreach (var row in labels)
+                {
+                    var result = ScenarioRuby.Generate(row.text, analyzer, dictionary);
+                    var plain = ScenarioRuby.Format(row.text, result);
+                    foreach (var span in result.AsEnumerable().Reverse())
+                        plain = plain.Remove(span.end + result.Where(x => x.end <= span.start)
+                            .Sum(x => x.reading.Length + 2), span.reading.Length + 2);
+                    Assert.AreEqual(row.text, plain, row.id);
+                    var unmatched = result.ToList();
+                    foreach (var label in row.spans)
+                    {
+                        var match = unmatched.Find(x => x.start == label.start && x.end == label.end);
+                        if (match != null)
+                        {
+                            if (match.reading == label.reading) exact++;
+                            else reading++;
+                        }
+                        else
+                        {
+                            match = unmatched.Find(x => x.start < label.end && x.end > label.start);
+                            if (match == null) missing++;
+                            else boundary++;
+                        }
+                        if (match != null) unmatched.Remove(match);
+                    }
+                    extra += unmatched.Count;
+                }
+                TestContext.Out.WriteLine($"labels={labels.Length} exact={exact} missing={missing} extra={extra} boundary={boundary} reading={reading}");
+                Assert.AreEqual(labels.Sum(row => row.spans.Length), exact + missing + boundary + reading);
+                if (dictionary.ToTsv() != "") Assert.AreEqual(0, missing + extra + boundary + reading);
+            }
+
             var d = MecariDictionary.Parse("京都\tみやこ");
             var cases = new[] { "😀今日、本を読む", "<b>{playerName}</b>さん、東京都に着きました。",
                 "<color=\"a>b\">京都</color>", "<ruby=きょう>今日</ruby>は晴れ", "ｶﾞ㍿𠮷野家",
@@ -130,6 +205,8 @@ namespace UMecari.Tests
             foreach (string text in cases)
             {
                 var spans = ScenarioRuby.Generate(text, analyzer, d);
+                if (text.Contains("葛")) Assert.IsTrue(spans.Any(x => x.start == 2 && x.end == 5),
+                    "The Unicode variation selector belongs to its base kanji.");
                 var rendered = ScenarioRuby.Format(text, spans);
                 foreach (var span in spans) rendered = rendered.Replace("(" + span.reading + ")", "");
                 Assert.AreEqual(text, rendered);

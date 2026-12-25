@@ -110,7 +110,9 @@ namespace UMecari
                 {
                     int n = pair.Key.Length;
                     if (n <= best.End || n > stop - i || string.CompareOrdinal(text, i, pair.Key, 0, n) != 0) continue;
-                    if (wholeKanjiRun && ((i > 0 && IsHan(text[i - 1])) || (i + n < text.Length && IsHan(text[i + n])))) continue;
+                    if (wholeKanjiRun && (HanBefore(text, i) || RubyBuilder.IsAttached(text, i) ||
+                        RubyBuilder.IsAttached(text, i + n) ||
+                        (i + n < text.Length && RubyBuilder.IsKanji(char.ConvertToUtf32(text, i + n))))) continue;
                     best = pair.Value;
                 }
                 if (best.End == 0) { i++; continue; }
@@ -120,7 +122,17 @@ namespace UMecari
             return result;
         }
 
-        private static bool IsHan(char c) => (c >= '\u3400' && c <= '\u9fff') || char.IsSurrogate(c);
+        private static bool HanBefore(string text, int index)
+        {
+            while (index > 0)
+            {
+                index--;
+                if (index > 0 && char.IsSurrogatePair(text, index - 1)) index--;
+                if (!RubyBuilder.IsAttached(text, index))
+                    return RubyBuilder.IsKanji(char.ConvertToUtf32(text, index));
+            }
+            return false;
+        }
     }
 
     internal enum NativeOperation { Compact = 1, Pronunciation, Options, Markup, Foreign, Diagnostics, LtsvToMcorpus, LtsvToLtsv }
