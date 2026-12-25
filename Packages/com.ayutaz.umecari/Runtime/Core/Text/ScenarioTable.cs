@@ -79,7 +79,17 @@ namespace UMecari
             path = Path.GetFullPath(path);
             string marker = path + ".umecari-lock~";
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".partial";
-            var lease = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            FileStream lease;
+            try
+            {
+                lease = new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                // Windows can report access denied while a previous writer's marker
+                // is pending deletion. Never clean up a marker we did not acquire.
+                throw new IOException("Cannot create the output lock. Check other writers and directory permissions.", error);
+            }
             try
             {
                 using (lease)

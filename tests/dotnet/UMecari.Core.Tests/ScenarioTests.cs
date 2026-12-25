@@ -47,17 +47,31 @@ namespace UMecari.Tests
                 File.WriteAllBytes(path, new byte[] { 255 });
                 Assert.Throws<System.Text.DecoderFallbackException>(() => ScenarioTable.ReadUtf8(path));
 
-                File.Delete(path);
-                int winners = 0;
-                System.Threading.Tasks.Parallel.For(0, 32, i =>
+                Directory.CreateDirectory(marker);
+                try
                 {
-                    try { ScenarioTable.Save(path, $"row {i}"); }
-                    catch (IOException) { return; }
-                    System.Threading.Interlocked.Increment(ref winners);
-                });
-                Assert.AreEqual(1, winners);
-                StringAssert.StartsWith("row ", ScenarioTable.ReadUtf8(path));
-                Assert.IsFalse(File.Exists(marker));
+                    Assert.Catch<IOException>(() => ScenarioTable.Save(path, "blocked", true));
+                    Assert.IsTrue(Directory.Exists(marker));
+                    CollectionAssert.AreEqual(new byte[] { 255 }, File.ReadAllBytes(path));
+                }
+                finally { Directory.Delete(marker); }
+
+                for (int attempt = 0; attempt < 16; attempt++)
+                {
+                    File.Delete(path);
+                    int winners = 0;
+                    int winner = -1;
+                    System.Threading.Tasks.Parallel.For(0, 32, i =>
+                    {
+                        try { ScenarioTable.Save(path, $"row {i}"); }
+                        catch (IOException) { return; }
+                        System.Threading.Interlocked.Increment(ref winners);
+                        System.Threading.Interlocked.Exchange(ref winner, i);
+                    });
+                    Assert.AreEqual(1, winners);
+                    Assert.AreEqual($"row {winner}", ScenarioTable.ReadUtf8(path));
+                    Assert.IsFalse(File.Exists(marker));
+                }
             }
             finally { File.Delete(path); }
         }

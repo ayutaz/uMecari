@@ -18,6 +18,14 @@ The subsequent local sample archive `0.1.0-preview.3.local.9` (SHA-256 `ea231437
 
 The SDK-free Localization 1.5.8 fixture on Windows 6000.3.19f1 used a real Addressables build. Its headless Player passed nine display assertions including rapid switching, a regional fallback with fallback enabled, Smart String formatting, changed source, missing entry and a key above the safe integer range for JavaScript. The fixture uses authored readings. It also disabled and destroyed a label with a pending request. Translation write-back and visual quality remain outside this check.
 
+The same Android APK ran on two API 35 x86_64 Google APIs emulators with arm64 translation under WSL. The guest page sizes reported by getconf were 4096 and 16384. Both returned the expected Readings and PronsPitch results with correct token coordinates and accents. These tests used local model paths. The 16 KB guest showed a system process timeout dialog. The second intent initially went to the existing activity and needed a fresh launch. Count only the four completed inference reports. Stability, direct APK StreamingAssets and physical arm64 execution still need separate runs.
+
+The local.9 Windows authoring consumer exported 107 Japanese rows. A separate SDK-free Player displayed the first line. The authoring project passed 19 EditMode and 34 PlayMode tests. The standalone Localization fixture also compiled after removal of Localization.
+
+On Windows the separate local.9 .NET run failed `PreserveOutput` once during 32 concurrent saves. Creating the exclusive marker can fail with access denied while a previous marker is pending deletion. The lock acquisition now reports an IOException with the original cause and permission guidance. Cleanup starts only after successful acquisition. The regression checks a blocked marker and 16 rounds of 32 writers with one winner and matching bytes per round.
+
+With the fix, local.10 (SHA-256 `8aab2b7698014d22a8a4c8d367f3efd360077c2ecd5be61af2b08804c528748a`) passed archive inspection. Windows x64 and Ubuntu x86_64 under WSL each passed the missing-library case and 2,147 desktop tests with the respective extracted preview plugin. Both runs passed the release identity checks. Earlier Player results remain tied to their original archives.
+
 ## Distribution identity
 
 | Item | Identity |
