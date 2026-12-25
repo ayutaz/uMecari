@@ -55,11 +55,19 @@ namespace UMecari
                 }
                 Analyze(i, run.End);
             }
+            // The engine may return an IVS or a combining mark as a separate unannotated token.
+            // Keep the suffix with its original base, without changing native offsets or the reading.
+            foreach (var span in result)
+                while (RubyBuilder.IsAttached(text, span.end))
+                    span.end += char.IsSurrogatePair(text, span.end) ? 2 : 1;
             Validate(text, result);
             return result;
         }
 
-        private static IEnumerable<(int Start, int End)> PlainRuns(string text)
+        static bool IsKnownTag(string tag) => tag is "color" or "size" or "link" or "b" or "i" or "u" or
+            "s" or "nobr" or "ruby" or "r" or "rt" or "noparse" or "sprite" or "br" or "space";
+
+        internal static IEnumerable<(int Start, int End)> PlainRuns(string text)
         {
             int start = 0;
             var stack = new Stack<string>();
@@ -99,6 +107,13 @@ namespace UMecari
                     int a = j;
                     while (j < text.Length && (char.IsLetterOrDigit(text[j]) || text[j] == '-')) j++;
                     string tag = text.Substring(a, j - a).ToLowerInvariant();
+                    // A less-than comparison such as x<y is ordinary dialogue.
+                    if (!closing && j > a && (j == text.Length || char.IsWhiteSpace(text[j])) &&
+                        !IsKnownTag(tag) && text.IndexOf('>', j) < 0)
+                    {
+                        i++;
+                        continue;
+                    }
                     char quote = '\0';
                     for (; j < text.Length; j++)
                     {
@@ -115,7 +130,7 @@ namespace UMecari
                     }
                     else if (text[j - 1] != '/' && tag != "sprite" && tag != "br" && tag != "space")
                     {
-                        if (Array.IndexOf(new[] { "color", "size", "link", "b", "i", "u", "s", "nobr" }, tag) < 0 && !protect)
+                        if (!IsKnownTag(tag))
                             throw new FormatException($"Unknown tag at {i}.");
                         stack.Push(tag);
                         if (protect) protectedDepth++;
@@ -139,6 +154,7 @@ namespace UMecari
             foreach (var s in spans)
             {
                 if (s.start < last || s.end <= s.start || !map.TryToUtf8(s.start, out _) || !map.TryToUtf8(s.end, out _) ||
+                    RubyBuilder.IsAttached(text, s.start) || RubyBuilder.IsAttached(text, s.end) ||
                     !runs.Exists(r => r.Start <= s.start && s.end <= r.End))
                     throw new FormatException("Overlapping, protected or invalid ruby range.");
                 if (s.reading.Length != 0) _ = new MecariOverride(s.start, s.end, s.reading);
@@ -150,6 +166,7 @@ namespace UMecari
         public static string Format(string text, IReadOnlyList<ScenarioRuby> spans,
             RubyFormat format = RubyFormat.Parentheses, int completedGrade = 0)
         {
+            if (completedGrade < 0 || completedGrade > 6) throw new ArgumentOutOfRangeException(nameof(completedGrade));
             Validate(text, spans);
             var output = new StringBuilder();
             int at = 0;

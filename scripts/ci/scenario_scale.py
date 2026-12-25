@@ -136,6 +136,18 @@ public static class ScaleProbe
             await RunBatch();
             Check(ReferenceEquals(untouched,Get(rows[1],"proposal")));
             Check((string)Window.GetMethod("Display",Fields).Invoke(w,new[]{first})=="一(はじめ)、本(もと)");
+            // Change display settings without generating a new proposal.
+            object proposal = Get(first,"proposal");
+            string Display() => (string)Window.GetMethod("Display",Fields).Invoke(w,new[]{first});
+            Set(w,"grade",1);
+            Check(Display()=="一、本");
+            Set(review,"alwaysRuby","一 本");
+            Set(review,"neverRuby","本");
+            Check(Display()=="一(はじめ)、本");
+            Set(w,"grade",0);
+            Set(review,"alwaysRuby","");
+            Set(review,"neverRuby","");
+            Check(Display()=="一(はじめ)、本(もと)" && ReferenceEquals(proposal,Get(first,"proposal")));
             Set(first,"confirmed",true);
             Set(w,"source",Out("b.csv"));
             try { Window.GetMethod("Import",Fields).Invoke(w,null); throw new InvalidDataException(); }
@@ -165,6 +177,20 @@ public static class ScaleProbe
                 Set(dict,"book",Merge("東京\tとーきょー\t0"));
                 var selected=(MecariDictionary)dictType.GetMethod("SelectEntries",Fields).Invoke(dict,null);
                 Check(selected.Match("東京")[0].Accent==0);
+                MecariDictionary Entries() => (MecariDictionary)dictType.GetMethod("SelectEntries",Fields).Invoke(dict,null);
+                Undo.IncrementCurrentGroup();
+                Undo.RegisterCompleteObjectUndo(dict,"Add scoped pronunciation");
+                Set(dict,"book",Merge("一\tはじめ\t\n京都\tきょーと\t0"));
+                var tsv=Entries().ToTsv();
+                Check(MecariDictionary.Parse(tsv).Match("一")[0].Accent==null &&
+                    Entries().Match("東京都",wholeKanjiRun:true).Count==0 &&
+                    Entries().Match("😀京都",wholeKanjiRun:true)[0].Accent==0);
+                Undo.FlushUndoRecordObjects();
+                Undo.PerformUndo();
+                Check(Entries().Match("一").Count==0 && Entries().Match("東京")[0].Accent==0);
+                Undo.PerformRedo();
+                Check(Entries().ToTsv()==tsv);
+                Undo.ClearUndo(dict);
                 try { Merge("東京\tとーきょー\t5"); throw new InvalidDataException("Accent range"); }
                 catch (TargetInvocationException ex) when (ex.InnerException is FormatException) {}
             }

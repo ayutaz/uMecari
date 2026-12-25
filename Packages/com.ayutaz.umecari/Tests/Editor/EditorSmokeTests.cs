@@ -67,6 +67,17 @@ namespace UMecari.Tests.Editor
                 Import("005,ja,一\n007,ja,東京\n004,ja,一");
                 Assert.AreEqual("いち", Reading(Row(0)));
                 Assert.AreEqual("はじめ", Reading(Row(2)));
+                // Invalid replacements must not change the current review.
+                var snapshot = EditorJsonUtility.ToJson(w);
+                var import = typeof(UMecari.Editor.ScenarioWindow).GetMethod("Import",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                foreach (var invalid in new[] { "id,locale,text,\n004,ja,一,x", "id,locale,text\n004,ja,一\n004,ja,二" })
+                {
+                    System.IO.File.WriteAllText(path, invalid);
+                    var failure = Assert.Throws<TargetInvocationException>(() => import.Invoke(w, null));
+                    Assert.IsInstanceOf<System.FormatException>(failure.InnerException);
+                    Assert.AreEqual(snapshot, EditorJsonUtility.ToJson(w));
+                }
                 Import("004,ja,唯一\n005,ja,一");
                 Assert.IsNotEmpty(Row(0).FindPropertyRelative("warning").stringValue);
                 Assert.AreEqual(0, Row(0).FindPropertyRelative("ruby").arraySize);
@@ -227,7 +238,14 @@ namespace UMecari.Tests.Editor
                 Assert.AreEqual(empty("大阪"), city("大阪"));
                 Assert.AreNotEqual(empty("京都"), city("京都"));
                 Assert.AreNotEqual(city("京都"), updated("京都"));
-                Assert.AreNotEqual(city("東京都"), empty("東京都"));
+                Assert.AreEqual(empty("<ruby=京都>東京</ruby>"), city("<ruby=京都>東京</ruby>"));
+                Assert.AreEqual(empty("{京都}"), city("{京都}"));
+                Assert.AreNotEqual(empty("😀京都"), city("😀京都"));
+                Assert.AreEqual(city("東京都"), empty("東京都"));
+                var serialized = new SerializedObject(w);
+                serialized.FindProperty("review.wholeKanjiRun").boolValue = false;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                Assert.AreNotEqual(Version("京都\tきょうと")("東京都"), Version("")("東京都"));
             }
             finally { UnityEngine.Object.DestroyImmediate(w); }
         }

@@ -52,6 +52,7 @@ namespace UMecari
 
         public static string Write(IEnumerable<string[]> rows, char delimiter = ',', bool spreadsheet = false)
         {
+            if (delimiter != ',' && delimiter != '\t') throw new ArgumentOutOfRangeException(nameof(delimiter));
             var output = new StringBuilder();
             foreach (var row in rows)
             {

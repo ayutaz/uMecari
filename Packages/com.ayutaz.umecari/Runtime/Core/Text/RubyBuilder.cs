@@ -290,7 +290,17 @@ namespace UMecari
             (cp >= 0x31F0 && cp <= 0x31FF) ||  // katakana phonetic extensions
             (cp >= 0xFF66 && cp <= 0xFF9F);    // half-width katakana
 
-        static bool IsKanji(int cp) =>
+        // UTF-16 scalar boundaries alone still allow a suffix to be separated from its base.
+        internal static bool IsAttached(string text, int index)
+        {
+            if (index <= 0 || index >= text.Length) return false;
+            if (text[index] == '\uFF9E' || text[index] == '\uFF9F') return true;
+            var category = CharUnicodeInfo.GetUnicodeCategory(text, index);
+            return category == UnicodeCategory.NonSpacingMark || category == UnicodeCategory.SpacingCombiningMark ||
+                category == UnicodeCategory.EnclosingMark;
+        }
+
+        internal static bool IsKanji(int cp) =>
             (cp >= 0x4E00 && cp <= 0x9FFF) ||   // CJK unified ideographs
             (cp >= 0x3400 && cp <= 0x4DBF) ||   // extension A
             (cp >= 0xF900 && cp <= 0xFAFF) ||   // compatibility ideographs

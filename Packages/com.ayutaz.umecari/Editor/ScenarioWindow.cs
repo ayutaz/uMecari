@@ -103,6 +103,7 @@ namespace UMecari.Editor
                         if (saved.history == null || saved.dictionary == null ||
                             saved.lines.Any(x => !keys.Add((x.id, x.locale))))
                             throw new FormatException("校正履歴または ID に問題があります。");
+                        MecariDictionary.Parse(saved.dictionary);
                         foreach (var x in saved.lines.Concat(saved.history))
                         {
                             if (x == null || string.IsNullOrWhiteSpace(x.id) || string.IsNullOrWhiteSpace(x.locale) ||
@@ -237,11 +238,15 @@ namespace UMecari.Editor
                 }
                 if (GUILayout.Button("辞書へ", GUILayout.Width(68)))
                 {
-                    int count = review.lines.Count(x => x.text.Contains(word));
-                    if (EditorUtility.DisplayDialog("辞書に追加", $"{word} → {s.reading}   表記を含む台詞 {count}件", "追加", "戻る"))
+                    var current = RowVersion(MecariDictionary.Parse(review.dictionary));
+                    var d = MecariDictionary.Parse(review.dictionary);
+                    d.Add(word, s.reading);
+                    var changed = RowVersion(d);
+                    var affected = review.lines.Where(x => current(x.text) != changed(x.text)).ToList();
+                    string examples = string.Join("\n", affected.Take(5).Select(x => $"{x.id}  {x.text}"));
+                    if (EditorUtility.DisplayDialog("辞書に追加",
+                        $"{word} → {s.reading}\n再生成対象 {affected.Count} 件（手修正は保持）\n{examples}", "追加", "戻る"))
                     {
-                        var d = MecariDictionary.Parse(review.dictionary);
-                        d.Add(word, s.reading);
                         Undo.RecordObject(this, "Add dictionary entry");
                         review.dictionary = d.ToTsv();
                     }
@@ -329,7 +334,7 @@ namespace UMecari.Editor
         List<string[]> Read(out int id, out int locale, out int text)
         {
             var rows = ScenarioTable.Parse(ScenarioTable.ReadUtf8(source), Separator);
-            if (rows.Count == 0 || rows[0].Distinct().Count() != rows[0].Length) throw new FormatException("ヘッダーが空または重複しています。");
+            if (rows.Count == 0 || rows[0].Any(string.IsNullOrWhiteSpace) || rows[0].Distinct().Count() != rows[0].Length) throw new FormatException("ヘッダーが空または重複しています。");
             id = Array.IndexOf(rows[0], idColumn);
             locale = Array.IndexOf(rows[0], localeColumn);
             text = Array.IndexOf(rows[0], textColumn);
@@ -438,22 +443,37 @@ namespace UMecari.Editor
         static bool BrailleCurrent(Line line, string version) =>
             !string.IsNullOrEmpty(line.braille) && line.brailleVersion == version && line.brailleProof == Proof(line);
 
-        // A literal surface absent from the complete source cannot match any unprotected subrange.
-        // Include superseded and protected matches conservatively, so a new longer key invalidates the row.
+        // Use exactly the same protected runs and match priority as Generate. Changing a
+        // shorter, shadowed entry must not invalidate a row until the winning entry changes.
         Func<string, string> RowVersion(MecariDictionary dictionary)
         {
-            string basis = "ruby-3\n" + MecariModelCatalog.Get(MecariModel.Readings).Sha256 + "\n" + boundary;
-            var entries = ScenarioTable.Parse(dictionary.ToTsv(), '\t').Where(f => f.Length == 3).ToList();
+            bool whole = boundary;
+            string basis = "ruby-4\n" + MecariModelCatalog.Get(MecariModel.Readings).Sha256 + "\n" + whole;
+            string empty = Hash(basis);
+            if (dictionary.ToTsv().Length == 0) return _ => empty;
             return text =>
             {
                 var key = new StringBuilder(basis);
-                foreach (var f in entries)
-                    if (text.Contains(f[0])) key.Append('\n').Append(string.Join("\t", f));
-                return Hash(key.ToString());
+                try
+                {
+                    foreach (var run in ScenarioRuby.PlainRuns(text))
+                    {
+                        var slice = text.Substring(run.Start, run.End - run.Start);
+                        foreach (var hit in dictionary.Match(slice, wholeKanjiRun: whole))
+                            key.Append(FormattableString.Invariant(
+                                $"\n{run.Start + hit.Start}:{run.Start + hit.End}:{hit.Reading}"));
+                    }
+                }
+                catch (FormatException)
+                {
+                    // Generate will report the malformed markup on just this row.
+                    return Hash(basis + "\ninvalid");
+                }
+                return key.Length == basis.Length ? empty : Hash(key.ToString());
             };
         }
 
-        string Version() => Hash("ruby-3\n" + MecariModelCatalog.Get(MecariModel.Readings).Sha256 +
+        string Version() => Hash("ruby-4\n" + MecariModelCatalog.Get(MecariModel.Readings).Sha256 +
             "\n" + boundary + "\n" + review.dictionary);
 
         async void Generate(bool preview)
