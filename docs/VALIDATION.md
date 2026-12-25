@@ -2,6 +2,30 @@
 
 No stable release has passed acceptance. The published baseline is [v0.1.0-preview.2](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2). The source checkout began at `a737ce8c153b8d654b28995fec5f4f2fb2543429`. The working changes are unreleased. The Windows test host ran Windows 11 build 22631 on an AMD Ryzen 9 5900X with Unity 6000.3.19f1. Only the tests described below ran in this pass.
 
+## Additional Player probes
+
+[Reproduction commands](PLAYER_PROBES.md) distinguish the preview libraries from development-only ABI 1.9. The following smoke results used the local test archive `0.1.0-preview.3.local.8` (SHA-256 `1e2fed2a848f038038956e0229b8870d7c422e93e586986fec07ed528f7c383e`) with preview plugins and models-20261212. This archive is unpublished.
+
+| Environment | Observation |
+|---|---|
+| Unity 6000.3.19f1 Linux x86_64, Windows cross-build, Ubuntu WSL | Mono and IL2CPP each passed five model smoke reports, including Tenji reading. No Linux Editor run. |
+| Unity 6000.3.19f1 WebGL em3 and 6000.5.11f1 em4 | Each Player DAG selected only its expected archive. Headless Chrome and Edge passed the first load and reload for both builds. The 6000.3 Edge and 6000.5 Chrome probes also detected HTTP 404 and an HTML model response and recovered on reload. These checks used PronsPitch on loopback. |
+| Unity 6000.3.19f1 Android arm64 IL2CPP | APK minSdk 25, targetSdk 36. All seven shared libraries had minimum LOAD alignment 16384. The APK passed zipalign at 16 KB. Plugin and two model payloads matched the input files. The checker rejected a missing plugin and a mismatched model inventory. |
+
+The separate Linux x86_64 development library from e7354d1 passed Unity 6000.3.19f1 Mono and IL2CPP under WSL. Each backend ran both model-free conversions offline in a separate process, then Japanese text to spaced kana and braille with and without the aligner, five analysis models, dictionary, batch, cancellation and LTSV. The reviewed [development head](https://github.com/ayutaz/pymecari/commit/129ff52a7d936fe01c581be67c0d64988356c986) had the same header digest and 37 declarations. Its build script changed. The tested candidate remains e7354d1.
+
+The subsequent local sample archive `0.1.0-preview.3.local.9` (SHA-256 `ea23143792ebcc0042909a02c9d6b0e19caf1f16222e8ec5bed20c5218affcea`) passed package inspection. All eight plugin files exposed the 12 baseline Mecari names. Static inspection found macOS x86_64 and arm64 slices and separate iOS device and simulator archives. Apple execution and physical mobile validation remain outstanding.
+
+The SDK-free Localization 1.5.8 fixture on Windows 6000.3.19f1 used a real Addressables build. Its headless Player passed nine display assertions including rapid switching, a regional fallback with fallback enabled, Smart String formatting, changed source, missing entry and a key above the safe integer range for JavaScript. The fixture uses authored readings. It also disabled and destroyed a label with a pending request. Translation write-back and visual quality remain outside this check.
+
+The same Android APK ran on two API 35 x86_64 Google APIs emulators with arm64 translation under WSL. The guest page sizes reported by getconf were 4096 and 16384. Both returned the expected Readings and PronsPitch results with correct token coordinates and accents. These tests used local model paths. The 16 KB guest showed a system process timeout dialog. The second intent initially went to the existing activity and needed a fresh launch. Count only the four completed inference reports. Stability, direct APK StreamingAssets and physical arm64 execution still need separate runs.
+
+The local.9 Windows authoring consumer exported 107 Japanese rows. A separate SDK-free Player displayed the first line. The authoring project passed 19 EditMode and 34 PlayMode tests. The standalone Localization fixture also compiled after removal of Localization.
+
+On Windows the separate local.9 .NET run failed `PreserveOutput` once during 32 concurrent saves. Creating the exclusive marker can fail with access denied while a previous marker is pending deletion. The lock acquisition now reports an IOException with the original cause and permission guidance. Cleanup starts only after successful acquisition. The regression checks a blocked marker and 16 rounds of 32 writers with one winner and matching bytes per round.
+
+With the fix, local.10 (SHA-256 `8aab2b7698014d22a8a4c8d367f3efd360077c2ecd5be61af2b08804c528748a`) passed archive inspection. Windows x64 and Ubuntu x86_64 under WSL each passed the missing-library case and 2,147 desktop tests with the respective extracted preview plugin. Both runs passed the release identity checks. Earlier Player results remain tied to their original archives.
+
 ## Distribution identity
 
 | Item | Identity |

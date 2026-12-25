@@ -486,8 +486,10 @@ def check_asmdefs(pkg: Path, repo: Path | None, rep: Report) -> int:
                 target = ref
             elif ref in EXTERNAL_ASSEMBLIES:
                 continue
-            elif (name == "UMecari.Samples.Localization.Editor" and editor_only(d)
-                  and ref in ("Unity.Localization", "Unity.Localization.Editor")
+            elif (((name == "UMecari.Samples.Localization.Editor" and editor_only(d)
+                    and ref in ("Unity.Localization", "Unity.Localization.Editor"))
+                   or (name == "UMecari.Samples.Localization" and not d.get("includePlatforms")
+                       and ref in ("Unity.Localization", "Unity.ResourceManager")))
                   and d.get("defineConstraints") == ["UMECARI_LOCALIZATION"]
                   and d.get("versionDefines") == [{"name": "com.unity.localization",
                        "expression": "[1.5.8,2.0.0)", "define": "UMECARI_LOCALIZATION"}]):
@@ -941,6 +943,16 @@ def self_test(repo: Path, pkg_rel: str) -> int:
     @case("asmdef", "unguarded Localization reference")
     def _(r, p):
         _edit(p / "Runtime/UMecari.Runtime.asmdef", '"UMecari.Core"', '"UMecari.Core", "Unity.Localization"')
+
+    @case("asmdef", "unguarded Localization sample")
+    def _(r, p):
+        _edit(p / "Samples~/Localization/Runtime/UMecari.Samples.Localization.asmdef",
+              '"defineConstraints": ["UMECARI_LOCALIZATION"]', '"defineConstraints": []')
+
+    @case("asmdef", "Localization editor API in a player")
+    def _(r, p):
+        _edit(p / "Samples~/Localization/Runtime/UMecari.Samples.Localization.asmdef",
+              '"Unity.ResourceManager"', '"Unity.Localization.Editor"')
 
     @case("asmdef", "player assembly references Editor-only assembly")
     def _(r, p):

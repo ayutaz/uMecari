@@ -1,0 +1,12 @@
+{
+    "name": "UMecari.Samples.Localization",
+    "references": ["Unity.Localization", "Unity.ResourceManager"],
+    "defineConstraints": ["UMECARI_LOCALIZATION"],
+    "versionDefines": [
+        {
+            "name": "com.unity.localization",
+            "expression": "[1.5.8,2.0.0)",
+            "define": "UMECARI_LOCALIZATION"
+        }
+    ]
+}

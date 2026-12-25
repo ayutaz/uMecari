@@ -34,7 +34,7 @@
   "samples": [
     {
       "displayName": "Japanese Localization Export",
-      "description": "Optional read-only Scenario CSV export. Requires com.unity.localization 1.5.8.",
+      "description": "Read-only Scenario CSV export and a locale-aware display example. Requires com.unity.localization 1.5.8.",
       "path": "Samples~/Localization"
     },
     {
