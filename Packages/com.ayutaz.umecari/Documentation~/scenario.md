@@ -1,5 +1,7 @@
 # Authoring a dialogue file
 
+The [Localization sample](../Samples~/Localization/README.md) can display Parentheses JSON Lines by collection GUID and entry ID. Use the same collection and import the UTF-8 file as a TextAsset. Its Runtime folder can be copied separately to a project with Localization 1.5.8. It checks the resolved locale and original text before applying a reading.
+
 This guide applies to the development checkout. The published 0.1.0-preview.2 package lacks the new windows. Use an isolated Unity 6 authoring project with the matching plugins. Keep the original data, review JSON and export in separate locations.
 
 1. Import **Scenario Authoring** in Package Manager. In **Tools > uMecari > Model Manager**, download Readings and select **Verify SHA256**. Switch to offline mode to require cached assets.
