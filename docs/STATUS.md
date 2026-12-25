@@ -1,9 +1,11 @@
 # Verification status
 
+**2026-12-25** · [Windows Editor and Player checks, native comparisons and remaining release gates](VALIDATION.md). The tables below retain the original run dates.
+
 What has been run, where, and with which native library. The README shows only the summary; this page
 keeps the evidence.
 
-- **Last updated:** 2026-12-16 · **native pin:** pymecari `b481dc9` (which pins google/mecari `8c688b8`; see
+- **Previous snapshot:** 2026-12-16 · **native pin:** pymecari `b481dc9` (which pins google/mecari `8c688b8`; see
   `native/upstream/PYMECARI`). The C ABI header is unchanged from the previous pin `09bec65`.
 - **Legend:** ✅ Verified · 🚧 In progress · ❌ Not supported · ⏳ Planned
 - **Where:** "local" = the maintainer's machine, macOS 26.2 (Apple M4 Max). "GHA" = GitHub Actions on
@@ -24,22 +26,22 @@ Contents: [Summary](#summary) · [Native library](#native-library) · [Correctne
 | macOS x86_64 / universal | ✅ local, GHA (`b481dc9`) | ✅ golden (`b481dc9`: 4 × 391 locally, x86_64 under Rosetta; 391/391 in GHA) | 🚧 | ✅ 6000.0.87f1, 6000.3.19f1, 6000.5.11f1 universal player, x86_64 under Rosetta (`b481dc9`) | ✅ 6000.3.19f1, 6000.5.11f1 universal player, x86_64 under Rosetta (`b481dc9`) |
 | Linux aarch64 | ✅ GHA (`b481dc9`); local Docker (`e574794`) | ✅ smoke + golden 391/391 (GHA, `b481dc9`); CLI comparison (local, `e574794`) | ⏳ | ⏳ | ⏳ |
 | Linux x86_64 | ✅ GHA (`b481dc9`) | ✅ smoke + golden 391/391, .NET tests, CLI comparison 411/411 (GHA, `b481dc9`) | 🚧 | ✅ 6000.3.19f1 player (built on macOS) run on `ubuntu-24.04` under `xvfb-run` (GHA, `b481dc9`) | ✅ 6000.3.19f1 player (built on macOS) run on `ubuntu-24.04` under `xvfb-run` (GHA, `b481dc9`) |
-| Windows x64 | ✅ GHA (`b481dc9`, clang-cl) | ✅ smoke + golden 391/391 (GHA, `b481dc9`; was 354/359 on `09bec65`, evaluation-order bug, fixed — see [History](#history)) | 🚧 | ✅ 6000.3.19f1 player (built on macOS) run on `windows-2022` (GHA, `b481dc9`) | 🚧 not built (needs a Windows host) |
+| Windows x64 | ✅ GHA (`b481dc9`, clang-cl) | ✅ smoke + golden 391/391 (GHA, `b481dc9`; was 354/359 on `09bec65`, evaluation-order bug, fixed — see [History](#history)) | ✅ 6000.3.19f1, local tarball and Git consumers | ✅ 6000.3.19f1 hosted and local | ✅ 6000.3.19f1 local Win64 development demo, preview DLL |
 | Windows arm64 | ✅ GHA (`b481dc9`, opt-in) | ✅ smoke + golden 359/359 (GHA, `b481dc9`, corpus of 359 at that commit) | ⏳ | ⏳ | ⏳ |
 | Android arm64-v8a | ✅ GHA (`b481dc9`, static ELF / 16 KB checks); local (earlier pins) | ✅ emulator (earlier pins); IL2CPP player on the emulator (`b481dc9`) | – | 🚧 | ✅ emulator (API 36, 4 KB pages; `b481dc9`) |
 | iOS (static library) | ✅ GHA (`b481dc9`); local (earlier pins) | ✅ Simulator (GHA `b481dc9`; local earlier pins) | – | – | ✅ Simulator (iOS 26.0; `b481dc9`) |
 | WebGL (static wasm archive) | ✅ local (emsdk 3.1.38) and GHA (3.1.38 + 4.0.19) on `b481dc9` | ✅ node (smoke on `b481dc9`; 16/16 comparison on `09bec65`); ✅ headless Chrome 159 (macOS, `b481dc9`) | – | – | ✅ 6000.0.87f1, 6000.3.19f1 (em3) and 6000.5.11f1 (em4) in headless Chrome / Chromium (`b481dc9`); 🚧 other browsers, devices |
 
 IL2CPP outside WebGL is verified in the macOS standalone players (6000.3.19f1, 6000.5.11f1) and the two mobile
-runs (iOS Simulator, Android emulator). On Linux and Windows only the native library was run (Python ctypes smoke
+runs (iOS Simulator, Android emulator). In the December 16 snapshot the Linux and Windows checks covered native libraries (Python ctypes smoke
 and golden check; .NET tests and the CLI comparison on Linux x86_64) and the Unity 6000.3.19f1 players below: Windows
 x64 Mono, Linux x86_64 Mono and Linux x86_64 IL2CPP, built on macOS and run headless on GitHub-hosted runners
-([run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768), [PLAYER_CHECKS.md](PLAYER_CHECKS.md#last-result)). The Unity Editor itself has not run on Windows or Linux.
+([run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768), [PLAYER_CHECKS.md](PLAYER_CHECKS.md#last-result)). The December 25 local Windows results are listed [separately](VALIDATION.md). Linux Editor remains open.
 
 Per-OS build notes: [BUILDING.md](BUILDING.md). Android / iOS: [MOBILE.md](MOBILE.md). WebGL: [WEBGL.md](WEBGL.md).
 Plan: [ROADMAP.md](ROADMAP.md).
 
-<!-- TODO(verify): Windows IL2CPP player; Unity Editors on Linux / Windows; Linux aarch64, Windows arm64, Intel Mac. -->
+<!-- TODO(verify): Unity Editor on Linux; Linux aarch64, Windows arm64, Intel Mac. -->
 <!-- TODO(verify): WebGL in other browsers / on devices, WebGL model download, Unity 6000.4 and 6000.6+; iOS / Android physical-device runs (including a 16 KB-page Android device). -->
 
 ## Native library
@@ -275,8 +277,7 @@ See [CI_SETUP.md](CI_SETUP.md).
 
 - Mobile players and devices on Unity 6000.0.x (only the Editor, the macOS Mono player and the WebGL player were
   run there); mobile players on 6000.5.
-- Standalone IL2CPP on Windows (cannot be built on macOS; the Linux IL2CPP player ran, see above).
-- Any Windows or Linux Unity Editor (the Windows x64 Mono and Linux x86_64 Mono / IL2CPP players ran on
+- Windows Editors outside 6000.3.19f1, Linux Unity Editor (the Windows x64 Mono and Linux x86_64 Mono / IL2CPP players ran on
   GitHub-hosted runners; Linux aarch64 / Windows arm64 players did not).
 - Physical iOS / Android devices; 16 KB-page Android devices.
 - WebGL in browsers other than headless Chrome / Chromium and on real devices; model download on WebGL.

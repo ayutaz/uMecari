@@ -10,6 +10,13 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 ## [Unreleased]
 
+- Accept one explicit LTSV sentence for mcorpus or LTSV output on experimental dynamic ABI 1.9. Earlier libraries reject this operation.
+
+- Add Scenario authoring, strict CSV and TSV, separate review files, grade filtering and a standalone dialogue sample. Add optional Localization export and dynamic readings.
+- Add experimental desktop bindings for native batch, markup, alignment, foreign conversion and Japanese braille. The shipping native pin remains unchanged. The preview plugins cannot run the extended calls.
+- Gate NUnit assemblies on Test Framework presence. Allow callers to opt into full cache hashing with `AlwaysVerify`.
+- Verify release archives, fixed Git trees, native revisions, result identities and optional expected UPM digest.
+
 ## [0.1.0-preview.2] - 2026-12-16
 
 ### Added

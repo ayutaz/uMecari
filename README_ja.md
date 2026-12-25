@@ -16,6 +16,15 @@
 > [!NOTE]
 > プレビュー版（[`0.1.0-preview.2`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2)）です。API は今後変わることがあります。
 
+## 最初の台詞を試す
+
+1. Unity の Package Manager で `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2` を追加します。
+2. **Tools > uMecari > Model Manager** で Readings を Download し、Verify SHA256 を実行します。取得後は Offline mode を選べます。
+3. **Tools > uMecari > Analyzer** で Readings を選び、「今日、本を読む」を解析します。実行時は非同期メソッドで `using var a = await MecariAnalyzer.CreateAsync(MecariModel.Readings);` としてから `var line = await a.AnalyzeAsync("今日、本を読む");` を呼びます。複数行では解析器を再利用してください。
+
+**開発版限定**　[台詞制作の手順](docs/SCENARIO_ja.md)では CSV から「今日(きょう)、本(ほん)を読(よ)む」を作り、推論を含まない別のゲームで表示します。公開プレビューには Scenario と点字変換は含まれません。
+[環境別の確認状況](docs/VALIDATION.md)と[任意の音声連携](Packages/com.ayutaz.umecari/Samples~/uPiperIntegration/README.md)も参照してください。
+
 ## 特徴
 
 - **公式の Mecari C++ 本体をそのまま実行**します。推論処理は作り直していません。
@@ -122,12 +131,12 @@ var phonemes = UMecari.Phonemes.MecariPhonemizer.ToPhonemes(r);
 | プラットフォーム | バックエンド | 状況 |
 |---|---|---|
 | macOS（arm64 / x86_64） | Mono / IL2CPP | ✅ Mono（6000.0 / 6000.3 / 6000.5）、IL2CPP（6000.3 / 6000.5） |
-| Windows x64 | Mono | ✅ Mono プレイヤー（6000.3、GitHub のランナーで実行）。IL2CPP は 🚧 |
+| Windows x64 | Mono / IL2CPP | ✅ Windows 上で実行（6000.3.19f1、公開 DLL の実モデル試験） |
 | Linux x86_64 | Mono / IL2CPP | ✅ Mono / IL2CPP プレイヤー（6000.3、GitHub のランナーで実行） |
 | iOS（arm64） | IL2CPP | ✅ シミュレーター（実機は 🚧） |
 | Android（arm64-v8a） | IL2CPP | ✅ エミュレーター（実機・16 KB ページは 🚧） |
 | WebGL | IL2CPP | ✅ headless Chrome / Chromium（6000.0 / 6000.3 / 6000.5。ほかのブラウザーは 🚧。アーカイブは `0.1.0-preview.2` からパッケージに同梱） |
-| エディタ | Mono | ✅ macOS（6000.0.87f1 / 6000.3.19f1 / 6000.5.11f1） |
+| エディタ | Mono | ✅ macOS（6000.0.87f1 / 6000.3.19f1 / 6000.5.11f1）、Windows x64（6000.3.19f1） |
 
 ✅ 確認済み ・ 🚧 作業中 ・ ❌ 非対応 ・ ⏳ 予定
 

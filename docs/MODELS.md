@@ -432,3 +432,7 @@ catch (MecariDownloadException ex) when (ex.HttpStatusCode == 404)
 - **iOS** `Documents` is backed up to iCloud by default; see §2.
 - **One release per build.** The SHA256 values are compiled in. A new upstream release needs a new
   uMecari version, or a custom `MecariModelSpec` supplied through `specResolver`.
+
+## Experimental raw models
+
+The release catalog still resolves models-20261212. `MecariOptionalModels` explicitly resolves individual models-20261223 assets and the separate Google Tenji models-20261222 whitespace file into release-specific directories. `EnsureAsync` verifies the full file even on a stamp hit. Use `PathFor` to inspect and `Delete` for a specific cached file after disposing users. See [tests and scope](VALIDATION.md).

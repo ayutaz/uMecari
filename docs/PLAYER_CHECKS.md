@@ -30,8 +30,7 @@ both Linux players crashed with SIGSEGV in `PlayerMain` right after loading the 
 comparison bug in the workflow). The workflow now runs Linux players under `xvfb-run` and hashes files
 via stdin; with that change all three passed.
 
-Not covered: Windows IL2CPP (needs a Windows host to build), players from Unity versions other than
-6000.3.19f1, Linux arm64, and the Unity Editor itself on Windows / Linux.
+This hosted run excluded Windows IL2CPP and both desktop Editors. [Local checks](VALIDATION.md) subsequently covered Windows Editor, Mono and IL2CPP on 6000.3.19f1. Linux Editor and Linux arm64 Player remain unverified.
 
 ## What runs where
 

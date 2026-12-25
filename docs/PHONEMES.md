@@ -252,3 +252,7 @@ does (false when no model info is given).
 - No breath groups; pause lengths (`sil-s/m/l`) are not distinguished.
 - `MecariAnalysisResult.AccentPhrases` and `MecariPronPart.Moras` are not used by this module (it re-derives
   them from the prons exactly like pymecari).
+
+## Optional voice adapter
+
+See [uPiper Integration](../Packages/com.ayutaz.umecari/Samples~/uPiperIntegration/README.md). The development adapter checks A1/A2/A3 against the input and against expanded IDs separately. Voice inference and listening tests remain pending.

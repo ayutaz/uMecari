@@ -48,7 +48,7 @@ contains proposals 1 and 5–10, plus a fix found on pymecari's side that matter
   ([run 49530652185](https://github.com/ayutaz/uMecari/actions/runs/49530652185), commit `ff728ea`), and windows-arm64
   (opt-in) 359/359 on the 359-sentence corpus of that time, including -5度 / 03-1234-5678 / offset_change-014/015
   ([run 49529555942](https://github.com/ayutaz/uMecari/actions/runs/49529555942), commit `6502d36`, same pin).
-  Unity Editor / players on Windows have not been run.
+  Windows x64 Editor and Player checks were subsequently run with the preview DLL. See [validation](../VALIDATION.md).
   <!-- TODO(verify): Unity Editor / player on Windows with the b481dc9 DLL. -->
 
 Done with the pin bump (uMecari commits `6502d36`, `895b1a2`, `ff728ea`): the staged Android patch was removed,
@@ -67,3 +67,7 @@ plan then (kept for the record; see the tables above for the current status):
 | Prebuilt binaries with SHA256 | Planned for pymecari v0.1.0 `release.yml` (release needs the maintainers' approval). Official Android / iOS / WebGL targets: out of scope for now. |
 | `pymecari_native_version` | Accepted (`build_native.py`: `_version.py`, then setuptools_scm, then `git describe`). Landed in `b481dc9`. |
 | Phonemes items (unknown accent, mixed phrases, ヵ ゕ ヷ ヸ ヹ ヺ, marks of phoneme-less moras) | Accepted, with regression tests. Landed in `b481dc9`. |
+
+## Native extension integration
+
+Before pinning the development ABI, verify a single-thread WebAssembly build with both Emscripten versions, static iOS exports, the resolved Tenji patch and ICU lifetime. A portable no-threads build remains desirable. Verify `あ漢字` rejects a partial conversion. `supported_prefix_bytes` describes the first match in observed kana operation output. A whole-input coverage indicator would simplify validation. No upstream changes submitted.

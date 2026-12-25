@@ -44,6 +44,9 @@ float[] audio2 = await generator.GenerateAudioWithProsodyAsync(
 `DotNetG2PPhonemizer`, and it creates that phonemizer itself. To get prosody with Mecari, call
 `PhonemeEncoder` and `InferenceAudioGenerator` directly as above.
 
+The development template exposes `await adapter.GenerateAsync(text, encoder, generator, cancellationToken)`.
+Supply the initialized encoder and generator for the same voice. The helper checks phoneme and expanded ID lengths separately. Display the source before requesting speech and discard stale audio after a text change. Synthesis with a licensed voice is still unverified.
+
 ## Output format
 
 The adapter mirrors uPiper's `DotNetG2PPhonemizer` so that `PhonemeEncoder` handles it unchanged:

@@ -46,7 +46,7 @@ re-implement inference. (An earlier uMecari-only proof of concept was replaced b
 | Item | Status |
 |---|---|
 | `UMecari.Core` (no Unity dependency, C# 9, `#nullable enable`), compiled by `tests/dotnet` | ✅ |
-| P/Invoke layer (`NativeMethods`, `MecariEngineSafeHandle`, `NativeBackend`), ABI check, actionable load errors | ✅ .NET 8, Unity Mono; IL2CPP in macOS players, the iOS Simulator and the Android emulator (Windows / Linux IL2CPP not run) |
+| P/Invoke layer (`NativeMethods`, `MecariEngineSafeHandle`, `NativeBackend`), ABI check, actionable load errors | ✅ .NET 8, Unity Mono; IL2CPP in macOS players, the iOS Simulator and the Android emulator (Windows and Linux IL2CPP player checks recorded in STATUS) |
 | IL2CPP-safe JSON reader + ABI v1 parser, accent phrase builder | ✅ against the golden data |
 | UTF-8 ↔ UTF-16 offsets (`Utf8Offsets`), `MecariKana` | ✅ .NET tests |
 | `MecariAnalyzer` (sync, async, batch with bounded concurrency), `MecariRuntime` | ✅ .NET tests with the real library |
@@ -85,7 +85,7 @@ Details: [MODELS.md](MODELS.md).
 | `native-build.yml`: macOS arm64 / x86_64 / universal, Linux x86_64 / aarch64 (manylinux_2_28), Windows x64 (clang-cl), Windows arm64 (opt-in) | ✅ every label: 12 exports, dependency check, real-model smoke, golden check |
 | Windows reading bug of the previous pin (clang-cl evaluation order) | ✅ fixed in pymecari `b481dc9` ([BUILDING.md § 3.2](BUILDING.md#32-windows)) |
 | macOS standalone player, Mono | ✅ 6000.0.87f1, 6000.3.19f1 and 6000.5.11f1, arm64 and x86_64 (Rosetta) |
-| Windows / Linux Editors and players | ✅ players: 6000.3.19f1 Windows x64 Mono, Linux x86_64 Mono / IL2CPP, built on macOS, run on GitHub-hosted runners (`player-run.yml`); 🚧 Editors not run <!-- TODO(verify): Windows / Linux Editor --> |
+| Windows / Linux Editors and players | ✅ players: 6000.3.19f1 Windows x64 Mono, Linux x86_64 Mono / IL2CPP, built on macOS, run on GitHub-hosted runners (`player-run.yml`); Windows x64 Editor 6000.3.19f1 verified locally, Linux Editor pending |
 | Mono player builds + headless Linux player (`unity-build.yml`) | 🚧 not run on CI (license secrets) <!-- TODO(verify): unity-build CI run URL --> |
 | Compatibility with the official CLI (`compatibility.yml`) | ✅ Linux x86_64 CI |
 | Benchmarks ([BENCHMARKS.md](BENCHMARKS.md)) | ✅ formal local run on `b481dc9` (macOS arm64, .NET, 391 sentences); 🚧 Unity players indicative only; `benchmark.yml` not run on CI |
@@ -94,7 +94,7 @@ Details: [MODELS.md](MODELS.md).
 
 | Item | Status |
 |---|---|
-| IL2CPP standalone players (macOS / Windows / Linux), stripping (`unity-il2cpp.yml`) | ✅ macOS (6000.3.19f1, 6000.5.11f1; arm64 and x86_64 under Rosetta); ✅ Linux x86_64 (6000.3.19f1, built on macOS, run on a GitHub-hosted runner); 🚧 Windows not built (needs a Windows host); `unity-il2cpp.yml` not run <!-- TODO(verify): IL2CPP Windows player --> |
+| IL2CPP standalone players (macOS / Windows / Linux), stripping (`unity-il2cpp.yml`) | ✅ macOS (6000.3.19f1, 6000.5.11f1; arm64 and x86_64 under Rosetta); ✅ Linux x86_64 (6000.3.19f1, built on macOS, run on a GitHub-hosted runner); ✅ Windows x64 6000.3.19f1 local smoke. Hosted Unity jobs remain separate |
 | Android arm64-v8a: native build (NDK, 16 KB-aligned `LOAD` segments) | ✅ CI |
 | Android: Unity IL2CPP player | ✅ arm64 emulator (6000.3.19f1, API 36, 4 KB pages); 🚧 16 KB-page device, physical device <!-- TODO(verify): 16 KB-page device; physical device --> |
 | iOS: static library (`__Internal`) + XCFramework, C smoke in the Simulator | ✅ CI |
@@ -138,9 +138,8 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 
 **Not verified yet**
 
-- Unity Editor and players on **Windows / Linux** (only the libraries are checked there; players are built, the
-  runs on GitHub-hosted runners are in progress).
-- **IL2CPP desktop players** on Windows / Linux; IL2CPP mobile players on 6000.0 and 6000.5.
+- Linux Editor and Windows Editor versions beyond 6000.3.19f1. Repeat direct Player runs on the final candidate.
+- **Repeat IL2CPP desktop players** on Windows / Linux for the release candidate and run IL2CPP mobile players on 6000.0 and 6000.5.
 - **Devices:** physical iOS / Android devices, a 16 KB-page Android device.
 - **WebGL:** browsers other than headless Chrome / Chromium, real devices, Unity 6000.4 and 6000.6+, a
   build from the Git URL package (the `.tgz` form ran), model download on WebGL, `webgl.yml` on GitHub.
@@ -160,3 +159,9 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
   `-DUCaseMap=UMecariUCaseMap` flag remain.
 - **Code signing / notarization** of macOS binaries and attestations for release artifacts.
 - **OpenUPM** publication.
+
+## Development milestones
+
+Track acceptance separately for desktop stabilization, native API migration, Scenario, Localization and grade rules, runtime integrations and release audit. See [current evidence](VALIDATION.md) and [native coverage](design/UPSTREAM_COVERAGE.md).
+
+The Windows development workflow now includes a separate project dictionary, purpose-specific TSV exports, bounded generation and a restart test after removing Localization. See [the measured update gaps](VALIDATION.md#editor-cancellation-and-recovery) before assessing the 10,000-record workload. Interactive responsiveness and full multi-platform acceptance remain open.

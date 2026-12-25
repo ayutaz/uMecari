@@ -261,8 +261,7 @@ the package's `link.xml` is not excluded by your build pipeline and report an is
 IL2CPP has been verified with real inference in the iOS Simulator and on an Android emulator (Unity
 6000.3.19f1), in WebGL players (6000.0.87f1, 6000.3.19f1, 6000.5.11f1) and in macOS standalone players
 (6000.3.19f1, 6000.5.11f1; arm64 and x86_64 under Rosetta; 2026-12-16, macOS 26.2, Apple M4 Max, pin
-`b481dc9`). 🚧 Windows / Linux IL2CPP players have not been run (a Linux IL2CPP player was built on macOS
-only). Details: [STATUS.md](STATUS.md).
+`b481dc9`). Windows x64 IL2CPP ran locally and Linux x86_64 IL2CPP ran on a hosted runner. See [STATUS.md](STATUS.md).
 <!-- TODO(verify): standalone IL2CPP player results on Windows / Linux and the managed stripping level tested -->
 
 ### iOS
@@ -340,3 +339,7 @@ macOS (gloop fibers); use Linux, as the Compatibility workflow does.
 Include: uMecari version, Unity version, platform and CPU, scripting backend (Mono / IL2CPP), the
 **Native Status** report (with `build_info`), the model name, and the full exception text. Do not
 attach model files. Security problems: see [SECURITY.md](../SECURITY.md).
+
+## Missing extensions or data
+
+Preview DLLs lack the ABI minor query. Use ordinary analysis or Scenario without braille. Do not copy DLLs from another distribution into PackageCache. Remove duplicate SDK installations in a disposable copy, restore the matching lock, restart Unity and use Model Manager to verify data. For changed source text keep the original review file, import the new CSV and resolve flagged rows before exporting.
