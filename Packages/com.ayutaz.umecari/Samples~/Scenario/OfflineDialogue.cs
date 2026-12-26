@@ -53,6 +53,10 @@ public sealed class OfflineDialogue : MonoBehaviour
     public bool typewriter;
     int previous = -1;
     float started;
+    Vector2 scroll;
+
+    internal static float PanelHeight(float requested, float screen) =>
+        Math.Min(Math.Max(210f, requested), Math.Max(0f, screen - 24f));
 
     // The display mode is plain text. Reveal the base and its reading together.
     public static string Reveal(Line line, int count)
@@ -129,21 +133,34 @@ public sealed class OfflineDialogue : MonoBehaviour
         caption ??= new GUIStyle(style) { fontSize = 14, normal = { textColor = new Color(.56f, .88f, .81f) } };
         action ??= new GUIStyle(caption) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.black } };
         var line = lines[Mathf.Clamp(index, 0, lines.Count - 1)];
-        if (previous != index) { previous = index; started = Time.unscaledTime; }
+        if (previous != index) { previous = index; scroll = Vector2.zero; started = Time.unscaledTime; }
         bool requested = showBraille && !string.IsNullOrEmpty(line.braille);
         bool available = requested && CanShowCells(line.braille);
         GUIStyle content = available ? cells : style;
         string value = available ? line.braille : requested ? line.text + "\n点字フォントを設定してください。" :
             typewriter ? Reveal(line, (int)((Time.unscaledTime - started) * 15)) : line.display;
-        float w = Mathf.Min(740, Screen.width - 36), x = (Screen.width - w) / 2;
-        float h = Mathf.Max(210, content.CalcHeight(new GUIContent(requested ? value : line.display), w - 60) + 140);
+        float w = Mathf.Max(120, Mathf.Min(740, Screen.width - 36)), x = (Screen.width - w) / 2;
+        var full = new GUIContent(requested ? value : line.display);
+        float h = PanelHeight(content.CalcHeight(full, w - 60) + 140, Screen.height);
         float y = Mathf.Max(12, (Screen.height - h) / 2);
         var mint = new Color(.56f, .88f, .81f);
         Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(.035f, .07f, .12f));
         Fill(new Rect(x, y, w, h), new Color(.08f, .14f, .21f));
         Fill(new Rect(x, y, 4, h), mint);
         GUI.Label(new Rect(x + 28, y + 16, w - 56, 30), $"日本語    /    {line.id}", caption);
-        GUI.Label(new Rect(x + 28, y + 46, w - 60, h - 114), value, content);
+        // Keep navigation outside the scroll view. Measure the final line so
+        // that typewriter progress does not keep changing the wrapping width.
+        var viewport = new Rect(x + 28, y + 46, w - 60, Mathf.Max(1, h - 114));
+        if (content.CalcHeight(full, viewport.width) > viewport.height)
+        {
+            float width = Mathf.Max(1, viewport.width - GUI.skin.verticalScrollbar.fixedWidth -
+                GUI.skin.verticalScrollbar.margin.left - 4);
+            var body = new Rect(0, 0, width, content.CalcHeight(full, width));
+            scroll = GUI.BeginScrollView(viewport, scroll, body, false, true);
+            GUI.Label(body, value, content);
+            GUI.EndScrollView();
+        }
+        else GUI.Label(viewport, value, content);
         GUI.Label(new Rect(x + 28, y + h - 58, w - 160, 34), $"{index + 1}   /   {lines.Count}", caption);
         var button = new Rect(x + w - 128, y + h - 58, 98, 34);
         Fill(button, mint);
