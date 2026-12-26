@@ -56,7 +56,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for k in ("editor", "out", "assets", "model"):
         parser.add_argument("--" + k, type=Path, required=True)
+    parser.add_argument("--tar", type=Path, help="test an exact archive from this checkout")
+    parser.add_argument("--sha256")
     a = parser.parse_args()
+    if (a.tar is None) != (a.sha256 is None):
+        parser.error("--tar and --sha256 must be provided together")
+    if a.tar and sha(a.tar) != a.sha256:
+        raise ValueError("Candidate digest mismatch")
     out = a.out.resolve()
     out.mkdir(parents=True)
     old = a.assets / f"{NAME}-{OLD}.tgz"
@@ -77,17 +83,37 @@ def main():
     shutil.copy(out / "preview/package/Runtime/Plugins.meta", package / "Runtime")
     meta = package / "package.json"
     data = json.loads(meta.read_text())
-    data["version"] = LOCAL
-    meta.write_text(json.dumps(data, indent=2) + "\n")
-    subprocess.run([shutil.which("npm.cmd"), "pack", "--offline", "--ignore-scripts", "--silent",
-                    "--pack-destination", out], cwd=package, check=True)
-    new = out / f"{NAME}-{LOCAL}.tgz"
+    if a.tar:
+        new = a.tar.resolve()
+        with tarfile.open(new) as archive:
+            manifest = json.load(archive.extractfile("package/package.json"))
+        version = manifest["version"]
+        if version == OLD or new.name != f"{NAME}-{version}.tgz":
+            raise ValueError("Expected a separately versioned candidate")
+        data["version"] = version
+        if data != manifest:
+            raise ValueError("Manifest drift")
+    else:
+        version = LOCAL
+        data["version"] = version
+        meta.write_text(json.dumps(data, indent=2) + "\n")
+        subprocess.run([shutil.which("npm.cmd"), "pack", "--offline", "--ignore-scripts", "--silent",
+                        "--pack-destination", out], cwd=package, check=True)
+        new = out / f"{NAME}-{version}.tgz"
+    candidate_version = version
     with tarfile.open(new) as archive:
+        expected = {p.relative_to(out).as_posix() for p in package.rglob("*") if p.is_file()}
+        names = [entry.name for entry in archive if entry.isfile()]
+        if sorted(names) != sorted(expected) or any(not (x.isdir() or x.isfile()) for x in archive):
+            raise ValueError("Candidate file inventory differs from the checkout")
         archive.extractall(out / "extract", filter="data")
     for p in package.rglob("*"):
-        if p.is_file() and sha(p) != sha(out / "extract" / p.relative_to(out)):
+        if p.is_file() and p != meta and sha(p) != sha(out / "extract" / p.relative_to(out)):
             raise RuntimeError("pack drift " + p.name)
-    print("local", sha(new), flush=True)
+    if a.tar and sha(new) != a.sha256:
+        raise ValueError("Candidate changed during verification")
+    digests = {old: sha(old), new: sha(new)}
+    print("local", digests[new], flush=True)
     env = dict(os.environ, UMECARI_OFFLINE="1", CHECK_MODEL=str(a.model.resolve()))
     env.pop("UMECARI_NATIVE_LIB", None)
     old_hashes = {}
@@ -101,13 +127,15 @@ def main():
             (project / "Assets/Editor/UpgradeProbe.cs").write_text(PROBE, encoding="utf8")
         if not (pkg / tgz.name).exists():
             shutil.copy(tgz, pkg)
+        if sha(pkg / tgz.name) != digests[tgz]:
+            raise RuntimeError("Installed archive digest mismatch")
         deps = json.loads((ROOT / "Packages/manifest.json").read_text())["dependencies"]
         deps.pop("com.unity.test-framework", None)
         deps.pop("com.unity.testtools.codecoverage", None)
         deps[NAME] = "file:" + tgz.name
         (pkg / "manifest.json").write_text(json.dumps(dict(dependencies=deps)))
         log = out / (stage + ".log")
-        version = OLD if tgz == old else LOCAL
+        version = OLD if tgz == old else candidate_version
         subprocess.run([a.editor.resolve(), "-batchmode", "-nographics", "-quit", "-projectPath", project,
                         "-executeMethod", "UpgradeProbe.Run", "-logFile", log],
                        env=dict(env, CHECK_STAGE=stage, CHECK_VERSION=version), timeout=900, check=True)
