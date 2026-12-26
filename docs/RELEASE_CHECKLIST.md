@@ -367,3 +367,27 @@ Details: [STATUS.md](STATUS.md#later-runs-on-develop-2026-12-16), [WEBGL.md](WEB
 The verify-package job supplies the extracted library path, five verified XZ analysis models and the real download flag. Run `bash scripts/ci/test_release_package.sh` in a fresh Linux checkout with the environment from that job. The missing-library case runs first in an isolated process. The desktop run excludes only this negative fixture. The two TRX files must have current timestamps, successful process exit, consistent counts and the reviewed (class, test name) identities in `scripts/ci/check_results.py`. An existing output directory fails the run.
 
 To update the manifest after changing tests, review the added and removed cases against the declarations and both platforms' previous TRX files. The identity digest covers sorted pairs of class name (without assembly) and TRX testName serialized with Python json.dumps and ensure_ascii=True. Non-BMP test names can use literal characters or escaped UTF-16 pairs. Never regenerate the accepted values in the release workflow. Inspect `TestResults/release-package/{missing,desktop}/results.trx` separately. This gate covers the pinned desktop runtime. Experimental backends, Editor suites, actual Players and device runs have separate gates.
+
+## Rehearse the exact desktop candidate before distribution
+
+Use a new output directory per invocation. Run from the checkout matching the
+archive with the verified preview assets and models-20261212. Set `SHA256` to
+the **previously recorded** candidate digest. Keep the two archives separate.
+The Windows upgrade check expects the same native plugins as preview.2.
+For a native rebuild, review the plugin hashes and update the baseline first.
+
+```sh
+python -IB scripts/ci/rehearse_update.py --editor "$UNITY" --assets "$PREVIEW_ASSETS" \
+  --model "$MODELS/mecari_prons_pitch.bin.xz" --tar "$TGZ" --sha256 "$SHA256" --out "$OUT/upgrade"
+python -IB scripts/ci/scenario_scale.py --editor "$UNITY" --tar "$TGZ" \
+  --sha256 "$SHA256" --models "$MODELS" --out "$OUT/scale"
+python -IB scripts/ci/localization_player.py --editor "$UNITY" --out "$OUT/locale" --memory-cycles 16
+```
+
+Check the five package resolution stages, the unchanged old sample, and the
+restored preview. Require a sparse 64-record checkpoint and identical review
+output after restart. Inspect all 16 samples in `memory.json`. Repeat profiling
+if the managed or Unity allocation series continues to grow. The Localization
+probe uses checkout sources and a separate disposable development Player.
+Keep these results separate from the draft installation tests. Supply
+`expected_sha256` to the UPM workflow from the approved draft record.

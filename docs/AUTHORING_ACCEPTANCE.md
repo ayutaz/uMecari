@@ -129,3 +129,71 @@ actually loaded each slice. The preview dylib has an LC_CODE_SIGNATURE command
 on arm64 only. Its presence does not establish publisher identity or notarization.
 Linux desktop Editor, Mac runtime, manual creator review and final archive
 acceptance remain open. Keep single-project inference exclusion unverified.
+
+## Candidate regression tests
+
+- `Scenario_LargeUnfilteredReviewUsesOriginalRows` checks 10,000 records with and
+  without filtering. The full list is reused in an unfiltered repaint.
+- `scenario_scale.py` invalidates one row at index 0 and 64 rows starting at
+  index 128. The first checkpoint must leave only one stale row. Its final
+  export must equal the full generation. Keep cancellation and restart tests.
+- `scenario_player.py` exercises text clusters and checks navigation with a
+  long line in a separate display project. Inspect both screenshots.
+- `localization_player.py --memory-cycles 16` records managed live bytes after
+  collection and Unity total allocated bytes after each group of 4,096
+  refreshes. These counters do not measure process RSS or GPU allocations.
+
+### Windows development measurements
+
+On Windows x64 (Ryzen 9 5900X, Unity 6000.3.19f1), the graphical Editor
+processed 10,000 rows with cached Readings in 66.979, 64.117 and 64.866 s
+before the scheduling change. It took 35.242, 34.133 and 33.588 s after
+the change. All six JSON Lines exports matched the prior full generation.
+These runs preceded the sparse checkpoint fix. They used full regeneration
+without intermediate saves. Do not extrapolate to a foreground game.
+
+The timed region ran from generation start through the final validation of
+the review. The probe sampled Editor updates, collection counts and the
+Profiler's main thread and GC allocation counters. It saw 619–642 intervals
+of 90–110 ms per run before the change and 319–323 afterwards. Waiting for
+a worker and then unconditionally yielding again had a cost on this update
+schedule. The longest gaps were 375 ms before and 199 ms after. Both coincided
+with collections. This does not establish GC as the sole cause or measure
+input latency. Background scheduling, disk activity and startup remain
+confounders. Do not combine these trials with the earlier interactive series.
+
+A separate batch-mode comparison on the same Editor reproduced a missing
+checkpoint with 65 sparse edits in the earlier build. The revised build
+wrote the review at 64, left one stale entry and exported the same data as a
+fresh generation. With Localization removed, the 1,000-row and 10,000-row
+full runs took 2.461 and 17.339 s with zero warnings. The latter reported
+a process peak of 604,024,832 bytes and a maximum update gap of 12.761 ms.
+These are single batch observations. They do not measure graphical input.
+
+The separate Windows Localization development Player checked 2,061 displayed
+results across 16 cycles. It observed 65,536 additional entry handles becoming
+invalid. After collection, managed bytes ranged from 1,105,920 to 1,122,304.
+Unity allocated bytes ranged from 42,004,477 to 42,006,303. The sample also
+recovered from a local HTTP 503. The project compiled after removing
+Localization. These are bounded observations, not a general leak guarantee.
+
+### Upgrade rehearsal
+
+On Windows Unity 6000.3.19f1, the same locally packed 0.1.0 archive passed an
+upgrade from preview.2, rollback to preview.2 and fresh import and reopening
+with all nine samples. The existing Furigana Demo scripts retained their
+hashes through rollback. The original 102 GUIDs survived, and 27 plugin files
+and metadata matched preview.2. Comparing the two Unity imports with
+`scripts/ci/compare_unity_api.ps1` found no removed declarations among the
+524 entries checked in Core, Runtime, Editor and the Furigana Demo assembly.
+This comparison does not cover behavioral compatibility or every sample.
+The local archive reuses preview binaries. Check the final packaged native
+dependencies and redistribution notices per target before a release.
+
+### Minimum Editor line
+
+The [6000.0.87f1 release](https://unity.com/releases/editor/whats-new/6000.0.87f1)
+is available. Its Windows Editor refused startup with exit code 198 on this
+host because this patch requires [extended LTS access](https://unity.com/releases/unity-6/support).
+No candidate import or tests ran on that patch. Keep the exact patch separate
+from the 6000.0.85f2 results. The package minimum remains Unity 6000.0.

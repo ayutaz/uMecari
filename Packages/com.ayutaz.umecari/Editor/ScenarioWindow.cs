@@ -207,8 +207,7 @@ namespace UMecari.Editor
                 if (GUILayout.Button("表示列を追加")) Export(true);
             }
             EditorGUILayout.HelpBox(message ?? "", MessageType.Info);
-            var rows = review.lines.Where(x => (x.id.Contains(filter) || x.text.Contains(filter)) &&
-                (!pending || !x.confirmed || !string.IsNullOrEmpty(x.warning))).ToList();
+            var rows = VisibleRows();
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("前")) page--;
@@ -219,7 +218,18 @@ namespace UMecari.Editor
             }
             using var view = new EditorGUILayout.ScrollViewScope(scroll);
             scroll = view.scrollPosition;
-            foreach (var line in rows.Skip(page * PageSize).Take(PageSize)) DrawLine(line);
+            int first = page * PageSize;
+            int end = Math.Min(first + PageSize, rows.Count);
+            for (int i = first; i < end; i++) DrawLine(rows[i]);
+        }
+
+        List<Line> VisibleRows()
+        {
+            // Layout and repaint both run even when no rows have changed.
+            if (!pending && string.IsNullOrEmpty(filter)) return review.lines;
+            return review.lines.Where(x => (string.IsNullOrEmpty(filter) ||
+                x.id.Contains(filter) || x.text.Contains(filter)) &&
+                (!pending || !x.confirmed || !string.IsNullOrEmpty(x.warning))).ToList();
         }
 
         static string Promote(string dictionary, string word, string reading)
@@ -557,17 +567,31 @@ namespace UMecari.Editor
                 {
                     token.ThrowIfCancellationRequested();
                     // Snapshot only plain values. The worker never mutates the serialized review.
-                    var targets = new List<Line>(32);
-                    while (cursor < lines.Count && targets.Count < (preview ? 1 : 32))
+                    // Sparse edits can leave a partial batch. Never jump over a
+                    // multiple of 64, where a complete checkpoint is due.
+                    int batchSize = preview ? 1 : 32 - done % 32;
+                    var targets = new List<Line>(batchSize);
+                    // A fully cached review may contain thousands of dictionary matches.
+                    // Bound that scan even when there is nothing to infer.
+                    int limit = cursor + Math.Min(128, lines.Count - cursor);
+                    while (cursor < limit && targets.Count < batchSize)
                     {
                         var line = lines[cursor++];
                         if (!string.IsNullOrEmpty(line.warning) || (line.fingerprint == rowVersion(line.text) &&
                             (braille == null || !line.confirmed || line.text.Length == 0 || BrailleCurrent(line, cellsVersion)))) continue;
                         targets.Add(line);
                     }
-                    if (targets.Count == 0) break;
+                    if (targets.Count == 0)
+                    {
+                        if (cursor == lines.Count) break;
+                        await Task.Yield();
+                        token.ThrowIfCancellationRequested();
+                        if (review.lines != lines || Version() != version)
+                            throw new InvalidOperationException("処理中に校正または辞書が変更されました。再開してください。");
+                        continue;
+                    }
                     var items = targets.Select(x => new Line { text = x.text, confirmed = x.confirmed, correctedKana = x.correctedKana }).ToArray();
-                    await Task.Run(() =>
+                    var worker = Task.Run(() =>
                     {
                         foreach (var item in items)
                         {
@@ -590,6 +614,8 @@ namespace UMecari.Editor
                             catch (Exception e) { item.warning = e.Message; }
                         }
                     }, token);
+                    bool completedInline = worker.IsCompleted;
+                    await worker;
                     token.ThrowIfCancellationRequested();
                     if (review.lines != lines || Version() != version)
                         throw new InvalidOperationException("処理中に校正または辞書が変更されました。再開してください。");
@@ -628,7 +654,9 @@ namespace UMecari.Editor
                         await Task.Run(() => ScenarioTable.Save(path, json));
                     }
                     Repaint();
-                    await Task.Yield();
+                    // Task.Run normally returns on the next Editor update. Only yield
+                    // again when a very short task finished on this same update.
+                    if (completedInline) await Task.Yield();
                 }
                 message = $"処理 {done} 件、警告 {review.lines.Count(x => !string.IsNullOrEmpty(x.warning))} 件。";
             }

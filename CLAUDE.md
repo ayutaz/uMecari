@@ -231,6 +231,11 @@ python3 -I scripts/compat/make_golden.py --lib build/native/macos-arm64/libmecar
 
 ### Windows host procedure (original scope from 2026-12-16)
 
+Update 2026-12-26. Check [desktop acceptance](docs/AUTHORING_ACCEPTANCE.md)
+for the current development build. On Windows, 6000.0.87f1 requires extended LTS
+access. Exit code 198 at startup leaves the exact patch untested. Report the full
+version when using an available 6000.0 patch. Keep machine licensing unchanged.
+
 Update 2026-12-25. Windows x64 6000.3.19f1 Editor and both player backends ran with the preview DLL. See [VALIDATION](docs/VALIDATION.md) for the distinct consumer, development and experimental runs. Repeat for any candidate and remaining Unity versions.
 
 The original checks used macOS and GitHub-hosted runners. Repeat the following on a Windows machine (Unity does not

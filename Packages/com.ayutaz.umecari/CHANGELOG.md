@@ -8,6 +8,12 @@ uMecari is an unofficial, community-maintained SDK for Google Mecari. It is not 
 
 ## [Unreleased]
 
+Target version 0.1.0. The published preview still uses the earlier package contents.
+
+- Avoid copying the unfiltered review on each repaint and limit work per update during incremental generation.
+- Keep the standalone dialogue sample's navigation accessible by scrolling long text.
+- Preserve comments and explicit flat accents when promoting the same dictionary reading.
+
 - Preserve manual ruby per span and require a choice when switching scripts. Refresh affected dictionary matches and support grade display exceptions.
 - Track braille corrections and reject stale conversions on export. Expose optional asset digests through MecariOptionalModels.GetSha256.
 

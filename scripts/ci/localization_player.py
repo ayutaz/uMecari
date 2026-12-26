@@ -4,6 +4,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -215,20 +216,31 @@ public class DialogueProbe : MonoBehaviour
         // Check the Localization PlayMode auto-release contract without acquiring handles.
         var guid=System.Guid.ParseExact(prefix.Substring(0,32),"N");
         var observed=new AsyncOperationHandle[32];
-        for(int batch=0;batch<128;batch++)
+        int cycles = int.Parse(System.Environment.GetEnvironmentVariable("PROBE_CYCLES"));
+        for (int cycle = 1; cycle <= cycles; cycle++)
         {
-            for(int j=0;j<observed.Length;j++)
+            LocalizationSettings.SelectedLocale = en;
+            yield return null;
+            LocalizationSettings.SelectedLocale = ja;
+            for (int batch = 0; batch < 128; batch++)
             {
-                view.entryId=prefix+(First+2);
-                view.Refresh();
-                observed[j]=LocalizationSettings.StringDatabase.GetTableEntryAsync(guid,First+2);
+                for (int j = 0; j < observed.Length; j++)
+                {
+                    view.entryId = prefix + (First + 2);
+                    view.Refresh();
+                    observed[j] = LocalizationSettings.StringDatabase.GetTableEntryAsync(guid, First + 2);
+                }
+                yield return Expect("Ruby", "東京(とうきょう)");
+                yield return null;
+                yield return null;
+                foreach (var h in observed) if (h.IsValid()) { Application.Quit(6); yield break; }
             }
-            yield return Expect("Ruby","東京(とうきょう)");
-            yield return null;
-            yield return null;
-            foreach(var h in observed) if(h.IsValid()) { Application.Quit(6); yield break; }
+            // Diagnostic Player only. Measure comparable live sets between cycles.
+            long managed = System.GC.GetTotalMemory(true);
+            long allocated = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+            Debug.Log($"LOC_MEMORY {cycle} {managed} {allocated}");
         }
-        Debug.Log("AUTO_RELEASE_OK 4096");
+        Debug.Log("AUTO_RELEASE_OK " + (cycles * 4096));
         view.Refresh();
         Destroy(go);
         yield return null;
@@ -244,7 +256,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--editor", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--memory-cycles", type=int, default=1, help="1..64 groups of 4096 refreshes")
     args = parser.parse_args()
+    cycles = args.memory_cycles
+    if not 1 <= cycles <= 64:
+        parser.error("--memory-cycles must be in 1..64")
     out = args.out.resolve()
     out.mkdir(parents=True)
     project = out / "Project"
@@ -260,7 +276,7 @@ def main():
     (project / "Assets/DialogueProbe.cs").write_text(PROBE, encoding="utf8")
     (project / "Assets/Editor/DialogueBuild.cs").write_text(BUILDER, encoding="utf8")
     exe = out / "Player/Test.exe"
-    env = dict(os.environ, PROBE_EXE=str(exe))
+    env = dict(os.environ, PROBE_EXE=str(exe), PROBE_CYCLES=str(cycles))
     if os.name == "nt":
         env.setdefault("ALLUSERSPROFILE", env["PROGRAMDATA"])
         env.setdefault("PUBLIC", str(Path(env["SYSTEMDRIVE"] + "/Users/Public")))
@@ -301,12 +317,20 @@ def main():
         env["PROBE_RETRY"] = str(marker)
         Thread(target=server.serve_forever, daemon=True).start()
         try:
-            result = run("player", [exe, "-batchmode", "-nographics"], 180)
+            result = run("player", [exe, "-batchmode", "-nographics"], 180 + 30 * cycles)
         finally:
             server.shutdown()
     if (not requests or requests[0] or not requests[-1] or "CATALOG_RECOVERED" not in result or
-            "AUTO_RELEASE_OK 4096" not in result or "LOCALIZATION_PLAYER_OK 141" not in result):
+            f"AUTO_RELEASE_OK {4096 * cycles}" not in result or
+            f"LOCALIZATION_PLAYER_OK {13 + 128 * cycles}" not in result):
         raise RuntimeError("Player probe missing")
+    samples = [list(map(int, row)) for row in re.findall(
+        r"(?m)^LOC_MEMORY (\d+) (\d+) (\d+)\r?$", result)]
+    if [row[0] for row in samples] != list(range(1, cycles + 1)) or any(
+            min(row[1:]) <= 0 for row in samples):
+        raise RuntimeError("Incomplete memory series")
+    (out / "memory.json").write_text(json.dumps([
+        dict(cycle=i, managed_bytes=m, unity_allocated_bytes=u) for i, m, u in samples], indent=2))
     print("Player passed", flush=True)
     (project / "Assets/DialogueProbe.cs").unlink()
     (project / "Assets/Editor/DialogueBuild.cs").unlink()

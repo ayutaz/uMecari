@@ -100,6 +100,26 @@ public static class ScaleProbe
             {
                 string output = (string)Window.GetMethod("BuildOutput",Fields).Invoke(w,new object[]{false});
                 Check(output.Count(c=>c=='\n')==size);
+                if (size == 1000 && mode == "full")
+                {
+                    // One stale line in the first scan, then 64 in the next.
+                    // Saving by completed batch size alone can skip checkpoint 64.
+                    Set(lines[0], "fingerprint", "");
+                    for (int k = 128; k < 192; k++) Set(lines[k], "fingerprint", "");
+                    string directory = Out("sparse");
+                    Directory.CreateDirectory(directory);
+                    Window.GetMethod("GenerateRows",Fields).Invoke(w,new object[]{false, directory});
+                    while (Get(w,"operation") != null) await Task.Yield();
+                    var saved = Directory.GetFiles(directory, "review-*-00000064.json");
+                    if (saved.Length != 1)
+                        throw new InvalidDataException("Sparse review missed checkpoint 64");
+                    var partial = JsonUtility.FromJson(File.ReadAllText(saved[0]), review.GetType());
+                    var partialLines = (IList)Get(partial,"lines");
+                    Check(partialLines.Count == size && partialLines.Cast<object>().Count(
+                        row => string.IsNullOrEmpty((string)Get(row,"fingerprint"))) == 1);
+                    Check((string)Window.GetMethod("BuildOutput",Fields).Invoke(w,new object[]{false}) == output);
+                    UnityEngine.Debug.Log("SPARSE_CHECKPOINT_OK");
+                }
                 return output;
             }
             return JsonUtility.ToJson(review);
@@ -289,6 +309,8 @@ def main():
         text = log.read_text(encoding="utf8", errors="replace")
         if ("com.unity.localization" in lock) != (phase == "installed") or "SCENARIO_SCALE_OK" not in text or "SCENARIO_REVIEW_OK" not in text or "error CS" in text:
             raise RuntimeError(phase)
+        if phase == "removed" and "SPARSE_CHECKPOINT_OK" not in text:
+            raise RuntimeError("Sparse generation did not run")
         print(phase, "passed", flush=True)
     data = [json.loads(x) for x in (out / "measures.jsonl").read_text().splitlines()]
     if [x["mode"] for x in data] != ["full", "cancel", "resume", "full", "full"]:

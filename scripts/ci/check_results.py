@@ -26,6 +26,7 @@ PREVIEW = [
 AUTHOR = PREVIEW + [
     EDITOR + "Scenario_IndependentWorkRequiresExplicitChoice",
     EDITOR + "Scenario_ManualSpanDoesNotFreezeTheRow",
+    EDITOR + "Scenario_LargeUnfilteredReviewUsesOriginalRows",
     EDITOR + "Scenario_PromotionRetainsCommentsAndExplicitAccents",
     EDITOR + "Scenario_RowVersionTracksNewAndDeletedMatches",
     EDITOR + "Scenario_ManualHistorySurvivesReorderAndConflict",

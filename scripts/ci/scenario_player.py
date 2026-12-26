@@ -129,6 +129,14 @@ public class DisplayProbe : MonoBehaviour
             Application.Quit(2);
             yield break;
         }
+        // Bound the panel to leave both the text viewport and Next button on screen.
+        if (OfflineDialogue.PanelHeight(280, 450) != 280 ||
+            OfflineDialogue.PanelHeight(800, 450) != 426 ||
+            OfflineDialogue.PanelHeight(10, 450) != 210)
+        {
+            Application.Quit(6);
+            yield break;
+        }
         var first = JsonUtility.FromJson<OfflineDialogue.Line>(display.dialogue.text.Split('\n')[0]);
         if (OfflineDialogue.Reveal(first,1) != "" || OfflineDialogue.Reveal(first,2) != "今日(きょう)" ||
             OfflineDialogue.Reveal(first,first.text.Length) != first.display)
@@ -159,6 +167,22 @@ public class DisplayProbe : MonoBehaviour
             yield return new WaitForEndOfFrame();
             if (i==0) ScreenCapture.CaptureScreenshot(System.Environment.GetEnvironmentVariable("SCENARIO_SHOT"));
         }
+        // A short line would never exercise the scroll view. Supply a separate
+        // fixture without modifying the export or its record count.
+        display.enabled = false;
+        var longLabel = new GameObject("Overflow");
+        longLabel.SetActive(false);
+        var large = longLabel.AddComponent<OfflineDialogue>();
+        var sample = new OfflineDialogue.Line {
+            schemaVersion = 1, id = "long", locale = "ja",
+            text = new string('本', 280), display = string.Concat(System.Linq.Enumerable.Repeat("本(ほん)", 280))
+        };
+        large.dialogue = new TextAsset(JsonUtility.ToJson(sample));
+        longLabel.SetActive(true);
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        var directory = System.IO.Path.GetDirectoryName(System.Environment.GetEnvironmentVariable("SCENARIO_SHOT"));
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(directory, "overflow.png"));
         yield return new WaitForSeconds(1);
         Debug.Log("SCENARIO_DISPLAY_OK");
         Application.Quit(0);
@@ -282,7 +306,8 @@ def main():
                     "-screen-height", "450", "-logFile", log], timeout=120, check=True, env=env)
     content = log.read_text(encoding="utf8", errors="replace")
     check("SCENARIO_DISPLAY_OK" in content and "Exception:" not in content and
-          (out / "display.png").is_file(), "missing display evidence")
+          all((out / filename).is_file() for filename in ("display.png", "overflow.png")),
+          "missing display evidence")
     for mode, count in (("EditMode", 15), ("PlayMode", 34)):
         xml = out / (mode + ".xml")
         marker = out / (mode + ".started")

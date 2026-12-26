@@ -16,6 +16,8 @@
 > [!NOTE]
 > プレビュー版（[`0.1.0-preview.2`](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2)）です。API は今後変わることがあります。
 
+開発ブランチの `package.json` は未公開の 0.1.0 用です。公開プレビューで解析を試すには次の Git URL を使います。固定台詞の制作は、デスクトップ用プラグインを含む 0.1.0 の検証用パッケージで[制作手順](docs/SCENARIO_ja.md)に従ってください。
+
 ## 最初の台詞を試す
 
 1. Unity の Package Manager で `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2` を追加します。
