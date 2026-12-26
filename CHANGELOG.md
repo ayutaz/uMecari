@@ -10,6 +10,12 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 ## [Unreleased]
 
+Target 0.1.0. Publication and native host checks are pending.
+
+- Reuse unfiltered reviews during repaint. Yield during cached scans and avoid an additional Editor update after asynchronous analysis. Keep checkpoint intervals intact on sparse changes.
+- Scroll long dialogue independently of navigation in the SDK-free sample.
+- Check an exact local archive through upgrade, rollback and sample reimport. Sample managed and Unity allocations across repeated localization refreshes.
+
 - Preserve TSV comments and explicit accent values when promoting an unchanged reading. Append changed readings after preview and keep controls reachable in narrow Scenario windows.
 - Exercise cache contention, catalog recovery, repeated localization requests and constrained TMP layouts.
 

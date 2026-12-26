@@ -9,7 +9,7 @@ Status legend: ✅ Verified / 🚧 In progress / ❌ Not supported / ⏳ Planned
 🚧 means the code or workflow exists but has not been verified end to end. Only items backed by a
 real run are ✅.
 
-**Current version:** `0.1.0-preview.2` —
+**Published version:** `0.1.0-preview.2` —
 [published as a pre-release](https://github.com/ayutaz/uMecari/releases/tag/v0.1.0-preview.2) on
 2026-12-16; Git URL `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2`. Native library:
 pymecari `b481dc9` (google/mecari `8c688b8`). See [CHANGELOG.md](../CHANGELOG.md).
@@ -26,6 +26,8 @@ pymecari `b481dc9` (google/mecari `8c688b8`). See [CHANGELOG.md](../CHANGELOG.md
 
 ## Three release milestones
 
+The source manifest targets 0.1.0. The release is pending.
+See [desktop acceptance](AUTHORING_ACCEPTANCE.md) for the latest Windows checks and remaining native host work.
 The phases below document individual subsystems. Development follows three release milestones.
 
 | Target | Outcome | Acceptance |
@@ -71,7 +73,7 @@ re-implement inference. (An earlier uMecari-only proof of concept was replaced b
 | Model catalog for release `models-20261212` (5 models, sizes, SHA256) | ✅ SHA256 of the 4 required models match the official release |
 | Download with SHA256 verification, retries, resume, cache, locking, offline mode (`MecariModelManager`) | 🚧 |
 | Loading from file, bytes, stream, StreamingAssets | 🚧 |
-| `tenji` model | 🚧 not verified with the native library |
+| `tenji` model | ✅ optional reading smoke on Windows and WSL Players. See [coverage](design/UPSTREAM_COVERAGE.md) for the separate braille operations. |
 
 Details: [MODELS.md](MODELS.md).
 
@@ -148,7 +150,7 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 
 **Not verified yet**
 
-- Linux Editor and Windows Editor versions beyond 6000.3.19f1. Repeat direct Player runs on the final candidate.
+- Linux desktop Editor and native Linux and macOS host acceptance. Repeat all direct Player runs on the final release artifacts.
 - **Repeat IL2CPP desktop players** on Windows / Linux for the release candidate and run IL2CPP mobile players on 6000.0 and 6000.5.
 - **Devices:** physical iOS / Android devices, a 16 KB-page Android device.
 - **WebGL:** browsers other than headless Chrome / Chromium, real devices, Unity 6000.4 and 6000.6+, a
@@ -159,7 +161,7 @@ Design: pymecari's C ABI and all dependencies compiled into one wasm32 static ar
 - Local Android / iOS rebuilds and the local em4 archive on `b481dc9`.
 - Unity player benchmarks under the formal protocol (today's player numbers are indicative).
 - **OpenJTalk full-context compatibility** of the phoneme / prosody output ([PHONEMES.md](PHONEMES.md)).
-- The **`tenji`** model with the native library.
+- Repeat **`tenji`** reading on every target with the release binaries.
 
 **Planned / maintenance**
 

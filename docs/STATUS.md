@@ -1,5 +1,7 @@
 # Verification status
 
+**0.1.0 development build** · [Scope, measurements and open release checks](AUTHORING_ACCEPTANCE.md#candidate-regression-tests). The current public release is still preview.2.
+
 **2026-12-26** · [Desktop and authoring acceptance follow-up](AUTHORING_ACCEPTANCE.md#follow-up-on-2026-12-26).
 
 **2026-12-25** · [Windows Editor and Player checks, native comparisons and remaining release gates](VALIDATION.md). The tables below retain the original run dates.

@@ -16,6 +16,8 @@ Install `https://github.com/ayutaz/uMecari.git#upm/v0.1.0-preview.2` in Unity Pa
 In **Tools > uMecari > Model Manager**, download and verify **Readings**. Enable offline mode after caching it.
 Try **今日、本を読む** in **Tools > uMecari > Analyzer**. In an async method, use `using var a = await MecariAnalyzer.CreateAsync(MecariModel.Readings);` and `var line = await a.AnalyzeAsync("今日、本を読む");`. Reuse the analyzer across lines.
 
+The source manifest targets **0.1.0**. Use the published preview above for analysis.
+To test authoring, use a local build with the desktop plugin and import **Scenario Authoring**.
 The [unreleased authoring workflow](Packages/com.ayutaz.umecari/Documentation~/scenario.md) produces
 **今日(きょう)、本(ほん)を読(よ)む** for a separate game without inference.
 See [verification by platform](docs/VALIDATION.md) before using extended features. Voice integration is an optional sample.
