@@ -5,6 +5,18 @@ Unity license (.NET tests against the real native library, native smoke tests, t
 the release tarball — [CI_SETUP.md](CI_SETUP.md)); everything that needs a Unity Editor, a player or
 a device is checked here, on a maintainer machine, with the draft release's artifacts.
 
+**Check the draft archives before testing.** Use a new output directory. Set
+SOURCE_SHA to the full source tag commit. The UPM distribution has a different commit.
+
+```sh
+python3 -IB scripts/ci/audit_assets.py "$ASSETS" "$VERSION" "$OUT" --source "$SOURCE_SHA"
+```
+
+Starting with 0.1.0 each native ZIP must include `LICENSE.md` and
+`Third Party Notices.md` in its inner checksums. Their bytes must match the
+UPM tarball. The two historical previews lack this requirement. Verify actual
+linked dependencies separately, including toolchain runtimes on each target.
+
 **What to run**
 
 - **Always:** the players (§3–§6). Hosted CI does not run Android / iOS / macOS players, and the WebGL
