@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import struct
+import sys
 import tarfile
 import zipfile
 
@@ -43,7 +44,18 @@ def safe(name, seen):
     return path
 
 
-def audit(root, version, dest, checkout):
+NOTICES = ("LICENSE.md", "Third Party Notices.md")
+
+
+def check_notices(files, manifests):
+    for name in NOTICES:
+        require(name in files and files[name][1].strip(), "missing package notice " + name)
+        digest = hashlib.sha256(files[name][1]).hexdigest()
+        for label, sums in manifests.items():
+            require(sums.get(name) == digest, f"{label} native notice missing or different: {name}")
+
+
+def audit(root, version, dest, checkout, source=None):
     tgz = f"com.ayutaz.umecari-{version}.tgz"
     archives = [f"umecari-native-{label}-v{version}.zip" for label in LABELS]
     names = {tgz, *archives}
@@ -55,6 +67,7 @@ def audit(root, version, dest, checkout):
     sources = set()
     libraries = {}
     framework = {}
+    manifests = {}
     for label, filename in zip(LABELS, archives):
         with zipfile.ZipFile(root / filename) as z:
             seen = set()
@@ -72,6 +85,7 @@ def audit(root, version, dest, checkout):
             names_inside = {x.filename for x in z.infolist() if not x.is_dir()}
             require(set(sums) <= names_inside and names_inside - set(sums) <=
                     {"SHA256SUMS", "build_info.json"}, "unchecked native payload")
+            manifests[label] = sums
             for record in meta.get("slices", [meta]):
                 require((record["abi_version"], record["pymecari_commit"], record["upstream_commit"]) ==
                         (1, pin["source"], pin["google"]), "inconsistent pin")
@@ -106,6 +120,8 @@ def audit(root, version, dest, checkout):
                     print("Android LOAD alignments", [x[-1] for x in loads])
             require(meta["platform"] == platform, label)
     require(len(sources) == 1 and re.fullmatch("[0-9a-f]{40}", next(iter(sources))), "source revision mismatch")
+    if source is not None:
+        require(sources == {source}, "unexpected source revision")
     print("source", next(iter(sources)))
     for folder, label in (("ios-arm64", "ios-arm64"), ("ios-arm64-simulator", "ios-simulator-arm64")):
         prefix = "MecariCapi.xcframework/" + folder + "/"
@@ -132,6 +148,9 @@ def audit(root, version, dest, checkout):
         for suffix, target in plugins.items():
             path = "Runtime/Plugins/" + suffix
             require(path + ".meta" in files and hashlib.sha256(files[path][1]).hexdigest() == libraries[target], path)
+        # Both published previews predate standalone notices.
+        if version not in ("0.1.0-preview.1", "0.1.0-preview.2"):
+            check_notices(files, manifests)
         if checkout:
             tree = subprocess.check_output(["git", "-C", checkout, "ls-tree", "-rz", "HEAD"])
             git_files = {}
@@ -146,11 +165,39 @@ def audit(root, version, dest, checkout):
     print("verified", len(names), "assets,", len(files), "package files")
 
 
+def self_test():
+    files = {name: (False, name.encode()) for name in NOTICES}
+    sums = {name: hashlib.sha256(data).hexdigest() for name, (_, data) in files.items()}
+    check_notices(files, {label: sums for label in LABELS})
+    for name in NOTICES:
+        for fault in ("missing", "different", "empty"):
+            package, broken = files.copy(), sums.copy()
+            if fault == "missing":
+                del broken[name]
+            elif fault == "different":
+                broken[name] = "0" * 64
+            else:
+                package[name] = (False, b"")
+                broken[name] = hashlib.sha256(b"").hexdigest()
+            try:
+                check_notices(package, {"target": broken})
+            except ValueError as exc:
+                if name not in str(exc):
+                    raise
+            else:
+                raise AssertionError(f"accepted {fault} {name}")
+    print("Native notice controls passed")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        self_test()
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("version")
     parser.add_argument("dest", type=Path)
     parser.add_argument("--checkout", type=Path, help="fresh Git clone with core.autocrlf=false")
+    parser.add_argument("--source", help="expected full uMecari commit of the native builds")
     a = parser.parse_args()
-    audit(a.root, a.version, a.dest, a.checkout)
+    audit(a.root, a.version, a.dest, a.checkout, a.source)

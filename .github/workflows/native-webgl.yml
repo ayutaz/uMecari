@@ -41,6 +41,10 @@ on:
         default: "3.1.38,4.0.19"
   workflow_call:
     inputs:
+      fresh_native:
+        description: "Build from this checkout without restoring or saving the final native output"
+        type: boolean
+        default: false
       emscripten:
         description: "Comma separated Emscripten versions"
         type: string
@@ -101,6 +105,7 @@ jobs:
 
       - name: Restore WebGL build
         id: cache
+        if: ${{ !inputs.fresh_native }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.OUT }}
@@ -226,7 +231,7 @@ jobs:
           awk '$NF ~ /UMecariUCaseMap/ {print $NF}' <<<"$syms" | sort -u | head -5
 
       - name: Save WebGL build
-        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && !inputs.fresh_native
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.OUT }}
