@@ -224,6 +224,40 @@ namespace UMecari.Tests.Editor
         }
 
         [Test]
+        public void Scenario_LargeUnfilteredReviewUsesOriginalRows()
+        {
+            var window = UnityEngine.ScriptableObject.CreateInstance<UMecari.Editor.ScenarioWindow>();
+            try
+            {
+                const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+                var type = window.GetType();
+                var review = type.GetField("review", flags).GetValue(window);
+                var lines = (System.Collections.IList)review.GetType().GetField("lines").GetValue(review);
+                var rowType = type.GetNestedType("Line", BindingFlags.NonPublic);
+                for (int i = 0; i < 10000; i++)
+                {
+                    var line = System.Activator.CreateInstance(rowType, true);
+                    rowType.GetField("id").SetValue(line, i.ToString());
+                    rowType.GetField("text").SetValue(line, "test");
+                    rowType.GetField("confirmed").SetValue(line, i != 9999);
+                    lines.Add(line);
+                }
+                var select = type.GetMethod("VisibleRows", flags);
+                Assert.NotNull(select, "Need a non-copying path for large unfiltered reviews");
+                System.Collections.IList Rows() => (System.Collections.IList)select.Invoke(window, null);
+                Assert.AreSame(lines, Rows());
+                type.GetField("pending", flags).SetValue(window, true);
+                Assert.AreEqual(1, Rows().Count);
+                Assert.AreSame(lines[9999], Rows()[0]);
+                type.GetField("filter", flags).SetValue(window, "9998");
+                Assert.IsEmpty(Rows());
+                type.GetField("pending", flags).SetValue(window, false);
+                Assert.AreSame(lines[9998], Rows()[0]);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(window); }
+        }
+
+        [Test]
         public void Scenario_PromotionRetainsCommentsAndExplicitAccents()
         {
             var method = typeof(UMecari.Editor.ScenarioWindow).GetMethod("Promote",
