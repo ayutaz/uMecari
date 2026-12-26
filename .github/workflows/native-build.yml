@@ -53,6 +53,10 @@ on:
         default: false
   workflow_call:
     inputs:
+      fresh_native:
+        description: "Build from this checkout without restoring or saving the final native output"
+        type: boolean
+        default: false
       platforms:
         description: "Comma separated platform labels, 'all', or 'auto' (PR subset on pull_request, else all)"
         type: string
@@ -176,6 +180,7 @@ jobs:
 
       - name: Restore native build
         id: cache
+        if: ${{ !inputs.fresh_native }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/native/${{ matrix.label }}
@@ -196,7 +201,7 @@ jobs:
           if [ "$CLI" = 1 ]; then test -f "build/native/${{ matrix.label }}/mecari_analyze_main"; fi
 
       - name: Save native build
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && !inputs.fresh_native
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/native/${{ matrix.label }}
@@ -237,6 +242,7 @@ jobs:
 
       - name: Restore native build
         id: cache
+        if: ${{ !inputs.fresh_native }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/native/${{ matrix.label }}
@@ -255,7 +261,7 @@ jobs:
           test -f "build/native/${{ matrix.label }}/build_info.json"
 
       - name: Save native build
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && !inputs.fresh_native
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/native/${{ matrix.label }}
@@ -299,6 +305,7 @@ jobs:
 
       - name: Restore native build
         id: cache
+        if: ${{ !inputs.fresh_native }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/native/${{ matrix.label }}
@@ -319,7 +326,7 @@ jobs:
           test -f "build/native/${{ matrix.label }}/build_info.json"
 
       - name: Save native build
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && !inputs.fresh_native
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/native/${{ matrix.label }}
