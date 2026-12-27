@@ -43,6 +43,7 @@ namespace UMecari.Editor
             public string id, locale, text, display, braille, spacedKana, reverse;
             public string sourceHash, brailleVersion;
             public List<ScenarioRuby> ruby;
+            public List<int> hiddenRubyStarts;
         }
 
         [SerializeField] Review review = new Review();
@@ -62,8 +63,28 @@ namespace UMecari.Editor
 
         // Docked panes may be narrower than the floating window minimum.
         static readonly Vector2 PanelSize = new Vector2(660, 620);
-        void OnEnable() => minSize = PanelSize;
-        void OnDisable() => operation?.Cancel();
+        void OnEnable()
+        {
+            minSize = PanelSize;
+            Undo.undoRedoPerformed += InvalidateSelection;
+        }
+
+        void OnDisable()
+        {
+            Undo.undoRedoPerformed -= InvalidateSelection;
+            InvalidateSelection();
+            operation?.Cancel();
+        }
+
+        // Object identity matters even when a replacement has the same number of rows.
+        [NonSerialized] List<Line> selected, selectedFrom;
+        [NonSerialized] string selectedFilter;
+        [NonSerialized] bool selectedPending;
+
+        void InvalidateSelection()
+        {
+            selected = selectedFrom = null;
+        }
 
         void OnGUI()
         {
@@ -110,6 +131,7 @@ namespace UMecari.Editor
                 if (x.proposal.Count > 0) ScenarioRuby.Validate(x.text, x.proposal);
             }
             Undo.RecordObject(this, "Open review");
+            InvalidateSelection();
             review = saved;
             boundSource = null;
             page = 0;
@@ -201,8 +223,14 @@ namespace UMecari.Editor
             format = (RubyFormat)EditorGUILayout.EnumPopup("表示形式", format);
             using (new EditorGUILayout.HorizontalScope())
             {
+                EditorGUI.BeginChangeCheck();
                 filter = EditorGUILayout.TextField("検索", filter);
                 pending = EditorGUILayout.ToggleLeft("未確定 / 警告", pending, GUILayout.Width(120));
+                if (EditorGUI.EndChangeCheck())
+                {
+                    page = 0;
+                    scroll = Vector2.zero;
+                }
                 if (GUILayout.Button("JSON Lines")) Export(false);
                 if (GUILayout.Button("表示列を追加")) Export(true);
             }
@@ -220,16 +248,38 @@ namespace UMecari.Editor
             scroll = view.scrollPosition;
             int first = page * PageSize;
             int end = Math.Min(first + PageSize, rows.Count);
-            for (int i = first; i < end; i++) DrawLine(rows[i]);
+            for (int i = first; i < end; i++)
+            {
+                var line = rows[i];
+                bool wasConfirmed = line.confirmed;
+                string warning = line.warning;
+                DrawLine(line);
+                if (line.confirmed != wasConfirmed || line.warning != warning) InvalidateSelection();
+            }
         }
 
         List<Line> VisibleRows()
         {
             // Layout and repaint both run even when no rows have changed.
-            if (!pending && string.IsNullOrEmpty(filter)) return review.lines;
-            return review.lines.Where(x => (string.IsNullOrEmpty(filter) ||
-                x.id.Contains(filter) || x.text.Contains(filter)) &&
-                (!pending || !x.confirmed || !string.IsNullOrEmpty(x.warning))).ToList();
+            if (!pending && string.IsNullOrEmpty(filter))
+            {
+                InvalidateSelection();
+                return review.lines;
+            }
+            if (selectedFrom == review.lines && selectedFilter == filter && selectedPending == pending)
+                return selected;
+
+            var matches = new List<Line>();
+            foreach (var line in review.lines)
+            {
+                if (pending && line.confirmed && string.IsNullOrEmpty(line.warning)) continue;
+                if (string.IsNullOrEmpty(filter) || line.id.Contains(filter) || line.text.Contains(filter))
+                    matches.Add(line);
+            }
+            selectedFrom = review.lines;
+            selectedFilter = filter;
+            selectedPending = pending;
+            return selected = matches;
         }
 
         static string Promote(string dictionary, string word, string reading)
@@ -454,6 +504,7 @@ namespace UMecari.Editor
             history.AddRange(review.lines.Where(x => !retained.Contains(x)));
             boundSource = source;
             review.history = history;
+            InvalidateSelection();
             review.lines = next;
             page = 0;
             message = $"日本語 {next.Count} 件。確定前に自動提案を確認してください。";
@@ -465,14 +516,19 @@ namespace UMecari.Editor
             return Convert.ToBase64String(sha.ComputeHash(Utf8.GetBytes(text)));
         }
 
-        string Display(Line line)
+        string Display(Line line) => DisplayForExport(line, null);
+
+        string DisplayForExport(Line line, List<int> hidden)
         {
             var always = new HashSet<string>((review.alwaysRuby ?? "").Split(' ', '　'));
             var never = new HashSet<string>((review.neverRuby ?? "").Split(' ', '　'));
             var visible = line.ruby.Where(s =>
             {
                 string word = line.text.Substring(s.start, s.end - s.start);
-                return !never.Contains(word) && (grade == 0 || always.Contains(word) || MecariGrades.NeedsRuby(word, grade));
+                bool show = !never.Contains(word) &&
+                    (grade == 0 || always.Contains(word) || MecariGrades.NeedsRuby(word, grade));
+                if (!show && !string.IsNullOrEmpty(s.reading)) hidden?.Add(s.start);
+                return show;
             }).ToList();
             return ScenarioRuby.Format(line.text, visible, format);
         }
@@ -662,7 +718,7 @@ namespace UMecari.Editor
             }
             catch (OperationCanceledException) { message = "中断しました。校正を保存して再開できます。"; }
             catch (Exception e) { message = e.Message; }
-            finally { operation = null; if (this) Repaint(); }
+            finally { operation = null; InvalidateSelection(); if (this) Repaint(); }
         }
 
         void Save(string name, string extension, string content)
@@ -684,6 +740,8 @@ namespace UMecari.Editor
         {
             var rows = Read(out int id, out int locale, out int text);
             RequireBinding();
+            if (review.lines.Count == 0 || review.lines.Any(x => x.locale != target))
+                throw new InvalidOperationException("対象言語の台詞がありません。言語と列を確認して取り込んでください。");
             var index = review.lines.ToDictionary(x => (x.id, x.locale));
             var output = new StringBuilder();
             var records = new List<string[]>();
@@ -701,18 +759,24 @@ namespace UMecari.Editor
                         x.fingerprint != rowVersion(x.text) || !string.IsNullOrEmpty(x.warning) ||
                         (includeBraille && x.text.Length > 0 && (!x.confirmed || !BrailleCurrent(x, cellsVersion))))
                         throw new InvalidOperationException($"ID {row[id]} の再取込、生成または確認が必要です。");
-                    display = Display(x);
-                    output.Append(JsonUtility.ToJson(new Data
+                    index.Remove((row[id], target));
+                    var hidden = table ? null : new List<int>();
+                    display = DisplayForExport(x, hidden);
+                    if (!table) output.Append(JsonUtility.ToJson(new Data
                     {
                         id = x.id, locale = x.locale, text = x.text, display = display,
                         sourceHash = x.sourceHash, brailleVersion = includeBraille ? x.brailleVersion : "",
-                        ruby = x.ruby.Where(s => s.reading != "").ToList(),
+                        ruby = x.ruby.Where(s => s.reading != "").ToList(), hiddenRubyStarts = hidden,
                         spacedKana = includeBraille ? x.spacedKana : "", braille = includeBraille ? x.braille : "",
                         reverse = includeBraille ? x.reverse : ""
                     })).Append('\n');
                 }
-                records.Add(row.Concat(new[] { display }).ToArray());
+                if (table) records.Add(row.Concat(new[] { display }).ToArray());
             }
+            // Read rejects duplicate IDs within a locale. Any unmatched review row
+            // therefore disappeared from the input since the last import.
+            if (index.Count != 0)
+                throw new InvalidOperationException($"ID {index.Values.First().id} が台本にありません。再度取り込んでください。");
             return table ? ScenarioTable.Write(records, Separator, spreadsheet) : output.ToString();
         }
     }

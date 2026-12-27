@@ -14,6 +14,7 @@ public sealed class OfflineDialogue : MonoBehaviour
     {
         public int schemaVersion;
         public Span[] ruby;
+        public int[] hiddenRubyStarts;
         public string id, locale, text, display, braille;
     }
 
@@ -77,6 +78,10 @@ public sealed class OfflineDialogue : MonoBehaviour
         foreach (var span in line.ruby ?? Array.Empty<Span>())
         {
             if (stop <= span.start) break;
+            // A hidden reading can look exactly like literal text after the word.
+            // New exports provide the sorted UTF-16 starts. Older exports omit them.
+            if (line.hiddenRubyStarts != null && Array.BinarySearch(line.hiddenRubyStarts, span.start) >= 0)
+                continue;
             if (stop < span.end) { stop = span.start; break; }
             string suffix = "(" + span.reading + ")";
             int pos = span.end + extra;
