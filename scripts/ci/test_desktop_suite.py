@@ -3,6 +3,7 @@ import hashlib
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -64,6 +65,16 @@ class Controls(unittest.TestCase):
         self.assertEqual(set(suite.catalog()), set(suite.player.EXPECTED))
         with self.assertRaises(ValueError):
             suite.runner("unknown")
+
+    def test_mac_architecture_check(self):
+        exe, lib = Path("Game.app/Contents/MacOS/Game"), Path("libmecari_capi.dylib")
+        with patch.object(suite.subprocess, "run") as run:
+            suite.verify_mac_architectures(exe, lib)
+        # Apple lipo treats every argument after -verify_arch as an architecture.
+        checks = [c.args[0] for c in run.call_args_list if "-verify_arch" in c.args[0]]
+        self.assertEqual(checks, [["lipo", exe, "-verify_arch", "arm64"],
+                                  ["lipo", lib, "-verify_arch", "arm64", "x86_64"]])
+        self.assertTrue(all(c.kwargs["check"] for c in run.call_args_list))
 
     def test_mac_bundle(self):
         with tempfile.TemporaryDirectory() as temp:

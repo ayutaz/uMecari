@@ -112,6 +112,13 @@ def stage(root, archive):
         print(player.sha256(archive) + "  " + archive.name)
 
 
+def verify_mac_architectures(exe, lib):
+    subprocess.run(["lipo", exe, "-verify_arch", "arm64"], check=True)
+    subprocess.run(["lipo", lib, "-verify_arch", "arm64", "x86_64"], check=True)
+    for f in (exe, lib):
+        subprocess.run(["lipo", f, "-archs"], check=True)
+
+
 def run(root, archive):
     label, backend, unity = NAME.fullmatch(archive.name).groups()
     if (sys.platform, platform.machine()) != (("darwin", "arm64") if label == MAC else ("linux", "x86_64")):
@@ -124,10 +131,7 @@ def run(root, archive):
     print("DESKTOP_HOST", platform.system(), platform.release(), platform.machine(), archive.name,
           player.sha256(archive), player.sha256(lib), flush=True)
     if label == MAC:
-        for f in (exe, lib):
-            subprocess.run(["lipo", "-verify_arch", "arm64", f], check=True)
-            subprocess.run(["lipo", "-archs", f], check=True)
-        subprocess.run(["lipo", "-verify_arch", "x86_64", lib], check=True)
+        verify_mac_architectures(exe, lib)
         # A locally cross-built Player and its library can have different signatures.
         for f in (exe.parents[2], lib):
             result = subprocess.run(["codesign", "--verify", "--strict", f], capture_output=True, timeout=60)
