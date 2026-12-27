@@ -10,6 +10,8 @@ uMecari is an unofficial, community-maintained SDK for Google Mecari. It is not 
 
 Target version 0.1.0. The published preview still uses the earlier package contents.
 
+- Block scenario export when the target locale changes or reviewed IDs disappear. Reuse filtered pages across repaints and reset pagination on a new search.
+- Include hidden ruby starts in JSON Lines so the standalone typewriter can distinguish literal parentheses from annotations after grade filtering.
 - Avoid copying the unfiltered review on each repaint and limit work per update during incremental generation.
 - Keep the standalone dialogue sample's navigation accessible by scrolling long text.
 - Preserve comments and explicit flat accents when promoting the same dictionary reading.

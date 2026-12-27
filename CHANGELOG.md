@@ -12,6 +12,8 @@ This file also covers repository-level changes (native build, CI, docs, tests).
 
 Target 0.1.0. Publication and native host checks are pending.
 
+- Block scenario export when the target locale changes or reviewed IDs disappear. Reuse filtered pages across repaints and reset pagination on a new search.
+- Include hidden ruby starts in JSON Lines so the standalone typewriter can distinguish literal parentheses from annotations after grade filtering.
 - Reuse unfiltered reviews during repaint. Yield during cached scans and avoid an additional Editor update after asynchronous analysis. Keep checkpoint intervals intact on sparse changes.
 - Scroll long dialogue independently of navigation in the SDK-free sample.
 - Check an exact local archive through upgrade, rollback and sample reimport. Sample managed and Unity allocations across repeated localization refreshes.

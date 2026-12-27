@@ -197,3 +197,25 @@ is available. Its Windows Editor refused startup with exit code 198 on this
 host because this patch requires [extended LTS access](https://unity.com/releases/unity-6/support).
 No candidate import or tests ran on that patch. Keep the exact patch separate
 from the 6000.0.85f2 results. The package minimum remains Unity 6000.0.
+
+### Filtered review and export checks
+
+Run the [creator checklist](SCENARIO_ja.md) in a fresh project. Keep the
+independent creator's notes separate from automated results.
+
+- Select a locale absent from the current review, then remove a reviewed ID
+  from a copy of the input. Both JSON Lines and the display table must refuse
+  the stale review. Reimport and check the remaining IDs before saving again.
+- The schema 1 JSON Lines field hiddenRubyStarts is an optional sorted array
+  of UTF-16 starts. The full ruby list stays available. Use the updated
+  sample and re-export older data if the text itself contains parenthesized
+  readings. The regression in the standalone Player reveals only the first
+  character of 一(いち)と本 at step one when the first annotation is hidden.
+- On Windows x64 with Unity 6000.3.19f1, import 10,000 records and clear the
+  filter between trials. Send an IMGUI KeyDown for 1 to the focused search
+  field and wait for the first Repaint showing 3,439 matches. After four
+  warmups the 80 samples per revision gave median / p95 / p99 times of
+  38.373 / 57.641 / 77.143 ms at 49e4fcb and 23.468 / 35.872 / 39.762 ms
+  with filtered list reuse. The probe timed Editor event dispatch through
+  repaint in the window. Hardware input and display latency were outside
+  the measurement. Repeat on the final candidate under comparable load.

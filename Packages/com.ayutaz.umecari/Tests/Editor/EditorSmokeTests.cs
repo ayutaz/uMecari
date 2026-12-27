@@ -249,12 +249,70 @@ namespace UMecari.Tests.Editor
                 type.GetField("pending", flags).SetValue(window, true);
                 Assert.AreEqual(1, Rows().Count);
                 Assert.AreSame(lines[9999], Rows()[0]);
+                Assert.AreSame(Rows(), Rows(), "Repaint must reuse the pending selection");
                 type.GetField("filter", flags).SetValue(window, "9998");
                 Assert.IsEmpty(Rows());
                 type.GetField("pending", flags).SetValue(window, false);
                 Assert.AreSame(lines[9998], Rows()[0]);
+                Assert.AreSame(Rows(), Rows(), "Repaint must reuse the filtered selection");
             }
             finally { UnityEngine.Object.DestroyImmediate(window); }
+        }
+
+        [Test]
+        public void Scenario_ExportRejectsDeletedRowsAndUnmatchedLocale()
+        {
+            var window = UnityEngine.ScriptableObject.CreateInstance<UMecari.Editor.ScenarioWindow>();
+            string path = System.IO.Path.GetTempFileName();
+            try
+            {
+                const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+                var type = window.GetType();
+                type.GetField("source", flags).SetValue(window, path);
+                const string header = "id,locale,text\n";
+                System.IO.File.WriteAllText(path, header + "1,ja,一\n2,en,One\n");
+                type.GetMethod("Import", flags).Invoke(window, null);
+                var export = type.GetMethod("BuildOutput", flags);
+                var dict = MecariDictionary.Parse("");
+                var version = (System.Func<string,string>)type.GetMethod("RowVersion", flags)
+                    .Invoke(window, new object[] { dict });
+                var so = new SerializedObject(window);
+                var line = so.FindProperty("review.lines").GetArrayElementAtIndex(0);
+                line.FindPropertyRelative("fingerprint").stringValue = version("一");
+                var ruby = line.FindPropertyRelative("ruby");
+                ruby.arraySize = 1;
+                var span = ruby.GetArrayElementAtIndex(0);
+                span.FindPropertyRelative("end").intValue = 1;
+                span.FindPropertyRelative("reading").stringValue = "いち";
+                so.FindProperty("grade").intValue = 1;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                string Output(bool table) => (string)export.Invoke(window, new object[] { table });
+                StringAssert.Contains("\"hiddenRubyStarts\":[0]", Output(false));
+                StringAssert.Contains("\"reading\":\"いち\"", Output(false));
+                CollectionAssert.AreEqual(new[] { "2", "en", "One", "One" }, ScenarioTable.Parse(Output(true))[2]);
+                type.GetField("grade", flags).SetValue(window, 0);
+                StringAssert.Contains("\"hiddenRubyStarts\":[]", Output(false));
+                StringAssert.Contains("一(いち)", Output(true));
+                void Reject(bool table)
+                {
+                    var e = Assert.Throws<TargetInvocationException>(() => export.Invoke(window, new object[] { table }));
+                    Assert.IsInstanceOf<System.InvalidOperationException>(e.InnerException);
+                }
+                type.GetField("target", flags).SetValue(window, "ja-JP");
+                Reject(false);
+                Reject(true);
+                type.GetField("target", flags).SetValue(window, "ja");
+                System.IO.File.WriteAllText(path, header + "2,en,One\n");
+                Reject(false);
+                Reject(true);
+                type.GetMethod("Import", flags).Invoke(window, null);
+                Reject(false);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(window);
+                System.IO.File.Delete(path);
+            }
         }
 
         [Test]

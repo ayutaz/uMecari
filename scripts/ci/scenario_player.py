@@ -144,6 +144,16 @@ public class DisplayProbe : MonoBehaviour
             Application.Quit(3);
             yield break;
         }
+        // A grade-hidden reading may also appear literally in the author's text.
+        const string hiddenJson = @"{""text"":""一(いち)と本"",""display"":""一(いち)と本(ほん)"",""ruby"":[{""start"":0,""end"":1,""reading"":""いち""},{""start"":6,""end"":7,""reading"":""ほん""}],""hiddenRubyStarts"":[0]}";
+        var hidden = JsonUtility.FromJson<OfflineDialogue.Line>(hiddenJson);
+        if (OfflineDialogue.Reveal(hidden, 1) != "一" ||
+            OfflineDialogue.Reveal(hidden, 5) != "一(いち)" ||
+            OfflineDialogue.Reveal(hidden, 7) != hidden.display)
+        {
+            Application.Quit(9);
+            yield break;
+        }
         foreach (var cluster in new[] { "葛\U000E0100", "か\u3099", "ｶﾞ", "👩‍💻", "🇯🇵", "👍🏽" })
         {
             var line = new OfflineDialogue.Line { text = cluster+"!", display = cluster+"!" };
