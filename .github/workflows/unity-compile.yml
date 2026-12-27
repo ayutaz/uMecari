@@ -105,5 +105,6 @@ jobs:
         run: |
           python3 -I scripts/ci/desktop_consumer.py --self-test
           python3 -I scripts/ci/player_run.py self-test
+          python3 -IB scripts/ci/test_desktop_suite.py
       - name: Self-test of the checker
         run: python3 -I scripts/ci/check_unity_package.py --self-test

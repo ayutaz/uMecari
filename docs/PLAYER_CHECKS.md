@@ -164,3 +164,48 @@ Unity version, scripting backend, the native build info from the summary, and th
 - Helpers: `scripts/ci/player_run.py` (plan / extract / native-info / check-smoke / bench-summary /
   summary; `python3 -I scripts/ci/player_run.py self-test` runs its negative controls) and
   `scripts/ci/stage_player.sh`.
+
+## Six offline cases on hosted Linux and macOS
+
+Use this opt-in mode of Player Run for a **reviewed** temporary draft.
+It executes a prebuilt Player. It cannot validate either host's Editor.
+Stage Linux Mono and IL2CPP separately. A Windows build of the macOS
+Mono Player does not cover macOS IL2CPP. Use a Mac for the latter.
+
+From the repository root, point PLAYER at a fresh build directory containing
+one Linux executable or one top-level .app. Use a new empty directory for
+STAGING. Set OS to linux-x86_64 or macos-arm64, BACKEND to mono or il2cpp
+and UNITY to the exact patch. Run the two commands for each build.
+
+~~~sh
+ZIP="umecari-player-$OS-$BACKEND-$UNITY.zip"
+python3 -IB scripts/ci/desktop_suite.py stage "$PLAYER" "$STAGING/$ZIP" >> "$STAGING/SHA256SUMS"
+~~~
+
+Check the files in each archive for private paths, data and credentials.
+Verify the bundled native plugin against the package, and check every digest
+against its ZIP. Record the SHA-256 of SHA256SUMS separately. Upload only
+these reviewed files to the authorized player-check draft. Select the trusted
+workflow ref and supply the recorded digest as desktop_sha256. Leave model
+and bench at their defaults. An empty digest selects the original
+single-model workflow, which transfers ZIPs through Actions artifacts.
+
+~~~sh
+gh workflow run player-run.yml --ref "$REF" -f release_tag="$DRAFT" -f desktop_sha256="$DIGEST"
+~~~
+
+Each hosted runner downloads directly from the draft. This job needs contents
+write access to read drafts. Checkout does not persist credentials and only the
+download shell step receives GH_TOKEN. The suite starts with a cleared
+environment, checks the pinned manifest and Player, verifies the five model
+hashes from the SDK catalog, and runs the weather and negative temperature
+cases offline. It leaves no Player archive or raw Player log in Actions
+artifacts. Use only trusted builds. The digest ties results to reviewed bytes
+and cannot establish the trustworthiness of the original build.
+
+Collect the run ID, attempt, commit, DESKTOP_HOST and six DESKTOP_PASS
+lines per asset, then check the Report job. Review macOS architecture,
+signature and Gatekeeper results separately from functional execution.
+Successful execution alone does not demonstrate notarization.
+Keep the verified ZIPs and results locally before removing only the
+authorized temporary draft. Repeat with the actual release payload.
