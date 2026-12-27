@@ -36,7 +36,7 @@ ASSET_RE = re.compile(
     r"-(?P<unity>6000\.[0-9]{1,2}\.[0-9]{1,3}[abfp][0-9]{1,3})\.zip$"
 )
 RUNNERS = {"linux-x86_64": "ubuntu-24.04", "windows-x64": "windows-2022"}
-PLATFORMS = {"linux-x86_64": "LinuxPlayer", "windows-x64": "WindowsPlayer"}
+PLATFORMS = {"linux-x86_64": "LinuxPlayer", "windows-x64": "WindowsPlayer", "macos-arm64": "OSXPlayer"}
 SCRIPTING = {"mono": "Mono", "il2cpp": "IL2CPP"}
 LIB_NAMES = {"linux-x86_64": "libmecari_capi.so", "windows-x64": "mecari_capi.dll"}
 MODEL_RE = re.compile(r"(\.bin|\.bin\.xz)$|^mecari_.*\.bin", re.IGNORECASE)

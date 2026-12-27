@@ -1,3 +1,7 @@
+# Set desktop_sha256 to the independently reviewed manifest digest for a direct
+# draft download on each Linux or macOS runner. This runs all five models and
+# the temperature regression, without transferring Player ZIPs through artifacts.
+# Single-model mode follows the original Plan / Fetch / Run pipeline below.
 # Run locally built Unity players (Windows x64, Linux x86_64; Mono or IL2CPP) headless on
 # GitHub-hosted runners. NO Unity license is needed: a built player does not activate a license,
 # only the Editor does. The players are built by a maintainer (e.g. on a Mac with
@@ -42,6 +46,10 @@ on:
         description: Tag name of the temporary DRAFT release holding the players (player-check-...)
         type: string
         required: true
+      desktop_sha256:
+        description: SHA-256 of reviewed SHA256SUMS for the six-case Linux and macOS suite. Leave empty for single-model runs.
+        type: string
+        default: ""
       assets:
         description: Comma-separated player zip names; empty = every umecari-player-*.zip in the draft
         type: string
@@ -70,6 +78,7 @@ concurrency:
 env:
   RELEASE_TAG: ${{ inputs.release_tag }}
   MODEL: ${{ inputs.model }}
+  DESKTOP_SHA: ${{ inputs.desktop_sha256 }}
   BENCH: ${{ inputs.bench }}
   BENCH_ITERATIONS: ${{ inputs.bench_iterations }}
   MODEL_RELEASE: models-20261212
@@ -97,6 +106,9 @@ jobs:
         run: |
           set -euo pipefail
           bad=0
+          if [[ -n "$DESKTOP_SHA" ]]; then
+            [[ "$DESKTOP_SHA" =~ ^[0-9a-f]{64}$ && "$BENCH" == false && "$MODEL" == prons_pitch ]] || exit 1
+          fi
           [[ "$RELEASE_TAG" =~ ^player-check-[A-Za-z0-9._-]{1,80}$ ]] || { echo "::error::release_tag must match ^player-check-[A-Za-z0-9._-]{1,80}\$"; bad=1; }
           { [[ "$ASSETS" =~ ^[A-Za-z0-9._,\ -]*$ ]] && [ "${#ASSETS}" -le 2000 ]; } || { echo "::error::assets may only contain [A-Za-z0-9._-], commas and spaces (at most 2000 characters)"; bad=1; }
           [[ "$MODEL" =~ ^(readings|readings_pitch|prons|prons_pitch)$ ]] || { echo "::error::model must be readings, readings_pitch, prons or prons_pitch"; bad=1; }
@@ -121,22 +133,72 @@ jobs:
             exit 1
           fi
           jq -r '.assets[].name' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/names.txt"
-          echo "assets in the draft:"; cat "$RUNNER_TEMP/names.txt"
-          matrix="$(python3 -I -X utf8 scripts/ci/player_run.py plan --names-file "$RUNNER_TEMP/names.txt" --assets "$ASSETS")"
+          echo "Draft asset count $(wc -l < "$RUNNER_TEMP/names.txt")"
+          if [[ -n "$DESKTOP_SHA" ]]; then
+            matrix="$(python3 -IB scripts/ci/desktop_suite.py plan "$RUNNER_TEMP/names.txt" "$ASSETS")"
+          else
+            matrix="$(python3 -I -X utf8 scripts/ci/player_run.py plan --names-file "$RUNNER_TEMP/names.txt" --assets "$ASSETS")"
+          fi
           if grep -qx SHA256SUMS "$RUNNER_TEMP/names.txt"; then has_sums=true; else has_sums=false; fi
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "has_sums=$has_sums" >> "$GITHUB_OUTPUT"
           {
             echo "## Player run plan"
             echo
-            echo "Draft release \`$RELEASE_TAG\`, model \`$MODEL\`, bench \`$BENCH\` (iterations $BENCH_ITERATIONS), SHA256SUMS in the draft: $has_sums"
+            echo "Draft release \`$RELEASE_TAG\`, default model \`$MODEL\`, bench \`$BENCH\` (iterations $BENCH_ITERATIONS), SHA256SUMS in the draft: $has_sums"
             echo
             echo "| Asset | OS | Backend | Unity | Runner |"
             echo "|---|---|---|---|---|"
             jq -r '.[] | "| \(.asset) | \(.os) | \(.backend) | \(.unity) | \(.runner) |"' <<<"$matrix"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  desktop:
+    name: Desktop smoke ${{ matrix.asset }}
+    needs: plan
+    if: inputs.desktop_sha256 != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    # GitHub requires write access to read a draft. Keep the token in the
+    # download step. No Player bytes or raw logs are staged as Actions artifacts.
+    permissions:
+      contents: write
+    env:
+      ASSET: ${{ matrix.asset }}
+      DIGEST: ${{ inputs.desktop_sha256 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Prepare headless display
+        if: runner.os == 'Linux'
+        run: |
+          command -v xvfb-run || { sudo apt-get update -qq && sudo apt-get install -y -qq xvfb; }
+      - name: Fetch the reviewed draft directly
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$RELEASE_TAG" -R "$REPO" --json isDraft --jq .isDraft)" = true
+          gh release download "$RELEASE_TAG" -R "$REPO" -D "$RUNNER_TEMP/verified" -p "$ASSET" -p SHA256SUMS
+      - name: Verify pinned manifest and run six offline cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          env -i PATH="$PATH" HOME="$HOME" LANG=en_US.UTF-8 python3 -IB -X utf8 scripts/ci/desktop_suite.py run "$RUNNER_TEMP/verified" "$ASSET" "$DIGEST"
+
   fetch:
+    if: inputs.desktop_sha256 == ''
     # Separate job so that only downloading needs write access: the job that executes the
     # player (run) has a read-only token.
     name: Fetch ${{ matrix.asset }}
@@ -194,7 +256,7 @@ jobs:
     needs: [plan, fetch]
     # Run the players whose fetch succeeded even if another fetch failed (a missing zip fails
     # its own run at the artifact download).
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.desktop_sha256 == '' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -436,7 +498,7 @@ jobs:
 
   report:
     name: Report
-    needs: [plan, fetch, run]
+    needs: [plan, fetch, run, desktop]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -446,7 +508,13 @@ jobs:
           PLAN_RESULT: ${{ needs.plan.result }}
           FETCH_RESULT: ${{ needs.fetch.result }}
           RUN_RESULT: ${{ needs.run.result }}
+          DESKTOP_RESULT: ${{ needs.desktop.result }}
         run: |
+          if [[ -n "$DESKTOP_SHA" ]]; then
+            echo "Desktop suite $DESKTOP_RESULT for manifest $DESKTOP_SHA" >> "$GITHUB_STEP_SUMMARY"
+            [[ "$PLAN_RESULT" == success && "$DESKTOP_RESULT" == success ]] || exit 1
+            exit 0
+          fi
           {
             echo "## Player run result"
             echo
