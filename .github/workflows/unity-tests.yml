@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        unityVersion: ${{ fromJSON(inputs.suite == 'baseline' && '["6000.0.85f2"]' || '["6000.0.87f1","6000.3.30f1"]') }}
+        unityVersion: ${{ fromJSON(inputs.suite == 'baseline' && '["6000.0.85f2"]' || inputs.suite == 'current' && '["6000.3.30f1"]' || '["6000.0.87f1","6000.3.30f1"]') }}
         testMode: [editmode, playmode]
     steps:
       - name: Checkout
