@@ -4,23 +4,16 @@
 # Windows in the windows-il2cpp container on windows-2022, macOS on a macOS runner.
 #
 # MANUAL ONLY (workflow_dispatch), on GitHub-hosted runners only (no self-hosted runner).
-# Why: the Unity Editor does not start without an activated Unity license on any runner, and
-# the license secrets (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL) are not
-# configured yet. Without them a run FAILS in the License job with "Unity license missing"; it
-# never ends green with skipped Unity jobs. See docs/CI_SETUP.md.
-#
-# To run on pushes once the secrets exist, add under `on:`
-#   push:
-#     branches: [main, develop]
-#     paths: ["Assets/**", "Packages/**", "ProjectSettings/**", "native/**", "scripts/**",
-#             ".github/workflows/unity-il2cpp.yml"]
-# Do not add `pull_request`: fork / Dependabot PRs never receive secrets, so their runs would
-# always fail in the License job.
 name: Unity IL2CPP
 
 on:
   workflow_dispatch:
     inputs:
+      targets:
+        description: Build all targets or isolate the macOS queue for a retry
+        type: choice
+        options: [all, linux-windows, macos]
+        default: all
       unityVersion:
         description: Unity editor version
         type: string
@@ -30,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.targets }}
   cancel-in-progress: false
 
 env:
@@ -53,21 +46,26 @@ jobs:
     if: needs.license.outputs.available == 'true'
     uses: ./.github/workflows/native-build.yml
     with:
-      platforms: linux-x86_64,windows-x64,macos-arm64,macos-x86_64
+      platforms: >-
+        ${{ inputs.targets == 'linux-windows' && 'linux-x86_64,windows-x64'
+          || inputs.targets == 'macos' && 'macos-arm64,macos-x86_64'
+          || 'linux-x86_64,windows-x64,macos-arm64,macos-x86_64' }}
 
   build:
     name: IL2CPP ${{ matrix.targetPlatform }}
     needs: [license, native-lib]
     if: needs.license.outputs.available == 'true'
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{ matrix.targetPlatform == 'StandaloneLinux64' && 'ubuntu-24.04'
+        || matrix.targetPlatform == 'StandaloneWindows64' && 'windows-2022' || 'macos-15' }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { targetPlatform: StandaloneLinux64, runner: ubuntu-24.04 }
-          - { targetPlatform: StandaloneWindows64, runner: windows-2022 }
-          - { targetPlatform: StandaloneOSX, runner: macos-15 }
+        targetPlatform: >-
+          ${{ fromJSON(inputs.targets == 'linux-windows' && '["StandaloneLinux64","StandaloneWindows64"]'
+            || inputs.targets == 'macos' && '["StandaloneOSX"]'
+            || '["StandaloneLinux64","StandaloneWindows64","StandaloneOSX"]') }}
     defaults:
       run:
         shell: bash
@@ -148,11 +146,22 @@ jobs:
           [ -d build/unity ] && sudo chown -R "$(id -u):$(id -g)" build/unity
           true
 
+      - name: Verify macOS arm64 IL2CPP on the build host
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          zip="umecari-player-macos-arm64-il2cpp-$UNITY_VERSION.zip"
+          python3 -IB scripts/ci/desktop_suite.py stage "build/unity/StandaloneOSX" "$work/$zip" > "$work/SHA256SUMS"
+          digest="$(shasum -a 256 "$work/SHA256SUMS" | cut -d' ' -f1)"
+          env -i PATH="$PATH" HOME="$HOME" TMPDIR="$RUNNER_TEMP" LANG=en_US.UTF-8 \
+            python3 -IB scripts/ci/desktop_suite.py run "$work" "$zip" "$digest"
+
       - name: Build summary
         env:
           TARGET: ${{ matrix.targetPlatform }}
         run: |
-          if [ "$TARGET" = StandaloneLinux64 ]; then note="built; executed by the headless smoke job"; else note="build only (not executed on CI)"; fi
+          if [ "$TARGET" = StandaloneLinux64 ]; then note="built; executed by the headless smoke job"; elif [ "$TARGET" = StandaloneOSX ]; then note="ran six cases on macOS arm64"; else note="build only (not executed on CI)"; fi
           echo "| $TARGET (IL2CPP) | built | $note |" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload build
@@ -166,8 +175,8 @@ jobs:
   smoke-linux:
     name: Run StandaloneLinux64 IL2CPP (headless smoke)
     needs: build
-    # Linux is built in every configuration; run even if Windows/macOS failed.
-    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    # Run the Linux checks even if another build failed, unless only macOS was requested.
+    if: ${{ !cancelled() && inputs.targets != 'macos' && needs.build.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

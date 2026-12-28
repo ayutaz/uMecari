@@ -66,7 +66,7 @@ CI is split by whether a job needs a Unity license:
 | Unity C# compiles (package, samples) | Unity Compile (without the Editor) | Unity Tests / Build (the Editor's own compiler and asset import) | Unity 6000.0.87f1 and 6000.3.19f1 on macOS arm64 |
 | EditMode / PlayMode tests (Unity glue: `UnityWebRequest`, StreamingAssets, lifecycle, native backend in the Editor) | — | Unity Tests (project matrix or 6000.0.85f2 baseline, all required NUnit cases) | 6000.0.87f1 and 6000.3.19f1: EditMode 4/4, PlayMode 34/34 |
 | PluginImporter settings honoured by Unity (`.meta` per platform) | layout / `.meta` presence only (Unity Compile, Release verify-package) | player builds | all players below |
-| Standalone players | — | Unity Build (Mono) and IL2CPP: Linux built **and run** headless; Windows / macOS build only | macOS Mono player run (6000.0.87f1 arm64 + x86_64 under Rosetta, 6000.3.19f1) |
+| Standalone players | — | Unity Build (Mono) and IL2CPP: Linux runs headless. The IL2CPP workflow also exercises macOS arm64. Windows is build only | macOS Mono player run (6000.0.87f1 arm64 + x86_64 under Rosetta, 6000.3.19f1) |
 | Android / iOS players | native libraries only (Native Mobile) | Unity Build: APK and Xcode project **build / export only** | IL2CPP players run in the iOS Simulator and on an arm64 Android emulator (6000.3.19f1) |
 | WebGL player | WebGL archive + node smoke (Native WebGL) | WebGL: build + headless Chromium smoke (+ Pages deploy) | 6000.0.87f1 and 6000.3.19f1 builds in headless Chrome |
 | Release tarball | Release `verify-package`: layout check + .NET tests against the packaged linux-x86_64 library | Release install test: fresh Unity project, EditMode + PlayMode | local `file:` / `git+file://` / `.tgz` installs (6000.3.19f1) |
@@ -457,3 +457,9 @@ WebGL deployment is opt-in. Use `-f deploy=false -f unityVersion=6000.3.19f1`
 for verification. The webgl-build artifact excludes the analysis model.
 The browser job and any explicitly requested Pages job restore the pinned
 model and verify its digest before serving the site.
+
+The Unity IL2CPP workflow defaults to all three targets. To isolate runner
+capacity failures, select `targets=linux-windows` and `targets=macos` on
+the same reviewed revision with the same Editor version. Collect both
+results. The macOS job runs the five offline model checks and the temperature
+case on the build host before uploading the model-free build.
