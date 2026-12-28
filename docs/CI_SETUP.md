@@ -3,7 +3,7 @@
 The GitHub Actions workflows under `.github/workflows/`, the secrets they need, and how to run
 them from the `gh` CLI. Every workflow runs on GitHub-hosted runners; there is no self-hosted
 runner. In short: license-free checks run on every push / PR; Unity Editor workflows are
-manual-only because they need a Unity license (not configured in this repository).
+manual-only because they need a Unity license.
 
 **Contents:** [CI design](#ci-design) · [Workflows](#workflows) · [Current state](#current-state) ·
 [Secrets](#secrets) · [Compatibility workflow](#compatibility-workflow-design) ·
@@ -64,9 +64,9 @@ CI is split by whether a job needs a Unity license:
 | Real inference through the C ABI | .NET native-backed tests (linux-x86_64; macos-arm64 on `main` / manual), Native Build smoke, Native Mobile iOS Simulator C smoke, Native WebGL node smoke | — | — |
 | Agreement with the official Mecari CLI | Compatibility (Linux x86_64) | — | Linux aarch64 (Docker) run, see the state table |
 | Unity C# compiles (package, samples) | Unity Compile (without the Editor) | Unity Tests / Build (the Editor's own compiler and asset import) | Unity 6000.0.87f1 and 6000.3.19f1 on macOS arm64 |
-| EditMode / PlayMode tests (Unity glue: `UnityWebRequest`, StreamingAssets, lifecycle, native backend in the Editor) | — | Unity Tests (6000.0.87f1, 6000.3.30f1; fails if `NativeBackendTests` did not run) | 6000.0.87f1 and 6000.3.19f1: EditMode 4/4, PlayMode 34/34 |
+| EditMode / PlayMode tests (Unity glue: `UnityWebRequest`, StreamingAssets, lifecycle, native backend in the Editor) | — | Unity Tests (project matrix or 6000.0.85f2 baseline, all required NUnit cases) | 6000.0.87f1 and 6000.3.19f1: EditMode 4/4, PlayMode 34/34 |
 | PluginImporter settings honoured by Unity (`.meta` per platform) | layout / `.meta` presence only (Unity Compile, Release verify-package) | player builds | all players below |
-| Standalone players | — | Unity Build (Mono) and IL2CPP: Linux built **and run** headless; Windows / macOS build only | macOS Mono player run (6000.0.87f1 arm64 + x86_64 under Rosetta, 6000.3.19f1) |
+| Standalone players | — | Unity Build (Mono) and IL2CPP: Linux runs headless. The IL2CPP workflow also exercises macOS arm64. Windows is build only | macOS Mono player run (6000.0.87f1 arm64 + x86_64 under Rosetta, 6000.3.19f1) |
 | Android / iOS players | native libraries only (Native Mobile) | Unity Build: APK and Xcode project **build / export only** | IL2CPP players run in the iOS Simulator and on an arm64 Android emulator (6000.3.19f1) |
 | WebGL player | WebGL archive + node smoke (Native WebGL) | WebGL: build + headless Chromium smoke (+ Pages deploy) | 6000.0.87f1 and 6000.3.19f1 builds in headless Chrome |
 | Release tarball | Release `verify-package`: layout check + .NET tests against the packaged linux-x86_64 library | Release install test: fresh Unity project, EditMode + PlayMode | local `file:` / `git+file://` / `.tgz` installs (6000.3.19f1) |
@@ -163,7 +163,8 @@ history: [STATUS.md](STATUS.md).
 | Native WebGL | ✅ Emscripten 3.1.38 and 4.0.19 archives, node smoke, `UMecariUCaseMap` symbol check. |
 | Benchmark | ✅ harness only: `quick=true` [run 49747325095](https://github.com/ayutaz/uMecari/actions/runs/49747325095) on `main` `7d20004` (2026-12-16): the C# runner ran on `ubuntu-24.04`, `macos-15` and `windows-2025` (first Windows run) with all four models, 391 sentences, 0 errors; the native C / Python ctypes runners ran on Linux and macOS and are reported as skipped on Windows. A quick run is not a benchmark result; no full (non-quick) run on GitHub yet. <!-- TODO(verify): full benchmark.yml run (weekly schedule) --> |
 | Player Run | ✅ [run 49732709768](https://github.com/ayutaz/uMecari/actions/runs/49732709768): Windows x64 Mono, Linux x86_64 Mono and Linux x86_64 IL2CPP players (Unity 6000.3.19f1, built on macOS) ran with the real model, `isRealInference` true. Details in [PLAYER_CHECKS.md](PLAYER_CHECKS.md#last-result). |
-| Unity Tests, Unity Build, Unity IL2CPP, WebGL | ⏳ manual only, never run on GitHub (no Unity license secret, so a run would fail in its `License` job by design). |
+| Unity Tests | [Linux run 52334178130](https://github.com/ayutaz/uMecari/actions/runs/52334178130) passed 21 EditMode and 34 PlayMode cases (4 native) on 6000.3.30f1. Both 6000.0.87f1 jobs stopped before testing (XLTS, exit 198). The workflow failed overall. |
+| Unity Build, Unity IL2CPP, WebGL | Manual runs. Verify each target and its runtime result separately. |
 | Release | ✅ tag `v0.1.0-preview.2` ([run 49734193340](https://github.com/ayutaz/uMecari/actions/runs/49734193340)): every build / verify / package job green, including the `webgl` job (em 3.1.38 + 4.0.19 archives in the package); draft created; `Install test` skipped (no license) and run locally instead; `Publish upm branch` not requested. Published as a pre-release on 2026-12-16. Earlier: `v0.1.0-preview.1` ([run 49543431506](https://github.com/ayutaz/uMecari/actions/runs/49543431506)), `upm` branch pushed by hand. |
 | Publish upm branch | ✅ [run 49748709586](https://github.com/ayutaz/uMecari/actions/runs/49748709586) (`version=0.1.0-preview.2`, `source=release`, on the published release): `upm` `34ec9e7` → `7879f2b` (no force push), tag `upm/v0.1.0-preview.2`, tree identical to the release `.tgz`. `source=run` has not been used on GitHub. |
 
@@ -200,7 +201,7 @@ Set these under **Settings > Secrets and variables > Actions** (repository secre
 | Secret | Required | Content |
 |---|---|---|
 | `UNITY_EMAIL` | yes | Unity ID e-mail address |
-| `UNITY_PASSWORD` | yes | Unity ID password (the account must not use 2FA by authenticator app for CI activation) |
+| `UNITY_PASSWORD` | yes | Unity ID password |
 | `UNITY_LICENSE` | Personal license | Full contents of the `Unity_lic.ulf` file |
 | `UNITY_SERIAL` | Pro/Plus license | Serial key (use instead of `UNITY_LICENSE`) |
 
@@ -294,7 +295,9 @@ gh workflow run benchmark.yml -f quick=true                    # smoke of the ha
 gh workflow run player-run.yml -f release_tag=player-check-YYYYMMDD -f model=prons_pitch -f bench=false
 
 # Unity (manual only; fail in the License job until the Unity secrets are set)
-gh workflow run unity-tests.yml
+gh workflow run unity-tests.yml --ref develop
+# Separate evidence for the earlier patch. The project patch still requires XLTS access.
+gh workflow run unity-tests.yml --ref develop -f suite=baseline
 gh workflow run unity-build.yml -f unityVersion=6000.3.30f1
 gh workflow run unity-il2cpp.yml
 gh workflow run webgl.yml -f deploy=false          # build + smoke only
@@ -441,3 +444,22 @@ Run `actionlint` after editing any workflow.
 ## Development checks
 
 `check_upstream.py` validates the selected header and function inventories offline. `check_results.py --self-test` exercises rejection of incomplete result sets. The result guard checks a minimum count and sentinel cases, so complete reviewed inventories remain a release requirement. `expected_sha256` binds UPM publishing to a previously reviewed tarball when provided.
+
+### Interpreting manual verification
+
+The default Unity Tests matrix keeps the project patch and 6000.3.30f1. Run
+`gh workflow run unity-tests.yml --ref develop -f suite=baseline` for
+6000.0.85f2 separately or use `-f suite=current` for 6000.3.30f1 alone. The suite requires one fresh NUnit report per job and
+checks test identities, counters and results with `scripts/ci/check_results.py`.
+The License job checks presence only. Confirm activation in the Editor job.
+
+WebGL deployment is opt-in. Use `-f deploy=false -f unityVersion=6000.3.19f1`
+for verification. The webgl-build artifact excludes the analysis model.
+The browser job and any explicitly requested Pages job restore the pinned
+model and verify its digest before serving the site.
+
+The Unity IL2CPP workflow defaults to all three targets. To isolate runner
+capacity failures, select `targets=linux-windows` and `targets=macos` on
+the same reviewed revision with the same Editor version. Collect both
+results. The macOS job runs the five offline model checks and the temperature
+case on the build host before uploading the model-free build.

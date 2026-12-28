@@ -42,7 +42,7 @@ on:
       deploy:
         description: Deploy to GitHub Pages after the smoke test (main only)
         type: boolean
-        default: true
+        default: false
       unityVersion:
         description: Unity editor version
         type: string
@@ -258,7 +258,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: webgl-build
-          path: ${{ env.SITE_DIR }}
+          path: |
+            ${{ env.SITE_DIR }}
+            !${{ env.SITE_DIR }}/StreamingAssets/uMecari/${{ env.MODEL_FILE }}
           if-no-files-found: error
           retention-days: 7
 
@@ -273,6 +275,14 @@ jobs:
         with:
           name: webgl-build
           path: site
+
+      - name: Restore verified model
+        run: |
+          dir=site/StreamingAssets/uMecari
+          mkdir -p "$dir"
+          test ! -e "$dir/$MODEL_FILE"
+          curl -fsSL --retry 3 -o "$dir/$MODEL_FILE" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$MODEL_FILE"
+          echo "$MODEL_SHA256  $dir/$MODEL_FILE" | sha256sum -c -
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -442,6 +452,14 @@ jobs:
         with:
           name: webgl-build
           path: site
+
+      - name: Restore verified model
+        run: |
+          dir=site/StreamingAssets/uMecari
+          mkdir -p "$dir"
+          test ! -e "$dir/$MODEL_FILE"
+          curl -fsSL --retry 3 -o "$dir/$MODEL_FILE" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$MODEL_FILE"
+          echo "$MODEL_SHA256  $dir/$MODEL_FILE" | sha256sum -c -
 
       - name: Add .nojekyll
         run: touch site/.nojekyll
