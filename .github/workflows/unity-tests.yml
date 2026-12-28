@@ -1,23 +1,17 @@
 # Unity EditMode + PlayMode tests (GameCI unity-test-runner) with code coverage,
-# Unity 6000.0 LTS (6000.0.87f1) and 6000.3 (6000.3.30f1), real models.
-#
-# MANUAL ONLY (workflow_dispatch), on GitHub-hosted runners only (no self-hosted runner).
-# Why: the Unity Editor does not start without an activated Unity license on any runner, and
-# the license secrets (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL) are not
-# configured yet. Without them a run FAILS in the License job with "Unity license missing"; it
-# never ends green with skipped Unity jobs. The license-free checks that run on every push / PR
-# are .NET Tests, Unity Compile and Native Build. See docs/CI_SETUP.md.
-#
-# To run on pushes once the secrets exist, add under `on:`
-#   push:
-#     branches: [main, develop]
-#     paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"]
-# Do not add `pull_request`: fork / Dependabot PRs never receive secrets, so their runs would
-# always fail in the License job. Run this workflow manually for such PRs from a branch here.
+# Keep the project patch and current 6000.3 checks. The baseline option exercises
+# an additional 6000.0 patch without claiming coverage of the XLTS patch.
+# Manual only. A license presence check precedes actual Editor activation.
 name: Unity Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        type: choice
+        description: Project matrix, separate 6000.0 baseline, or 6000.3 only
+        options: [project, baseline, current]
+        default: project
 
 permissions:
   contents: read
@@ -60,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        unityVersion: ["6000.0.87f1", "6000.3.30f1"]
+        unityVersion: ${{ fromJSON(inputs.suite == 'baseline' && '["6000.0.85f2"]' || '["6000.0.87f1","6000.3.30f1"]') }}
         testMode: [editmode, playmode]
     steps:
       - name: Checkout
@@ -106,6 +100,9 @@ jobs:
           restore-keys: |
             Library-test-${{ matrix.unityVersion }}-
 
+      - name: Mark start of this Editor run
+        run: touch "$RUNNER_TEMP/umecari-start"
+
       - name: Run Unity tests
         id: tests
         uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
@@ -133,35 +130,23 @@ jobs:
           done
           true
 
-      - name: Require real-inference tests to have run
-        # TestModels.CreateNativeAnalyzerOrIgnore calls Assert.Ignore when the native library or
-        # a model is missing; the runner reports that as skipped, not failed. Skipped native
-        # tests must not pass this job.
-        if: matrix.testMode == 'playmode'
+      - name: Verify all required tests including native inference in PlayMode
+        env:
+          MODE: ${{ matrix.testMode }}
         run: |
-          python3 -I - test-results <<'PY'
-          import sys, xml.etree.ElementTree as ET
-          from pathlib import Path
-          files = sorted(Path(sys.argv[1]).glob("*.xml"))
-          if not files:
-              sys.exit("::error::no test result XML in test-results/")
-          native, bad = 0, []
-          for f in files:
-              for tc in ET.parse(f).getroot().iter("test-case"):
-                  name = tc.get("fullname", "")
-                  if ".NativeBackendTests." not in name:
-                      continue
-                  native += 1
-                  if tc.get("result") != "Passed":
-                      msg = tc.findtext("reason/message") or tc.findtext("failure/message") or ""
-                      bad.append(f"{name}: {tc.get('result')} {tc.get('label') or ''} {msg.strip()}")
-          print(f"NativeBackendTests: {native} run, {len(bad)} not passed")
-          for b in bad:
-              print(f"::error::{b}")
-          if native == 0:
-              sys.exit("::error::NativeBackendTests did not run")
-          sys.exit(1 if bad else 0)
-          PY
+          shopt -s nullglob
+          reports=(test-results/*.xml)
+          if (( ${#reports[@]} != 1 )); then
+            echo "::error::Expected one fresh NUnit test report"
+            exit 1
+          fi
+          case "$MODE" in
+            editmode) suite=editor ;;
+            playmode) suite=play ;;
+            *) exit 1 ;;
+          esac
+          python3 -I scripts/ci/check_results.py --suite "$suite" --report "${reports[0]}" \
+            --started "$RUNNER_TEMP/umecari-start" --exit-code 0
 
       - name: Coverage report
         if: ${{ !cancelled() && hashFiles('CodeCoverage/**/TestCoverageResults_*.xml') != '' }}
@@ -189,7 +174,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unity-test-results-${{ matrix.unityVersion }}-${{ matrix.testMode }}
-          path: test-results/
+          path: test-results/*.xml
+          if-no-files-found: error
           retention-days: 14
 
       - name: Upload coverage
