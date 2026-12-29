@@ -7,8 +7,6 @@ from pathlib import Path
 import re
 import threading
 
-from playwright.sync_api import sync_playwright
-
 
 class Local(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -74,6 +72,13 @@ def exercise(browser, url, args):
         print(label, state, flush=True)
 
 
+def check_link(bee, archive):
+    dag, = bee.glob("Player*.dag.json")
+    linked = set(re.findall(rb"libmecari_capi_webgl(?:_em[0-9]+)?\.a", dag.read_bytes()))
+    if linked != {f"libmecari_capi_webgl_{archive}.a".encode()}:
+        raise ValueError("Unexpected WebGL archives in Player DAG")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("player", "bee", "out"):
@@ -82,10 +87,9 @@ def main():
     parser.add_argument("--archive", required=True, choices=("em3", "em4"))
     parser.add_argument("--channel", choices=("chrome", "msedge", "chromium"), default="chromium")
     args = parser.parse_args()
-    dag, = args.bee.glob("Player*.dag.json")
-    linked = set(re.findall(rb"libmecari_capi_webgl_em[0-9]+\.a", dag.read_bytes()))
-    if linked != {f"libmecari_capi_webgl_{args.archive}.a".encode()}:
-        raise ValueError("Unexpected WebGL archives in Player DAG")
+    check_link(args.bee, args.archive)
+    from playwright.sync_api import sync_playwright
+
     args.out.mkdir(parents=True)
     handler = functools.partial(Local, directory=str(args.player.resolve()))
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:

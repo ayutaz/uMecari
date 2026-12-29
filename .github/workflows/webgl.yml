@@ -1,10 +1,8 @@
 # Unity WebGL build + Playwright smoke test.
 #
-# 1. native-webgl.yml (workflow_call) builds uMecari's wasm32 static archive with Emscripten
-#    3.1.38, the release Unity 6000.0-6000.3 editors correspond to (they bundle the snapshot
-#    3.1.39-git). No secrets are passed to it.
-# 2. The archive is installed into the package with native/webgl/install_webgl.sh (which refuses
-#    an archive built for another Emscripten release), the real prons_pitch model is staged
+# 1. Build both release archives without sharing Unity credentials.
+# 2. Install both, verify the selected archive in the Player DAG and compare the actual
+#    editor toolchain with the selected release. The real prons_pitch model is staged
 #    into StreamingAssets (sha256 checked) and Unity builds the WebGL player (IL2CPP, which links
 #    the archive into the player's WebAssembly module).
 # 3. The page is loaded in headless Chromium; the smoke runner (Assets/Demo) analyzes a sentence
@@ -16,24 +14,7 @@
 #    webgl-bench.json. Headless Chromium on a shared runner: trend numbers, not formal results.
 # Deploys to GitHub Pages only for manual runs on main with deploy=true, and only after the
 # smoke test passed.
-# Unity 6000.5+ (Emscripten 4.x) is not covered here: only the em3 archive is built.
-#
-# MANUAL ONLY (workflow_dispatch), on GitHub-hosted runners only (no self-hosted runner).
-# Why: the Unity Editor does not start without an activated Unity license on any runner, and
-# the license secrets (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL) are not
-# configured yet. Without them a run FAILS in the License job with "Unity license missing"; it
-# never ends green with skipped Unity jobs. The license-free part (the WebGL archive + node
-# smoke) runs on push / PR in native-webgl.yml. See docs/CI_SETUP.md.
-#
-# To run on pushes once the secrets exist, add under `on:`
-#   push:
-#     branches: [main, develop]
-#     paths: ["Assets/**", "Packages/**", "ProjectSettings/**", "native/webgl/**",
-#             "native/upstream/PYMECARI", ".github/workflows/native-webgl.yml",
-#             ".github/workflows/webgl.yml"]
-# and extend the deploy job's `if:` with `github.event_name == 'push' ||` if main pushes should
-# deploy to Pages. Do not add `pull_request`: fork / Dependabot PRs never receive secrets, so
-# their runs would always fail in the License job.
+# Manual only. Missing Unity credentials fail the license gate.
 name: WebGL
 
 on:
@@ -79,9 +60,6 @@ env:
   MODEL_FILE: mecari_prons_pitch.bin.xz
   MODEL_SHA256: 43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3
   PLAYWRIGHT_VERSION: 1.66.0
-  # Must match `emscripten` of the native-webgl job below (artifact native-webgl-em<version>).
-  WEBGL_EMSCRIPTEN: 3.1.38
-  WEBGL_ARCHIVE_DIR: build/native/webgl-em3.1.38
 
 jobs:
   license:
@@ -97,7 +75,7 @@ jobs:
     if: needs.license.outputs.available == 'true'
     uses: ./.github/workflows/native-webgl.yml
     with:
-      emscripten: "3.1.38"
+      emscripten: "3.1.38,4.0.19"
 
   build:
     name: Build WebGL
@@ -123,37 +101,36 @@ jobs:
           docker-images: true
           swap-storage: false
 
-      - name: Download WebGL archive
+      - name: Download WebGL archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: native-webgl-em${{ env.WEBGL_EMSCRIPTEN }}
-          path: ${{ env.WEBGL_ARCHIVE_DIR }}
+          pattern: native-webgl-em*
+          path: build/native
 
-      - name: Install WebGL archive into the package
+      - name: Install both WebGL archives into the package
         env:
           INPUT_EMSCRIPTEN: ${{ inputs.unityEmscripten }}
         run: |
           set -euo pipefail
-          IFS=. read -r major minor _ <<<"$UNITY_VERSION"
-          if [ "$major" -gt 6000 ] || { [ "$major" -eq 6000 ] && [ "$minor" -ge 5 ]; }; then
-            echo "::error::Unity $UNITY_VERSION uses Emscripten 4.x; this workflow only builds the em3 archive ($WEBGL_EMSCRIPTEN)"; exit 1
-          fi
-          # Emscripten bundled with the editor (<Editor>/PlaybackEngines/WebGLSupport/BuildTools/
-          # Emscripten/emscripten/emscripten-version.txt). Known values were read from the editors
-          # used for the local WebGL builds; install_webgl.sh maps X.Y.Z-git to release X.Y.(Z-1).
           em="$INPUT_EMSCRIPTEN"
           if [ -z "$em" ]; then
             case "$UNITY_VERSION" in
               6000.0.87f1|6000.3.19f1) em=3.1.39-git ;;
-              *) echo "::error::Emscripten version of Unity $UNITY_VERSION is not known; rerun with -f unityEmscripten=<emscripten-version.txt of that editor>"; exit 1 ;;
+              6000.5.11f1) em=4.0.20-git ;;
+              *) echo "::error::Specify the editor's unityEmscripten version"; exit 1 ;;
             esac
           fi
-          (cd "$WEBGL_ARCHIVE_DIR" && sha256sum -c SHA256SUMS)
-          cat "$WEBGL_ARCHIVE_DIR/build_info.json"
-          UNITY_EMSCRIPTEN="$em" bash native/webgl/install_webgl.sh "$WEBGL_ARCHIVE_DIR"
-          test -s Packages/com.ayutaz.umecari/Runtime/Plugins/WebGL/libmecari_capi_webgl_em3.a
+          [[ "$em" =~ ^[34]\.[0-9]+\.[0-9]+(-git)?$ ]] || exit 1
+          archives=(build/native/native-webgl-em3.1.38 build/native/native-webgl-em4.0.19)
+          for dir in "${archives[@]}"; do
+            (cd "$dir" && sha256sum -c SHA256SUMS)
+          done
+          UNITY_EMSCRIPTEN="$em" bash native/webgl/install_webgl.sh "${archives[@]}"
+          plugins=Packages/com.ayutaz.umecari/Runtime/Plugins/WebGL
+          for major in 3 4; do
+            cmp build/native/native-webgl-em"$major".*/libmecari_capi_webgl.a "$plugins/libmecari_capi_webgl_em$major.a"
+          done
           echo "UNITY_EMSCRIPTEN=$em" >> "$GITHUB_ENV"
-          find Packages/com.ayutaz.umecari/Runtime/Plugins -type f | sort
 
       - name: Cache model
         id: model-cache
@@ -184,14 +161,6 @@ jobs:
           # Read by MecariBenchRunner (?umecariBench=1); the path is git-ignored.
           mkdir -p Assets/StreamingAssets/uMecari/bench
           cp tests/golden/test_sentences.tsv Assets/StreamingAssets/uMecari/bench/test_sentences.tsv
-
-      - name: Cache Unity Library
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: Library
-          key: Library-webgl-${{ env.UNITY_VERSION }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-webgl-${{ env.UNITY_VERSION }}-
 
       - name: Build WebGL
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
@@ -236,7 +205,7 @@ jobs:
           set -euo pipefail
           wasm="$(find "$SITE_DIR/Build" -name '*.wasm' | head -1)"
           [ -n "$wasm" ] || { echo "::error::no uncompressed .wasm in $SITE_DIR/Build"; ls -l "$SITE_DIR/Build"; exit 1; }
-          # String from the Mecari engine compiled into libmecari_capi_webgl_em3.a.
+          # String from the Mecari engine compiled into the selected archive.
           grep -qaF 'mecari/corpus.proto' "$wasm" || { echo "::error::$wasm does not contain the Mecari native code (archive not linked)"; exit 1; }
           echo "$MODEL_SHA256  $SITE_DIR/StreamingAssets/uMecari/$MODEL_FILE" | sha256sum -c -
 
@@ -244,15 +213,23 @@ jobs:
         run: |
           set -euo pipefail
           # The image game-ci pulled for the build; read the editor's emscripten-version.txt and
-          # re-run install_webgl.sh's version check with it.
-          img="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -m1 -E '^unityci/editor:.*webgl' || true)"
-          if [ -z "$img" ]; then echo "::warning::no unityci/editor WebGL image found; editor Emscripten not checked (assumed $UNITY_EMSCRIPTEN)"; exit 0; fi
+          # compare it with the version checked at installation.
+          img="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -F "unityci/editor:ubuntu-$UNITY_VERSION-webgl-" || true)"
+          if [ -z "$img" ]; then echo "::error::no unityci/editor WebGL image found; editor Emscripten not checked (assumed $UNITY_EMSCRIPTEN)"; exit 1; fi
           v="$(docker run --rm --entrypoint sh "$img" -c \
                 'f="$(find /opt -path "*WebGLSupport/BuildTools/Emscripten/emscripten/emscripten-version.txt" 2>/dev/null | head -1)"; [ -n "$f" ] && cat "$f"' \
               | tr -d '"[:space:]' || true)"
-          if [ -z "$v" ]; then echo "::warning::emscripten-version.txt not found in $img; editor Emscripten not checked (assumed $UNITY_EMSCRIPTEN)"; exit 0; fi
+          if [ -z "$v" ]; then echo "::error::emscripten-version.txt not found in $img; editor Emscripten not checked (assumed $UNITY_EMSCRIPTEN)"; exit 1; fi
           echo "$img: Emscripten $v (assumed before the build: $UNITY_EMSCRIPTEN)"
-          UNITY_EMSCRIPTEN="$v" bash native/webgl/install_webgl.sh "$WEBGL_ARCHIVE_DIR"
+          test "$v" = "$UNITY_EMSCRIPTEN"
+          python3 -IB - <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts/ci")
+          from webgl_player import check_link
+          check_link(Path("Library/Bee"), "em" + os.environ["UNITY_EMSCRIPTEN"][0])
+          PY
 
       - name: Upload WebGL build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
