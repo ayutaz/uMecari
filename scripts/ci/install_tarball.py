@@ -32,7 +32,7 @@ def prepare(project, archive, sha, unity):
     for folder in ("Assets", "Packages", "ProjectSettings"):
         (project / folder).mkdir()
     deps = json.loads((ROOT / "Packages/manifest.json").read_text())["dependencies"]
-    deps.pop("com.unity.testtools.codecoverage", None)
+    # Keep the test-only coverage package for the GameCI runner.
     deps[NAME] = "file:" + archive.name
     shutil.copyfile(archive, project / "Packages" / archive.name)
     (project / "Packages/manifest.json").write_text(json.dumps({"dependencies": deps, "testables": [NAME]}))

@@ -98,12 +98,12 @@ jobs:
           unityVersion: ${{ env.UNITY_VERSION }}
           projectPath: install-test
           testMode: ${{ matrix.mode }}
-          coverageEnabled: false
+          # Keep the action default. The bundled CLI rejects --no-coverageEnabled.
           artifactsPath: install-test-results
           githubToken: ${{ github.token }}
           checkName: Tarball ${{ matrix.mode }} (${{ matrix.editor }})
           # The workspace is mounted at /github/workspace inside the editor container.
-          customParameters: -umecariTestModelDir /github/workspace/build/models
+          customParameters: -debugCodeOptimization -enableCodeCoverage -umecariTestModelDir /github/workspace/build/models
 
       - name: Compare installed files and lock to the archive
         run: python3 -IB scripts/ci/install_tarball.py verify "build/release/$ARCHIVE" "$TARBALL_SHA" "$UNITY_VERSION"
