@@ -358,7 +358,7 @@ tag only in a manual run with `publish_upm_branch=true`.
 | `benchmark-<label>` | Benchmark | JSON / Markdown reports, `status.txt`, per-runner JSON | 90 d |
 | `player-zip-<os>-<backend>-<unity>` | Player Run (Fetch) | the player zip handed to the Run job | 1 d |
 | `player-run-<os>-<backend>-<unity>` | Player Run | `smoke.json`, `player.log`, `native-info.json`, `bench.json` / `bench-summary.md` (bench=true) | 14 d |
-| `release-assets`, `upm-package`, `release-package-test-results`, `install-test-results` | Release | tgz, `umecari-native-<label>-v<version>.zip` (including `webgl-em3.1.38` / `webgl-em4.0.19` with `build_info.json`), `SHA256SUMS`; staged package; TRX of the .NET tests against the packaged library; NUnit XML of the install test | 30 / 7 / 14 / 14 d |
+| `release-assets`, `upm-package`, `release-package-test-results`, `install-test-results-<editor>-<mode>` | Release | tgz, `umecari-native-<label>-v<version>.zip` (including `webgl-em3.1.38` / `webgl-em4.0.19` with `build_info.json`), `SHA256SUMS`; staged package; TRX of the .NET tests against the packaged library; NUnit XML of the install test | 30 / 7 / 14 / 14 d |
 
 ## Caches
 
@@ -453,8 +453,22 @@ The default Unity Tests matrix keeps the project patch and 6000.3.30f1. Run
 checks test identities, counters and results with `scripts/ci/check_results.py`.
 The License job checks presence only. Confirm activation in the Editor job.
 
+The release installation matrix uses **6000.0.85f2** and **6000.3.30f1**.
+The project patch 6000.0.87f1 requires XLTS entitlement and remains a
+separate project check. Neither baseline coverage nor a license presence
+check establishes that the XLTS Editor ran.
+
+Run `gh workflow run unity-tests.yml --ref develop -f suite=package` to
+rehearse installation using the Linux-only fixture. The same reusable
+workflow consumes the complete archive on Release. It checks the digest,
+creates a fresh consumer per Editor and test mode, validates the UPM lock
+and compares installed files with the archive before accepting the XML.
+Retain the artifact ID, archive digest and all four XML reports separately
+for each run. A fixture cannot establish the contents of the final tarball.
+
 WebGL deployment is opt-in. Use `-f deploy=false -f unityVersion=6000.3.19f1`
-for verification. The webgl-build artifact excludes the analysis model.
+and repeat with `6000.5.11f1`. Both archives are staged. The job checks
+the Player DAG and the toolchain in the actual build image. The webgl-build artifact excludes the analysis model.
 The browser job and any explicitly requested Pages job restore the pinned
 model and verify its digest before serving the site.
 

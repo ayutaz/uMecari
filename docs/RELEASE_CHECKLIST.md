@@ -1,9 +1,8 @@
 # Release checklist (manual checks)
 
-What a maintainer checks by hand before publishing a release. CI covers what it can without a
-Unity license (.NET tests against the real native library, native smoke tests, the package layout of
-the release tarball — [CI_SETUP.md](CI_SETUP.md)); everything that needs a Unity Editor, a player or
-a device is checked here, on a maintainer machine, with the draft release's artifacts.
+Use the same draft bytes for all checks. [CI setup](CI_SETUP.md) distinguishes
+hosted tests of development sources from the install tests of the complete
+release archive. Record artifact IDs, hashes and the source SHA before testing.
 
 **Check the draft archives before testing.** Use a new output directory. Set
 SOURCE_SHA to the full source tag commit. The UPM distribution has a different commit.
@@ -19,10 +18,14 @@ linked dependencies separately, including toolchain runtimes on each target.
 
 **What to run**
 
-- **Always:** the players (§3–§6). Hosted CI does not run Android / iOS / macOS players, and the WebGL
-  workflow needs the Unity license secrets.
-- **Also when the draft says "Unity install test NOT run (no license)":** the Editor tests (§2) and
-  the tarball install test (§7).
+- Run the players (§3–§6) from the draft, including both WebGL toolchains.
+  Development CI runs such as the macOS IL2CPP smoke do not verify the draft.
+- Confirm fresh installs (§7) for **6000.0.85f2 and 6000.3.30f1**. Check both
+  EditMode and PlayMode, including every required native case. If the install job
+  was skipped, run §2 and §7 on both versions. Verify existing settings and
+  corrections after an upgrade from the published preview.
+- Record the separate 6000.0.87f1 project check as unverified if XLTS
+  entitlement is unavailable. The minimum Unity version remains 6000.0.
 
 **Order before publishing**
 

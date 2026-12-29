@@ -410,7 +410,6 @@ jobs:
     with:
       artifact: release-assets
       version: ${{ needs.prepare.outputs.version }}
-      include_xlts: true
 
   release:
     name: Draft GitHub release
@@ -446,7 +445,7 @@ jobs:
             echo
             echo "- Package verification (license-free): **passed** (package layout of the tarball; .NET tests against its linux-x86_64 library with the real models)."
             if [ "$INSTALL_TEST" = success ]; then
-              echo "- Unity install test (Unity 6000.0.85f2 / 6000.3.30f1 / 6000.0.87f1, fresh project + tarball, EditMode + PlayMode, real models): **passed**."
+              echo "- Unity install test (Unity 6000.0.85f2 / 6000.3.30f1, fresh project + tarball, EditMode + PlayMode, real models): **passed**."
             else
               echo
               echo "> [!WARNING]"

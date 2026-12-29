@@ -9,9 +9,6 @@ on:
       version:
         type: string
         required: true
-      include_xlts:
-        type: boolean
-        default: false
     secrets:
       UNITY_LICENSE:
         required: false
@@ -34,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        editor: ${{ fromJSON(inputs.include_xlts && '["6000.0.85f2","6000.3.30f1","6000.0.87f1"]' || '["6000.0.85f2","6000.3.30f1"]') }}
+        editor: ["6000.0.85f2", "6000.3.30f1"]
         mode: [editmode, playmode]
     env:
       UNITY_VERSION: ${{ matrix.editor }}
