@@ -53,6 +53,10 @@ on:
         default: false
   workflow_call:
     inputs:
+      use_macos_26:
+        description: Use the macOS 26 Apple Silicon runner for manual verification
+        type: boolean
+        default: false
       fresh_native:
         description: "Build from this checkout without restoring or saving the final native output"
         type: boolean
@@ -106,6 +110,7 @@ jobs:
         id: plan
         env:
           REQUESTED: ${{ inputs.platforms || 'auto' }}
+          MAC_ARM: ${{ inputs.use_macos_26 && 'macos-26' || 'macos-15' }}
           EVENT: ${{ github.event_name }}
         run: |
           # label -> runner (+ pinned manylinux image for Linux, same digests as pymecari)
@@ -117,6 +122,7 @@ jobs:
             {"label":"windows-x64",   "os":"windows", "runner":"windows-2025"},
             {"label":"windows-arm64", "os":"windows", "runner":"windows-11-arm",   "optin":true}
           ]'
+          table="$(jq -c --arg host "$MAC_ARM" 'map(if .label == "macos-arm64" then .runner = $host else . end)' <<<"$table")"
           req="$(echo "$REQUESTED" | tr -d ' ')"
           if [ "$req" = auto ]; then
             if [ "$EVENT" = pull_request ]; then req="linux-x86_64,macos-arm64,windows-x64"; else req=all; fi
@@ -548,7 +554,7 @@ jobs:
     name: Verify macos-universal (lipo)
     needs: [plan, verify]
     if: ${{ !cancelled() && needs.plan.outputs.has_universal == 'true' }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.use_macos_26 && 'macos-26' || 'macos-15' }}
     timeout-minutes: 20
     env:
       OUT: build/native/macos-universal

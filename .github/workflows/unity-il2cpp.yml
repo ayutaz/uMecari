@@ -9,6 +9,10 @@ name: Unity IL2CPP
 on:
   workflow_dispatch:
     inputs:
+      use_macos_26:
+        description: Use macOS 26 for Apple Silicon jobs when macOS 15 capacity is limited
+        type: boolean
+        default: false
       targets:
         description: Build all targets or isolate the macOS queue for a retry
         type: choice
@@ -46,6 +50,7 @@ jobs:
     if: needs.license.outputs.available == 'true'
     uses: ./.github/workflows/native-build.yml
     with:
+      use_macos_26: ${{ inputs.use_macos_26 }}
       platforms: >-
         ${{ inputs.targets == 'linux-windows' && 'linux-x86_64,windows-x64'
           || inputs.targets == 'macos' && 'macos-arm64,macos-x86_64'
@@ -57,7 +62,8 @@ jobs:
     if: needs.license.outputs.available == 'true'
     runs-on: >-
       ${{ matrix.targetPlatform == 'StandaloneLinux64' && 'ubuntu-24.04'
-        || matrix.targetPlatform == 'StandaloneWindows64' && 'windows-2022' || 'macos-15' }}
+        || matrix.targetPlatform == 'StandaloneWindows64' && 'windows-2022'
+        || inputs.use_macos_26 && 'macos-26' || 'macos-15' }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
