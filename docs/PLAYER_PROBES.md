@@ -26,6 +26,35 @@ adb -s "$SERIAL" shell getprop ro.product.cpu.abilist
 
 Archive alignment, ELF LOAD alignment and runtime checks are independent. Record the actual page size and the native bridge, if any. Follow [the Android smoke steps](RELEASE_CHECKLIST.md) on the selected test device after boot completes. Use `adb -s "$SERIAL"` throughout and leave global settings unchanged. Check both pronunciations, backend, model and the original text after a cold restart. Never distribute a test APK containing models.
 
+### Models inside the mobile application
+
+Stage the verified `mecari_readings.bin.xz` and `mecari_prons_pitch.bin.xz` under
+`Assets/StreamingAssets/uMecari/` in a dedicated demo consumer. Build without
+`-umecariBench`. Use a clean test installation with no loose model files.
+The mobile demo accepts `streaming:readings` and `streaming` as the model
+argument. Both use the Unity StreamingAssets loader. Ordinary paths still
+select the file loader. For Android run the following twice, choosing a
+fresh output name and a cold start each time. Set `DEST` to the dedicated
+test app's writable files directory and `ACTIVITY` to its launch component.
+
+```sh
+model=readings
+selector=streaming:readings
+# Second launch uses model=prons_pitch and selector=streaming.
+adb -s "$SERIAL" shell am start -W -n "$ACTIVITY" -e unity \
+  "'-umecariSmoke -umecariModel $selector -umecariOut $DEST/$model.json'"
+# Wait for a new complete report. Fail on timeout or crash.
+adb -s "$SERIAL" pull "$DEST/$model.json" "$OUT/$model.json"
+python -IB scripts/ci/player_run.py check-smoke "$OUT/$model.json" \
+  --os android-arm64 --backend il2cpp --model "$model" --unity "$PATCH"
+```
+
+For iOS set `UMECARI_SMOKE_MODEL` to the same selector and
+`UMECARI_SMOKE_OUT` to a fresh relative filename in the app container.
+Use `--os ios-simulator-arm64` or `--os ios-arm64` as appropriate.
+Record the slice, device and launch evidence separately. Both report
+`IPhonePlayer`, so the report alone cannot distinguish them.
+
 ## WebGL
 
 Use the uncompressed smoke build with the uMecari template. The browser must be installed. Run each build with its own project and matching Player DAG. For example

@@ -36,7 +36,8 @@ ASSET_RE = re.compile(
     r"-(?P<unity>6000\.[0-9]{1,2}\.[0-9]{1,3}[abfp][0-9]{1,3})\.zip$"
 )
 RUNNERS = {"linux-x86_64": "ubuntu-24.04", "windows-x64": "windows-2022"}
-PLATFORMS = {"linux-x86_64": "LinuxPlayer", "windows-x64": "WindowsPlayer", "macos-arm64": "OSXPlayer"}
+PLATFORMS = {"linux-x86_64": "LinuxPlayer", "windows-x64": "WindowsPlayer", "macos-arm64": "OSXPlayer",
+             "android-arm64": "Android", "ios-simulator-arm64": "IPhonePlayer", "ios-arm64": "IPhonePlayer"}
 SCRIPTING = {"mono": "Mono", "il2cpp": "IL2CPP"}
 LIB_NAMES = {"linux-x86_64": "libmecari_capi.so", "windows-x64": "mecari_capi.dll"}
 MODEL_RE = re.compile(r"(\.bin|\.bin\.xz)$|^mecari_.*\.bin", re.IGNORECASE)
@@ -241,9 +242,9 @@ def check_smoke(r: object, model: str, os_label: str, backend: str, unity: str, 
         e.append(f"abiVersion {r.get('abiVersion')!r} != 1")
     if r.get("unityVersion") != unity:
         e.append(f"unityVersion {r.get('unityVersion')!r} != {unity!r} (asset name)")
-    if r.get("platform") != PLATFORMS.get(os_label):
+    if os_label not in PLATFORMS or r.get("platform") != PLATFORMS.get(os_label):
         e.append(f"platform {r.get('platform')!r} != {PLATFORMS.get(os_label)!r}")
-    if r.get("scriptingBackend") != SCRIPTING.get(backend):
+    if backend not in SCRIPTING or r.get("scriptingBackend") != SCRIPTING.get(backend):
         e.append(f"scriptingBackend {r.get('scriptingBackend')!r} != {SCRIPTING.get(backend)!r} (asset name)")
     text = COLD if cold else TEXT
     if cold and model != "prons_pitch":
@@ -472,6 +473,14 @@ def cmd_self_test(_: list[str]) -> int:
     for key, value in (("moraCount", 99), ("pronunciation", "きょうは")):
         phrases = [dict(good["accentPhrases"][0], **{key: value}), *good["accentPhrases"][1:]]
         expect(bool(check_smoke(dict(good, accentPhrases=phrases), *args)), f"smoke: bad phrase {key}")
+    for target, platform in [("android-arm64", "Android"), ("ios-simulator-arm64", "IPhonePlayer"),
+                             ("ios-arm64", "IPhonePlayer")]:
+        mobile = dict(good, platform=platform, scriptingBackend="IL2CPP")
+        params = (args[0], target, "il2cpp", args[3])
+        expect(not check_smoke(mobile, *params), f"smoke: {target}")
+        expect(bool(check_smoke(good, *params)), f"smoke: desktop used for {target}")
+    missing = dict(good, platform=None, scriptingBackend=None)
+    expect(bool(check_smoke(missing, args[0], "unknown", "unknown", args[3])), "smoke: unknown target")
     expect(bool(check_smoke(dict(good, model="tenji"), *args)), "smoke: wrong model")
     expect(bool(check_smoke(dict(good, tokens=good["tokens"][:-1]), *args)), "smoke: truncated")
     for key, val in [("ok", False), ("isRealInference", False), ("backend", "mock"), ("unityVersion", "6000.0.87f1"),

@@ -19,6 +19,9 @@ namespace UMecari.Demo
     /// Environment (used on iOS, where the player sees no command line arguments):
     ///   UMECARI_SMOKE_MODEL=&lt;model.bin.xz&gt; [UMECARI_SMOKE_OUT=&lt;result.json&gt;] [UMECARI_SMOKE_TEXT=&lt;text&gt;]
     ///
+    /// Android and iOS only: streaming and streaming:readings select the bundled
+    /// prons_pitch and readings models respectively. Other values are ordinary file paths.
+    ///
     /// The runner analyzes the text with the REAL backend selected by uMecari (never the mock),
     /// writes a JSON report and quits with exit code 0 (success) or 1 (failure).
     ///
@@ -170,6 +173,17 @@ namespace UMecari.Demo
             return Task.CompletedTask;
         }
 
+        private static Task<MecariAnalyzer> OpenSmokeModelAsync(string path)
+        {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            if (path == "streaming")
+                return MecariUnityAnalyzer.CreateFromStreamingAssetsAsync(WebGLModelPath);
+            if (path == "streaming:readings")
+                return MecariUnityAnalyzer.CreateFromStreamingAssetsAsync("uMecari/mecari_readings.bin.xz");
+#endif
+            return MecariAnalyzer.CreateFromFileAsync(path);
+        }
+
         private static async Task<int> RunSmokeAsync(Options options)
         {
             int exitCode = 1;
@@ -178,7 +192,7 @@ namespace UMecari.Demo
             {
                 if (string.IsNullOrEmpty(options.ModelPath))
                     throw new ArgumentException("-umecariModel <path> is required.");
-                using var analyzer = await MecariAnalyzer.CreateFromFileAsync(options.ModelPath!);
+                using var analyzer = await OpenSmokeModelAsync(options.ModelPath!);
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var result = await analyzer.AnalyzeAsync(options.Text);
                 sw.Stop();
