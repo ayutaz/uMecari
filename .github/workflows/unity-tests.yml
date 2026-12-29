@@ -9,8 +9,8 @@ on:
     inputs:
       suite:
         type: choice
-        description: Project matrix, separate 6000.0 baseline, or 6000.3 only
-        options: [project, baseline, current]
+        description: Project matrix, baseline, current, or a Linux tarball rehearsal
+        options: [project, baseline, current, package]
         default: project
 
 permissions:
@@ -45,7 +45,7 @@ jobs:
   test:
     name: ${{ matrix.testMode }} (Unity ${{ matrix.unityVersion }})
     needs: [license, native-lib]
-    if: needs.license.outputs.available == 'true'
+    if: needs.license.outputs.available == 'true' && inputs.suite != 'package'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -188,3 +188,59 @@ jobs:
             CodeCoverage/
           if-no-files-found: ignore
           retention-days: 14
+
+  pack:
+    name: Pack Linux consumer fixture
+    if: inputs.suite == 'package'
+    needs: native-lib
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download native library (linux-x86_64)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-linux-x86_64
+          path: build/native/linux-x86_64
+
+      - name: Install native library into the package
+        run: bash scripts/install_native.sh linux-x86_64 build/native/linux-x86_64
+
+      - name: Pack current sources with the verified Linux plugin
+        id: pack
+        run: |
+          set -euo pipefail
+          mkdir build/release
+          cd Packages/com.ayutaz.umecari
+          echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+          npm pack --ignore-scripts --pack-destination "$GITHUB_WORKSPACE/build/release"
+          cd "$GITHUB_WORKSPACE/build/release"
+          sha256sum *.tgz > SHA256SUMS
+
+      - name: Share test fixture between jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-install-fixture
+          path: build/release/
+          if-no-files-found: error
+          retention-days: 1
+
+  install:
+    needs: pack
+    permissions:
+      contents: read
+      checks: write
+    uses: ./.github/workflows/install-tarball.yml
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    with:
+      artifact: linux-install-fixture
+      version: ${{ needs.pack.outputs.version }}

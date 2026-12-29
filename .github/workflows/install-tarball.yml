@@ -1,0 +1,139 @@
+name: Verify local tarball
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      include_xlts:
+        type: boolean
+        default: false
+    secrets:
+      UNITY_LICENSE:
+        required: false
+      UNITY_SERIAL:
+        required: false
+      UNITY_EMAIL:
+        required: true
+      UNITY_PASSWORD:
+        required: true
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  install:
+    name: Install ${{ matrix.editor }} (${{ matrix.mode }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        editor: ${{ fromJSON(inputs.include_xlts && '["6000.0.85f2","6000.3.30f1","6000.0.87f1"]' || '["6000.0.85f2","6000.3.30f1"]') }}
+        mode: [editmode, playmode]
+    env:
+      UNITY_VERSION: ${{ matrix.editor }}
+      ARCHIVE: com.ayutaz.umecari-${{ inputs.version }}.tgz
+      # Same models as unity-tests.yml, so the NativeBackendTests run instead of being ignored.
+      MODEL_RELEASE: models-20261212
+      MODEL_FILE: mecari_prons_pitch.bin.xz
+      MODEL_SHA256: 43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3
+      READINGS_MODEL_FILE: mecari_readings.bin.xz
+      READINGS_MODEL_SHA256: 2f7ab8d895cc6bf65ac4885303ee4cee5c815306b47f6cbbb361aee460cbe6ca
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: build/release
+
+      - name: Create temporary Unity project
+        run: |
+          set -euo pipefail
+          (cd build/release && sha256sum --strict -c SHA256SUMS)
+          digest="$(awk -v file="$ARCHIVE" '$2 == file {print $1}' build/release/SHA256SUMS)"
+          [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+          python3 -IB scripts/ci/install_tarball.py prepare "build/release/$ARCHIVE" "$digest" "$UNITY_VERSION"
+          echo "TARBALL_SHA=$digest" >> "$GITHUB_ENV"
+          echo "Testing $ARCHIVE $digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache models
+        id: model-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: mecari-models-unity-${{ env.MODEL_RELEASE }}-${{ env.MODEL_SHA256 }}-${{ env.READINGS_MODEL_SHA256 }}
+          enableCrossOsArchive: true
+
+      - name: Download models
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build/models
+          for f in "$MODEL_FILE" "$READINGS_MODEL_FILE"; do
+            curl -fsSL --retry 3 -o "build/models/$f" "https://github.com/google/mecari/releases/download/$MODEL_RELEASE/$f"
+          done
+
+      - name: Verify model checksums
+        run: |
+          printf '%s  %s\n' "$MODEL_SHA256" "build/models/$MODEL_FILE" "$READINGS_MODEL_SHA256" "build/models/$READINGS_MODEL_FILE" | sha256sum -c -
+
+      - name: Mark Editor start
+        run: touch "$RUNNER_TEMP/umecari-start"
+
+      - name: Run package tests from the tarball
+        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          projectPath: install-test
+          testMode: ${{ matrix.mode }}
+          coverageEnabled: false
+          artifactsPath: install-test-results
+          githubToken: ${{ github.token }}
+          checkName: Tarball ${{ matrix.mode }} (${{ matrix.editor }})
+          # The workspace is mounted at /github/workspace inside the editor container.
+          customParameters: -umecariTestModelDir /github/workspace/build/models
+
+      - name: Compare installed files and lock to the archive
+        run: python3 -IB scripts/ci/install_tarball.py verify "build/release/$ARCHIVE" "$TARBALL_SHA" "$UNITY_VERSION"
+
+      - name: Verify all required tests including native inference in PlayMode
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          shopt -s nullglob
+          reports=(install-test-results/*.xml)
+          if (( ${#reports[@]} != 1 )); then
+            echo "::error::Expected one fresh NUnit test report"
+            exit 1
+          fi
+          case "$MODE" in
+            editmode) suite=editor ;;
+            playmode) suite=play ;;
+            *) exit 1 ;;
+          esac
+          python3 -I scripts/ci/check_results.py --suite "$suite" --report "${reports[0]}" \
+            --started "$RUNNER_TEMP/umecari-start" --exit-code 0
+
+      - name: Upload results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: install-test-results-${{ matrix.editor }}-${{ matrix.mode }}
+          path: install-test-results/*.xml
+          if-no-files-found: warn
+          retention-days: 14
